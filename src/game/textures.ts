@@ -1,4 +1,8 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { rng } from '../lib/rand'
+
+/** Plain wall-colour strip at the top of every building texture: all non-front faces sample it, so a building is ONE draw call. */
+export const BAND = 16
 
 const cache = new Map<string, CanvasTexture>()
 
@@ -20,12 +24,14 @@ export type FacadeSpec = { wall: string; floors: number; bays: number; style: 's
 /** Front façade: wall, window grid, ground-floor shopfront. Drawn once per spec. */
 export function facade(s: FacadeSpec) {
   const W = 256 * Math.max(1, s.bays / 3), H = 128 * s.floors
-  return tex(`f:${JSON.stringify(s)}`, W, H, (g) => {
-    g.fillStyle = s.wall; g.fillRect(0, 0, W, H)
-    // grime + weathering
+  return tex(`f:${JSON.stringify(s)}`, W, H + BAND, (g) => {
+    g.fillStyle = s.wall; g.fillRect(0, 0, W, H + BAND)
+    g.translate(0, BAND)
+    // grime + weathering (seeded, so frames and screenshots are reproducible)
+    const r = rng(s.seed + 7)
     for (let i = 0; i < 400; i++) {
-      g.fillStyle = `rgba(40,30,20,${Math.random() * 0.05})`
-      g.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 10, 2 + Math.random() * 18)
+      g.fillStyle = `rgba(40,30,20,${r.next() * 0.05})`
+      g.fillRect(r.next() * W, r.next() * H, 2 + r.next() * 10, 2 + r.next() * 18)
     }
     const fh = H / s.floors, bw = W / s.bays
     for (let f = 0; f < s.floors; f++) {
@@ -86,22 +92,23 @@ export const signAspect = (t: CanvasTexture) => {
   return c.width / c.height
 }
 
-/** Cut-away section seen from above (the diorama's removed "fourth wall"): floor plan + name plaque. */
-export function section(name: string, sub: string | undefined, wPx: number) {
-  const W = Math.max(256, wPx), H = 256
-  return tex(`sec:${name}:${sub}:${W}`, W, H, (g) => {
-    g.fillStyle = '#d9cbaa'; g.fillRect(0, 0, W, H)
-    g.strokeStyle = 'rgba(35,27,19,0.35)'; g.lineWidth = 3
-    g.strokeRect(6, 6, W - 12, H - 12)
-    // room partitions
-    const rooms = Math.max(2, Math.round(W / 140))
-    for (let i = 1; i < rooms; i++) { g.beginPath(); g.moveTo((W / rooms) * i, 6); g.lineTo((W / rooms) * i, H * 0.62); g.stroke() }
-    g.beginPath(); g.moveTo(6, H * 0.62); g.lineTo(W - 6, H * 0.62); g.stroke()
-    g.setLineDash([6, 8]); g.beginPath(); g.moveTo(6, H * 0.8); g.lineTo(W - 6, H * 0.8); g.stroke(); g.setLineDash([])
+/** Cut-away section seen from above (the diorama's removed "fourth wall"): a hatched,
+ *  darker roof so it never outshines the street, with a small name plaque on the street edge. */
+export function section(name: string, wall: string, wUnits: number, dUnits: number) {
+  const PX = 48, W = Math.round(wUnits * PX), H = Math.round(dUnits * PX)
+  return tex(`sec:${name}:${wall}:${W}:${H}`, W, H + BAND, (g) => {
+    g.fillStyle = wall; g.fillRect(0, 0, W, BAND)
+    g.translate(0, BAND)
+    g.fillStyle = '#9f9272'; g.fillRect(0, 0, W, H)
+    g.strokeStyle = 'rgba(60,48,32,0.35)'; g.lineWidth = 2
+    for (let x = -H; x < W; x += 14) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + H, 0); g.stroke() }
+    g.strokeStyle = 'rgba(35,27,19,0.55)'; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4)
     if (name) {
-      g.fillStyle = '#231b13'; g.textAlign = 'center'; g.textBaseline = 'middle'
-      g.font = `700 46px ${SERIF}`; g.fillText(name, W / 2, H * 0.3)
-      if (sub) { g.font = `600 22px "IBM Plex Mono", monospace`; g.fillText(sub, W / 2, H * 0.5) }
+      g.font = `700 26px ${SERIF}`
+      const tw = g.measureText(name).width + 28
+      g.fillStyle = '#efe4c8'; g.fillRect(W / 2 - tw / 2, 12, tw, 38)
+      g.strokeStyle = '#231b13'; g.lineWidth = 2; g.strokeRect(W / 2 - tw / 2, 12, tw, 38)
+      g.fillStyle = '#231b13'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, W / 2, 32)
     }
   })
 }

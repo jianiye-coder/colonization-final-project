@@ -2,14 +2,22 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Vector3, type Group } from 'three'
 import Figure from './Figure'
-import { BOUNDS, KIOSK, STATION, nav } from '../lib/nav'
+import { AGENTS } from './Crowd'
+import { npcPos } from './Npcs'
+import { BOUNDS, KIOSK, STATION, TRAM, nav } from '../lib/nav'
 import { npcs, type Playable } from '../lib/content'
 import { useGame } from '../lib/store'
 
 const SPEED = 6.5
-const CAM = new Vector3(0, 25, 22)
-const LOOK_AHEAD = 5.5 // look slightly north so the façades stay in frame
+export const CAM = new Vector3(0, 25, 22)
+/** Look ahead (north) so the façades and the Louza sign sit below the HUD strip. */
+export const LOOK_AHEAD = 7.5
 const tmp = new Vector3()
+
+function pushOut(p: Vector3, x: number, z: number, r: number) {
+  const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz)
+  if (d < r && d > 1e-4) { p.x = x + (dx / d) * r; p.z = z + (dz / d) * r }
+}
 
 export default function Player({ character }: { character: Playable }) {
   const g = useRef<Group>(null)
@@ -42,14 +50,17 @@ export default function Player({ character }: { character: Playable }) {
       p.z += (dz / len) * SPEED * dt
       heading.current = Math.atan2(dx, dz)
     }
-    // keep to the street and out of people
+
+    // keep to the street, out of the tram and out of people
     p.x = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, p.x))
     p.z = Math.max(-BOUNDS.z, Math.min(BOUNDS.z, p.z))
-    for (const n of npcs) {
-      tmp.set(p.x - n.position[0], 0, p.z - n.position[1])
-      const d = tmp.length()
-      if (d < 0.9 && d > 0) p.addScaledVector(tmp.normalize(), 0.9 - d)
+    const ox = TRAM.half + 0.4 - Math.abs(p.x - nav.tramX), oz = TRAM.width + 0.4 - Math.abs(p.z - TRAM.z)
+    if (ox > 0 && oz > 0) {
+      if (ox < oz) p.x += Math.sign(p.x - nav.tramX || 1) * ox
+      else p.z += Math.sign(p.z - TRAM.z || 1) * oz
     }
+    for (const n of npcs) { const [x, z] = npcPos(n, st.phase); pushOut(p, x, z, 0.9) }
+    if (st.phase === 'afternoon') for (const a of AGENTS) pushOut(p, a.x, a.z, 0.5)
 
     if (g.current) {
       g.current.position.copy(p)
@@ -64,13 +75,14 @@ export default function Player({ character }: { character: Playable }) {
     // what can be interacted with from here?
     let near: string | null = null, best = 2.6
     for (const n of npcs) {
-      const d = Math.hypot(p.x - n.position[0], p.z - n.position[1])
+      const [x, z] = npcPos(n, st.phase)
+      const d = Math.hypot(p.x - x, p.z - z)
       if (d < best) { best = d; near = n.id }
     }
     if (Math.hypot(p.x - KIOSK.x, p.z - KIOSK.z) < 2.4) near = 'kiosk'
     st.setNearest(near)
 
-    // afternoon: walking up to Louza Station opens the scenario
+    // afternoon: reaching the edge of the crowd at Louza Station opens the scenario
     const atStation = Math.hypot(p.x - STATION.x, p.z - STATION.z) < STATION.r
     if (st.phase === 'afternoon' && atStation && !st.panel && !triggered.current) {
       triggered.current = true
@@ -81,7 +93,7 @@ export default function Player({ character }: { character: Playable }) {
   })
 
   return (
-    <group ref={g}>
+    <group ref={g} userData={{ part: 'player' }}>
       <Figure outfit={character.outfit} speed={() => speed.current} rickshaw={character.id === 'C2'} />
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]}>
         <ringGeometry args={[0.55, 0.68, 24]} />

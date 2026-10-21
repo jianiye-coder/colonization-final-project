@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { getNpc, npcs, scenario, type Playable } from '../lib/content'
+import { STATION, nav } from '../lib/nav'
 import { talkedTo, useGame } from '../lib/store'
 import Seal from './Seal'
 import Dialogue from './Dialogue'
@@ -11,6 +13,7 @@ export default function Hud({ character }: { character: Playable }) {
   const nCards = Object.keys(s.cards).length
   const nDone = Object.keys(s.completed).length
   const nearNpc = getNpc(s.nearest)
+  const nearStation = useNearStation(15)
 
   const time = s.phase === 'morning' ? '30 May 1925 · Morning' : s.phase === 'afternoon' ? '30 May 1925 · Mid-afternoon' : '30 May 1925 · Filed'
   const objective = s.phase === 'morning'
@@ -24,13 +27,10 @@ export default function Hud({ character }: { character: Playable }) {
       <header className="hud__top">
         <a className="hud__home" href="#/" aria-label="Home">Whose Shanghai?</a>
         <div className="hud__who">
-          <Seal char={character} size={38} />
-          <div><b>{character.name}</b><span>{character.role}</span></div>
+          <Seal char={character} size={30} />
+          <b>{character.name}</b><span>{character.role}</span>
         </div>
-        <div className={`hud__time hud__time--${s.phase}`} key={s.phase}>
-          <span>{time}</span>
-          <p>{objective}</p>
-        </div>
+        <span className={`hud__time hud__time--${s.phase}`} key={s.phase}>{time}</span>
         <nav className="hud__btns">
           <button onClick={() => s.open({ kind: 'people' })}>People</button>
           <button onClick={() => s.open({ kind: 'archive', tab: 'cards' })}>Archive <i>{nCards}</i></button>
@@ -38,6 +38,7 @@ export default function Hud({ character }: { character: Playable }) {
           <a href="#/compare">Compare {nDone > 0 && <i>{nDone}</i>}</a>
         </nav>
       </header>
+      <p className="hud__objective" key={objective}>{objective}</p>
 
       {s.phase === 'morning' && talked.size >= npcs.length && !s.panel && (
         <div className="hud__event">
@@ -49,7 +50,7 @@ export default function Hud({ character }: { character: Playable }) {
         <button className="hud__skip" onClick={() => s.setPhase('afternoon')}>Skip to the afternoon</button>
       )}
       {s.phase === 'afternoon' && !s.panel && (
-        <button className="hud__skip hud__skip--urgent" onClick={() => s.open({ kind: 'scenario' })}>Go straight to Louza Station →</button>
+        <button className={`hud__skip${nearStation ? '' : ' hud__skip--urgent'}`} onClick={() => s.open({ kind: 'scenario' })}>Go straight to Louza Station →</button>
       )}
 
       {nearNpc && !s.panel && <div className="hud__prompt"><kbd>E</kbd> Talk to {nearNpc.name}</div>}
@@ -76,4 +77,14 @@ export default function Hud({ character }: { character: Playable }) {
       )}
     </div>
   )
+}
+
+/** Polls the player position (kept outside React) at 4 Hz. */
+function useNearStation(r: number) {
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const id = setInterval(() => setNear(Math.hypot(nav.player.x - STATION.x, nav.player.z - STATION.z) < r), 250)
+    return () => clearInterval(id)
+  }, [r])
+  return near
 }

@@ -28,6 +28,8 @@ type State = {
 }
 
 let toastId = 0
+// World-space labels (drei Html) live outside React's DOM tree; hide them with a root class while any panel is open.
+const markPanel = (on: boolean) => document.documentElement.classList.toggle('panel-open', on)
 
 export const useGame = create<State>()(
   persist(
@@ -68,8 +70,8 @@ export const useGame = create<State>()(
         if (!who) return
         set({ completed: { ...get().completed, [who]: c }, phase: 'done' })
       },
-      open: (panel) => set({ panel }),
-      close: () => set({ panel: null }),
+      open: (panel) => { set({ panel }); markPanel(!!panel) },
+      close: () => { set({ panel: null }); markPanel(false) },
       setNearest: (nearest) => { if (get().nearest !== nearest) set({ nearest }) },
       toast: (text) => {
         const id = ++toastId

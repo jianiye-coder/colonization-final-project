@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getPlayable } from './lib/content'
 import { useGame } from './lib/store'
+import { labelLayer } from './lib/nav'
 import Game from './game/Game'
 import Hud from './ui/Hud'
 import Nav from './ui/Nav'
@@ -11,6 +12,7 @@ import Ending from './pages/Ending'
 import Essay from './pages/Essay'
 import Sources from './pages/Sources'
 import About from './pages/About'
+import Lineup from './pages/Lineup'
 
 const readRoute = () => window.location.hash.replace(/^#/, '') || '/'
 
@@ -31,6 +33,7 @@ export default function App() {
     return (
       <div className="app app--street">
         <Game character={character} />
+        <div className="wlabels" ref={labelLayer} />
         <Hud character={character} />
       </div>
     )
@@ -44,9 +47,10 @@ export default function App() {
       case '/essay': return <Essay />
       case '/sources': return <Sources />
       case '/about': return <About />
+      case '/lineup': return import.meta.env.DEV ? <Lineup /> : <Landing />
       default: return <Landing />
     }
   })()
 
-  return <div className={`app app--${r.slice(1) || 'home'}`}>{r !== '/' && <Nav route={r} />}{page}</div>
+  return <div className={`app app--${r.slice(1) || 'home'}`}>{r !== '/' && r !== '/lineup' && <Nav route={r} />}{page}</div>
 }
