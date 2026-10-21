@@ -1,0 +1,42 @@
+{
+  "questions": [
+    {
+      "q": "Who holds decision-making power?",
+      "C1": "Edward Lyle helps elect the Council that makes the rules, and he can telephone the police and be thanked for it.",
+      "C2": "Zhou Desheng has none. The street's rules are made by a Council he cannot vote for or sit on.",
+      "C3": "Bhag Singh has none. He carries out decisions made by European officers above him, under a Council that employs him but does not represent him."
+    },
+    {
+      "q": "What legal protection do they have?",
+      "C1": "Full extraterritoriality: only a British court can try him, anywhere in China.",
+      "C2": "Very little. Charged in the Settlement, he faces the Mixed Court, a court on Chinese soil under foreign consular control.",
+      "C3": "As a British subject, he also falls under British jurisdiction, but inside the force his fate rests on his superiors."
+    },
+    {
+      "q": "Who enforces the rules?",
+      "C1": "Others enforce them on his behalf.",
+      "C2": "The rules are enforced on him.",
+      "C3": "He enforces them, on people whose legal position is in some ways worse than his and in some ways better."
+    },
+    {
+      "q": "Who is affected by the rules?",
+      "C1": "He is affected mainly through business: strikes and boycotts reach his ledger but not his body.",
+      "C2": "Everything about his day: the licence, the rent, the road, the court.",
+      "C3": "The chain of command: what he does with his rifle is decided for him."
+    },
+    {
+      "q": "Who shapes how the event is recorded?",
+      "C1": "His version of events reaches the Council and the foreign press.",
+      "C2": "His version survives, if at all, in Chinese newspapers and strike pamphlets.",
+      "C3": "His version is typed into an official file in another man's English."
+    }
+  ],
+  "places": [
+    {
+      "place": "Louza Police Station, 30 May",
+      "C1": "A sound across the street, a telephone call, a closed shutter.",
+      "C2": "A gate, a crowd, an overturned rickshaw.",
+      "C3": "A rifle, an order, a line he is standing in."
+    }
+  ]
+}

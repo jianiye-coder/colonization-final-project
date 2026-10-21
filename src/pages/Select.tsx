@@ -1,0 +1,45 @@
+import { characters, type CharId } from '../lib/content'
+import { useGame } from '../lib/store'
+import Seal from '../ui/Seal'
+
+export default function Select() {
+  const completed = useGame((s) => s.completed)
+  const current = useGame((s) => s.charId)
+  const start = useGame((s) => s.start)
+  const enter = (id: CharId) => { start(id); location.hash = '#/street' }
+  const n = Object.keys(completed).length
+
+  return (
+    <main className="page page--wide">
+      <p className="eyebrow">Registration</p>
+      <h1>Who are you on Nanking Road?</h1>
+            <p className="lead">Same street, same afternoon. {n === 0 ? 'Start with anyone.' : n === 1 ? 'You have lived one version of this day. Try another, then compare them.' : 'The ending is unlocked. You can still play the remaining identity.'}</p>
+      <div className="dossiers">
+        {characters.map((c, i) => c.locked ? (
+          <article key={c.id} className="dossier dossier--locked rise" style={{ ['--d' as string]: i }}>
+            <header className="dossier__head"><Seal char={c} dim /><div><p className="dossier__no">File {c.id} · {c.locked}</p><h2>{c.role}</h2><p className="dossier__zh">{c.lockNote ? 'Not yet playable' : ''}</p></div></header>
+            <p className="dossier__note">{c.lockNote}</p>
+          </article>
+        ) : (
+          <article key={c.id} className={`dossier rise${current === c.id ? ' is-current' : ''}`} style={{ ['--d' as string]: i }}>
+            {completed[c.id as CharId] && <span className="stamp">Filed</span>}
+            <header className="dossier__head">
+              <Seal char={c} />
+              <div><p className="dossier__no">File {c.id} · Composite character</p><h2>{c.role}</h2><p className="dossier__zh">{c.name}, {c.age}</p></div>
+            </header>
+            <dl className="dossier__fields">
+              <dt>From</dt><dd>{c.origin}</dd>
+              <dt>Work</dt><dd>{c.work}</dd>
+              <dt>Before the law</dt><dd>{c.legal}</dd>
+              <dt>In the city</dt><dd>{c.civic}</dd>
+            </dl>
+            <p className="dossier__q">“{c.question}”</p>
+            <button className="btn btn--ink btn--block" onClick={() => enter(c.id as CharId)}>
+              {completed[c.id as CharId] ? 'Live this day again' : `Enter as ${c.name?.split(' ')[0]}`} →
+            </button>
+          </article>
+        ))}
+      </div>
+    </main>
+  )
+}

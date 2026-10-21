@@ -1,0 +1,250 @@
+{
+  "id": "SC01",
+  "title": "Nanking Road, 30 May 1925",
+  "question": "Who decides the order of the street?",
+  "frame": {
+    "text": "On 15 May 1925, Gu Zhenghong, a worker at a Japanese-owned cotton mill in western Shanghai, was shot and later died during a labour dispute. Students spent the following two weeks speaking about his death on street corners across the city. On the afternoon of 30 May, International Settlement police arrested student speakers on Nanking Road and took them to Louza Police Station. A crowd followed.",
+    "tag": "fact",
+    "cards": [
+      "A06"
+    ]
+  },
+  "paths": {
+    "C1": {
+      "start": "c1a",
+      "nodes": {
+        "c1a": {
+          "time": "Mid-afternoon",
+          "text": "From the first-floor window of the firm you watch the street fill. Mr. Chen, standing at your shoulder, says the students are speaking about the worker killed at the Japanese mill. Below, a tram has stopped; its bell rings and rings.",
+          "tag": "fiction",
+          "choices": [
+            {
+              "label": "Go down to the street and see for yourself",
+              "next": "c1b"
+            },
+            {
+              "label": "Telephone Louza Station",
+              "next": "c1c"
+            },
+            {
+              "label": "Close the shutters and keep working",
+              "next": "c1d"
+            }
+          ]
+        },
+        "c1b": {
+          "text": "On the pavement, a Chinese constable steps aside to let you pass. Nobody stops a foreigner in a good suit. You get close enough to Louza Station to see the gate, the crowd pressed against it, and the officers in front of it, before you think better of it.",
+          "tag": "fiction",
+          "next": "c1end",
+          "record": "Walked to the edge of the crowd. Not questioned or stopped."
+        },
+        "c1c": {
+          "text": "The desk sergeant assures you that the station has the situation in hand. He thanks you for your concern, sir. You have just used something none of the people in the street have: a direct line to the people who police them.",
+          "tag": "fiction",
+          "next": "c1end",
+          "record": "Telephoned the police as a ratepayer, and was reassured."
+        },
+        "c1d": {
+          "text": "You pull the shutters to. The noise softens into something like weather. For the next ten minutes, the street is a sound and nothing more.",
+          "tag": "fiction",
+          "next": "c1end",
+          "record": "Stayed inside the office. Saw nothing directly."
+        },
+        "c1end": {
+          "text": "Then you hear it, from the direction of Louza Station: a ragged volley of rifle fire lasting a few seconds. Afterwards the street is very quiet, and then it isn't.",
+          "tag": "fact",
+          "end": true
+        }
+      }
+    },
+    "C2": {
+      "start": "c2a",
+      "nodes": {
+        "c2a": {
+          "time": "Mid-afternoon",
+          "text": "Your passenger taps your shoulder: stop. The road ahead is solid with people. Students are shouting slogans, and constables are pulling speakers toward Louza Station. You still don't have today's rent.",
+          "tag": "fiction",
+          "choices": [
+            {
+              "label": "Push forward toward the station",
+              "next": "c2b"
+            },
+            {
+              "label": "Turn back toward the Bund with your fare",
+              "next": "c2c"
+            },
+            {
+              "label": "Report the blocked road to the constable and ask for your lost fare",
+              "locked": "A rickshaw puller asking the Settlement police to make up a lost fare would be laughed off the kerb. The police here answer to a Council elected by foreign ratepayers, not to him."
+            }
+          ]
+        },
+        "c2b": {
+          "text": "Your passenger climbs down and is gone without paying. The crowd carries you toward the station gate. Someone shouts \"Down with imperialism!\" An officer at the gate shouts something back in English that you don't understand.",
+          "tag": "fiction",
+          "choices": [
+            {
+              "label": "Stay with the crowd",
+              "next": "c2d"
+            },
+            {
+              "label": "Drag the rickshaw out of the crush",
+              "next": "c2e"
+            }
+          ]
+        },
+        "c2c": {
+          "text": "You fight the shafts round and pull east. Your passenger grumbles about the detour and pays the fare, short of the rent but something. You are near the Bund when you hear the shots behind you.",
+          "tag": "fiction",
+          "next": "c2end",
+          "record": "Left with a fare. Heard the shooting from a distance. Rent still short."
+        },
+        "c2d": {
+          "text": "You stay. You are close enough to see the officer's face when he gives the order.",
+          "tag": "fiction",
+          "next": "c2end",
+          "record": "In the crowd at Louza Station when the police fired. Rickshaw overturned; rent unpaid."
+        },
+        "c2e": {
+          "text": "You drag the rickshaw into a side lane. The wheel catches on the tram rail and you lose a precious minute. You are in the lane when the shooting starts.",
+          "tag": "fiction",
+          "next": "c2end",
+          "record": "Escaped the crowd with the rickshaw. No passenger and no fare."
+        },
+        "c2end": {
+          "text": "The volley lasts only a few seconds. People fall in the road outside the station. Afterwards there are rickshaws everywhere, taking the wounded away.",
+          "tag": "fact",
+          "end": true
+        }
+      }
+    },
+    "C3": {
+      "start": "c3a",
+      "nodes": {
+        "c3a": {
+          "time": "Mid-afternoon",
+          "text": "You report to Louza Station as ordered. Arrested students are being held in the charge room. Outside, the crowd grows and presses against the gate. You are given a rifle and a place in the line.",
+          "tag": "fiction",
+          "choices": [
+            {
+              "label": "Take your place at the gate",
+              "next": "c3b"
+            },
+            {
+              "label": "Whisper to the Chinese constable beside you",
+              "next": "c3c"
+            }
+          ]
+        },
+        "c3b": {
+          "text": "From the line you can see individual faces in the crowd: students, shop assistants, a rickshaw puller still holding the shafts of his rickshaw. The British inspector in command shouts at them to disperse.",
+          "tag": "fiction",
+          "next": "c3d"
+        },
+        "c3c": {
+          "text": "\"Will they fire?\" you ask. The Chinese constable doesn't look at you. \"Not our decision,\" he says. Two colonised men in one uniform, policing a third people's city.",
+          "tag": "interpretation",
+          "next": "c3d"
+        },
+        "c3d": {
+          "text": "Seconds after the warning, Inspector Everson shouts the order to fire.",
+          "tag": "fact",
+          "choices": [
+            {
+              "label": "Fire as ordered",
+              "next": "c3e"
+            },
+            {
+              "label": "Lower your rifle",
+              "next": "c3f"
+            }
+          ]
+        },
+        "c3e": {
+          "text": "You fire. Around you the others fire. The whole thing takes seconds.",
+          "tag": "fact",
+          "next": "c3end",
+          "record": "Fired on Inspector Everson's order at Louza Station."
+        },
+        "c3f": {
+          "text": "You lower your rifle. Around you the others fire anyway. Afterwards your sergeant writes something in his notebook without looking up. (Your personal choice is fiction; the volley is not.)",
+          "tag": "fiction",
+          "next": "c3end",
+          "record": "Lowered the rifle. Noted for a disciplinary charge. The volley happened regardless."
+        },
+        "c3end": {
+          "text": "When the firing stops, people lie in the road in front of the station.",
+          "tag": "fact",
+          "end": true
+        }
+      }
+    }
+  },
+  "history": {
+    "text": "What the record shows: on Inspector Edward Everson's order, Chinese and Sikh constables of the Shanghai Municipal Police fired on the crowd outside Louza Police Station. Several people were killed on the spot and more died of their wounds; most accounts put the dead at around a dozen. In the following weeks a general strike of workers, merchants and students, together with a boycott of British and Japanese goods, spread across Shanghai and other cities. It became known as the May Thirtieth Movement.",
+    "tag": "fact",
+    "cards": [
+      "A06",
+      "A07"
+    ]
+  },
+  "aftermath": {
+    "prompt": "June 1925. The city is on strike. Each identity is offered the same three ways to respond, but only one is open to you.",
+    "options": [
+      {
+        "id": "council",
+        "label": "Write to the Municipal Council as a ratepayer and demand an inquiry",
+        "for": [
+          "C1"
+        ],
+        "locked": {
+          "C2": "Chinese residents had no vote and no seat on the Council in 1925. The first Chinese councillors were admitted only in 1928.",
+          "C3": "A serving constable petitioning the Council against his own force's conduct would be dismissed. And like Zhou, he has no vote."
+        },
+        "result": {
+          "C1": "Your letter is acknowledged. The Council and most of the foreign press defend the police. The question being argued is whether the order to fire was justified, not whether the system that put the police there was."
+        },
+        "tag": "interpretation",
+        "unlocks": [
+          "A01"
+        ]
+      },
+      {
+        "id": "strike",
+        "label": "Join the general strike",
+        "for": [
+          "C2"
+        ],
+        "locked": {
+          "C1": "The strike and boycott are aimed at firms like yours. You are its target, not its participant.",
+          "C3": "The strike's target includes the force you serve, and the Council expects its police on duty."
+        },
+        "result": {
+          "C2": "You put the rickshaw away. The strike committees pay out a little relief, but not enough, and the company still wants its rent. For weeks, though, the Settlement feels what happens when the people who keep it running stop."
+        },
+        "tag": "interpretation",
+        "unlocks": [
+          "A07"
+        ]
+      },
+      {
+        "id": "record",
+        "label": "Give your account for the official police report",
+        "for": [
+          "C3"
+        ],
+        "locked": {
+          "C1": "You weren't on duty. Your version goes to the dinner table and perhaps to the North-China Daily News, not into the official file.",
+          "C2": "Nobody from the Settlement police will ask a rickshaw puller what he saw. His account survives, if at all, in Chinese newspapers and strike pamphlets."
+        },
+        "result": {
+          "C3": "You give your statement. It is typed up and filed in English, in words that aren't quite yours. Within weeks, Indian constables have become a focus of anger in the Chinese press, while the men who commanded them are argued over by name."
+        },
+        "tag": "interpretation",
+        "unlocks": [
+          "A04"
+        ]
+      }
+    ]
+  }
+}
