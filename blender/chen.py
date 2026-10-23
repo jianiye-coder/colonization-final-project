@@ -68,7 +68,7 @@ def image(path, color=True):
     return im
 
 
-def pbr(name, tex=None, color="#cccccc", rough=0.6, alpha=None, metal=0.0):
+def pbr(name, tex=None, color="#cccccc", rough=0.6, alpha=None, metal=0.0, normal=None, nscale=1.0, nstrength=1.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -91,6 +91,18 @@ def pbr(name, tex=None, color="#cccccc", rough=0.6, alpha=None, metal=0.0):
             m.surface_render_method = "BLENDED"
     else:
         b.inputs["Base Color"].default_value = srgb_lin(color)
+    if normal:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (nscale, nscale, 1)
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = image(normal, color=False)
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = nstrength
+        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], n.inputs["Vector"])
+        nt.links.new(n.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     return m
 
 
@@ -276,7 +288,7 @@ def tunic(human, neck_base, pelvis_top, bones, collar_top):
     for m in list(t.modifiers):
         if m.type != "ARMATURE":
             t.modifiers.remove(m)
-    assign(t, pbr("Cloth", color=COL["cloth"], rough=0.92))
+    assign(t, pbr("Cloth", color=COL["cloth"], rough=0.9, normal=os.path.join(PROC, "cloth_wool_n.png"), nscale=30, nstrength=0.5))
     return t
 
 
@@ -326,29 +338,94 @@ def collar(human, tunic_obj, rig):
 
 
 def cap(human, eye_z, rig):
-    """Peaked student cap (学生帽) fitted to the head: crown band on the hairline, flat top, visor angled down, badge."""
+    """Student cap (学生帽) that is actually worn: the band follows the head's own cross-section on a
+    plane tipped back (front just above the brows, back 2.5 cm lower), soft wool crown a little wider
+    than the band with a slightly domed top, short leather visor pitched down, brass badge."""
+    mw = human.matrix_world
+    pts = [mw @ v.co for v in human.data.vertices]
     (x0, x1), (y0, y1), top = head_bounds(human, eye_z)
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + 0.006
-    rx, ry = (x1 - x0) / 2 + 0.012, (y1 - y0) / 2 + 0.012
-    z0 = eye_z + 0.055            # rim, just above the brows at the front
-    z1 = max(z0 + 0.052, top + 0.012)  # a soft, low crown (~5 cm), always clearing the scalp
-    band = ring("CapBand", rx, ry, z0, z1, cy=cy, flare=0.012)
-    bm = bmesh.new()             # flat top disc
-    segs = 40
-    vs = [bm.verts.new((cx + (rx + 0.012) * math.cos(a), cy + (ry + 0.012) * math.sin(a), z1)) for a in (2 * math.pi * k / segs for k in range(segs))]
-    bm.faces.new(vs)
-    me = bpy.data.meshes.new("CapTop")
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    z_front, tilt = eye_z + 0.042, 0.014           # rim height at the front; how much lower at the back
+    zr = lambda y: z_front + (y - y0) / (y1 - y0) * (-tilt)  # MPFB faces -Y: y0 is the face side
+    segs, band_h = 48, 0.04
+    rim, crown_z = [], []
+    for k in range(segs):
+        a = 2 * math.pi * k / segs
+        d = Vector((math.cos(a), math.sin(a), 0))
+        best = 0.0
+        for p in pts:
+            q = Vector((p.x - cx, p.y - cy, 0))
+            if q.length < 1e-4 or abs(p.z - zr(p.y)) > 0.008:
+                continue
+            if q.normalized().dot(d) > 0.985:
+                best = max(best, q.length)
+        rim.append(best + 0.004)
+        # how high the skull rises in this direction (outer half of the radius only): the soft crown rests on it
+        hz = [p.z for p in pts if p.z > zr(p.y) and Vector((p.x - cx, p.y - cy, 0)).length > 0.45 * max(best, 0.05)
+              and Vector((p.x - cx, p.y - cy, 0)).normalized().dot(d) > 0.97]
+        crown_z.append(max(hz) if hz else None)
+    # fill any empty sectors from neighbours
+    for k in range(segs):
+        if rim[k] < 0.03:
+            rim[k] = max(rim[(k - 1) % segs], rim[(k + 1) % segs], 0.08)
+        if crown_z[k] is None:
+            crown_z[k] = top
+    k_front = min(range(segs), key=lambda k: abs(math.sin(2 * math.pi * k / segs) + 1))
+    k_back = min(range(segs), key=lambda k: abs(math.sin(2 * math.pi * k / segs) - 1))
+    front_top = max(crown_z[k_front], z_front + band_h) + 0.008
+    back_top = max(max(crown_z), top) + 0.008
+    bm = bmesh.new()
+    rows = []
+    for h, grow in ((0.0, 0.0), (band_h, 0.006), (band_h + 0.014, 0.014)):
+        row = []
+        for k in range(segs):
+            a = 2 * math.pi * k / segs
+            r = rim[k] + grow
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            z = zr(y) + h
+            if h > band_h:
+                # the soft crown's edge: one smooth, monotone height from front to back (no per-angle steps),
+                # always clearing the skull
+                ang = abs(math.atan2(math.cos(a), -math.sin(a)))  # 0 at the face (-Y), pi at the back
+                f = (1 - math.cos(ang)) / 2
+                z = max(zr(y) + band_h + 0.008, front_top + (back_top - front_top) * f)
+            row.append(bm.verts.new((x, y, z)))
+        rows.append(row)
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(segs):
+            bm.faces.new((r0[k], r0[(k + 1) % segs], r1[(k + 1) % segs], r1[k]))
+    # domed top: two inner rings rising toward the centre
+    last = rows[-1]
+    ztop = sum(v.co.z for v in last) / segs
+    inner = []
+    for f, lift in ((0.6, 0.007), (0.25, 0.011)):
+        inner.append([bm.verts.new((cx + (v.co.x - cx) * f, cy + (v.co.y - cy) * f, ztop + lift)) for v in last])
+    for r0, r1 in zip([last] + inner[:-1], inner):
+        for k in range(segs):
+            bm.faces.new((r0[k], r0[(k + 1) % segs], r1[(k + 1) % segs], r1[k]))
+    c0 = bm.verts.new((cx, cy, ztop + 0.012))
+    for k in range(segs):
+        bm.faces.new((inner[-1][k], inner[-1][(k + 1) % segs], c0))
+    bm.normal_update()
+    rim_pts = [v.co.copy() for v in rows[0]]  # keep before the bmesh is freed
+    me = bpy.data.meshes.new("CapCrown")
     bm.to_mesh(me)
     bm.free()
-    topo = bpy.data.objects.new("CapTop", me)
-    bpy.context.collection.objects.link(topo)
-    # visor: half-ellipse leaving the front of the rim, 6 cm deep, tipped down 18°
+    crown = bpy.data.objects.new("CapCrown", me)
+    bpy.context.collection.objects.link(crown)
+    # visor: follows the front of the rim (±65°), 5 cm deep, pitched down ~25°
     bm = bmesh.new()
-    front = cy - ry
-    pts = [bm.verts.new((cx + rx * 0.82 * math.cos(a), front, z0 + 0.004)) for a in (math.pi * k / 16 for k in range(17))]
-    outer = [bm.verts.new((cx + rx * 0.82 * math.cos(a), front - 0.065 * math.sin(a) - 0.004, z0 + 0.004 - 0.02 * math.sin(a))) for a in (math.pi * k / 16 for k in range(17))]
-    for k in range(16):
-        bm.faces.new((pts[k], pts[k + 1], outer[k + 1], outer[k]))
+    front_k = [k for k in range(segs) if abs(((2 * math.pi * k / segs) - (-math.pi / 2) + math.pi) % (2 * math.pi) - math.pi) < math.radians(65)]
+    front_k.sort(key=lambda k: math.cos(2 * math.pi * k / segs))
+    inner_v, outer_v = [], []
+    for k in front_k:
+        p = rim_pts[k]
+        a = 2 * math.pi * k / segs
+        depth = 0.05 * max(0.0, -math.sin(a)) ** 0.7
+        inner_v.append(bm.verts.new((p.x, p.y, p.z + 0.002)))
+        outer_v.append(bm.verts.new((p.x + 0.15 * depth * math.cos(a), p.y + depth * math.sin(a) * 1.0, p.z + 0.002 - depth * 0.45)))
+    for k in range(len(front_k) - 1):
+        bm.faces.new((inner_v[k], inner_v[k + 1], outer_v[k + 1], outer_v[k]))
     me = bpy.data.meshes.new("Visor")
     bm.to_mesh(me)
     bm.free()
@@ -356,19 +433,18 @@ def cap(human, eye_z, rig):
     bpy.context.collection.objects.link(visor)
     vs_mod = visor.modifiers.new("S", "SOLIDIFY")
     vs_mod.thickness = 0.003
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.008, location=(cx, front - 0.004, z0 + 0.018))
+    fk = min(range(segs), key=lambda k: abs(math.sin(2 * math.pi * k / segs) + 1))
+    fp = rim_pts[fk]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.0075, location=(fp.x, fp.y - 0.003, fp.z + 0.022))
     badge = bpy.context.object
     badge.scale = (1, 0.45, 1)
-    for o in (band, topo):
-        assign(o, pbr("CapCloth", color=COL["cap"], rough=0.8))
-    assign(visor, pbr("Visor", color="#0d0d0f", rough=0.22))
+    assign(crown, pbr("CapCloth", color=COL["cap"], rough=0.85, normal=os.path.join(PROC, "cloth_wool_n.png"), nscale=10, nstrength=0.6))
+    assign(visor, pbr("Visor", color="#121112", rough=0.38))
     assign(badge, pbr("Brass", color=COL["brass"], rough=0.35, metal=0.9))
-    for o in (band, visor):
-        activate(o)
-        for md in list(o.modifiers):
-            bpy.ops.object.modifier_apply(modifier=md.name)
-    activate(band)
-    for o in (topo, visor, badge):
+    activate(visor)
+    bpy.ops.object.modifier_apply(modifier="S")
+    activate(crown)
+    for o in (visor, badge):
         o.select_set(True)
     bpy.ops.object.join()
     c = bpy.context.object
@@ -379,6 +455,7 @@ def cap(human, eye_z, rig):
     m = c.modifiers.new("Armature", "ARMATURE")
     m.object = rig
     c.parent = rig
+    c["rim_front"], c["rim_tilt"], c["y0"], c["y1"] = z_front, tilt, y0, y1
     return c
 
 
@@ -406,12 +483,109 @@ def buttons(human, t):
     return b
 
 
+def hair_shell(human, eye_z, cap_obj):
+    """Close-cropped hair as a shell over the skull, copied from the head skin (shared UVs and weights).
+    The hairline is a smooth curve around the head (not MPFB's scalp group): high and gently rounded at the
+    forehead, in at the temples, down to eye level in front of the ears, low at the nape. Thickness tapers
+    from ~6 mm on the crown to ~1.5 mm at the edge, so it reads as hair rather than paint or a helmet."""
+    zr = (lambda y: cap_obj["rim_front"] - (y - cap_obj["y0"]) / (cap_obj["y1"] - cap_obj["y0"]) * cap_obj["rim_tilt"]) if cap_obj else None
+    (x0, x1), (y0, y1), top = head_bounds(human, eye_z)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    # hairline height by angle from the face (0 = front/-Y, pi = back)
+    keys = [(0.0, eye_z + 0.068), (math.radians(35), eye_z + 0.06), (math.radians(55), eye_z + 0.03),
+            (math.radians(80), eye_z - 0.004), (math.radians(110), eye_z - 0.02), (math.radians(150), eye_z - 0.065), (math.pi, eye_z - 0.075)]
+    def hairline(ang):
+        for (a0, z0), (a1, z1) in zip(keys, keys[1:]):
+            if a0 <= ang <= a1:
+                t = (ang - a0) / (a1 - a0)
+                t = t * t * (3 - 2 * t)
+                return z0 + (z1 - z0) * t
+        return keys[-1][1]
+    def ang_of(p):
+        return abs(math.atan2(p.x - cx, -(p.y - cy)))  # 0 at the face, pi at the back
+    h = human.copy()
+    h.data = human.data.copy()
+    h.name = h.data.name = "HairShell"
+    bpy.context.collection.objects.link(h)
+    if h.data.shape_keys:
+        activate(h)
+        bpy.ops.object.shape_key_remove(all=True, apply_mix=False)
+    mw = h.matrix_world
+    ears = h.vertex_groups["ears"].index if "ears" in h.vertex_groups else -1
+    head_gi = h.vertex_groups["head"].index
+    def keep(v):
+        p = mw @ v.co
+        if any(g.group == ears and g.weight > 0.2 for g in v.groups):
+            return False
+        if not any(g.group == head_gi and g.weight > 0.3 for g in v.groups):
+            return False
+        if zr is not None and p.z > zr(p.y) + 0.01:
+            return False
+        return p.z > hairline(ang_of(p)) - 0.016  # a margin below the line, faded out by the alpha map
+    delete_verts(h, keep)
+    for v in h.data.vertices:
+        p = mw @ v.co
+        lift = min(1.0, max(0.0, (p.z - hairline(ang_of(p))) / 0.035))
+        v.co += v.normal * (0.0015 + 0.0045 * lift)
+    for m in list(h.modifiers):
+        if m.type != "ARMATURE":
+            h.modifiers.remove(m)
+    # soft hairline: rasterise per-vertex alpha into the shell's own UV space, broken up by strand noise
+    import numpy as np
+    alpha = {}
+    for v in h.data.vertices:
+        p = mw @ v.co
+        d = p.z - hairline(ang_of(p))
+        t = min(1.0, max(0.0, (d + 0.014) / 0.02))
+        alpha[v.index] = t * t * (3 - 2 * t)
+    N = 1024
+    A = np.zeros((N, N), np.float32)
+    uv = h.data.uv_layers.active.data
+    h.data.calc_loop_triangles()
+    for tri in h.data.loop_triangles:
+        P = np.array([uv[li].uv[:] for li in tri.loops], np.float32) * (N - 1)
+        av = np.array([alpha[vi] for vi in tri.vertices], np.float32)
+        x0, y0 = np.floor(P.min(0)).astype(int)
+        x1, y1 = np.ceil(P.max(0)).astype(int)
+        if x1 - x0 > 200 or y1 - y0 > 200:
+            continue
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        (ax, ay), (bx, by), (cx2, cy2) = P
+        den = (by - cy2) * (ax - cx2) + (cx2 - bx) * (ay - cy2)
+        if abs(den) < 1e-9:
+            continue
+        w0 = ((by - cy2) * (xs - cx2) + (cx2 - bx) * (ys - cy2)) / den
+        w1 = ((cy2 - ay) * (xs - cx2) + (ax - cx2) * (ys - cy2)) / den
+        w2 = 1 - w0 - w1
+        inside = (w0 >= -0.02) & (w1 >= -0.02) & (w2 >= -0.02)
+        val = w0 * av[0] + w1 * av[1] + w2 * av[2]
+        yy, xx = ys[inside].clip(0, N - 1), xs[inside].clip(0, N - 1)
+        A[yy, xx] = np.maximum(A[yy, xx], val[inside])
+    rng = np.random.default_rng(3)
+    strands = np.asarray(bpy.data.images.load(os.path.join(PROC, "hair_short_c.png"), check_existing=True).pixels[:], np.float32)
+    noise = rng.random((N, N)).astype(np.float32)
+    edge = np.clip((A - 0.15 * noise - 0.05) * 1.6, 0, 1)  # thinning, broken edge where alpha is partial
+    edge = np.where(A > 0.97, 1.0, edge)
+    col = np.zeros((N, N, 4), np.float32)
+    col[..., 0], col[..., 1], col[..., 2] = 0.022, 0.019, 0.017
+    col[..., 3] = edge
+    img = bpy.data.images.new("hair_alpha", N, N, alpha=True)
+    img.pixels = col.ravel()  # Blender images are bottom-up like UV space
+    img.filepath_raw = os.path.join(PROC, "hair_alpha.png")
+    img.file_format = "PNG"
+    img.save()
+    m = pbr("HairShort", os.path.join(PROC, "hair_alpha.png"), rough=0.55, alpha="blend", normal=os.path.join(PROC, "hair_short_n.png"), nscale=8, nstrength=0.8)
+    assign(h, m)
+    del strands
+    return h
+
+
 def materials(human, eyes, brows, lashes, hair):
-    assign(human, pbr("Skin", os.path.join(MH, "skins/young_asian_male/young_lightskinned_male_diffuse3.png"), rough=0.52))
-    assign(eyes, pbr("Eyes", os.path.join(MH, "eyes/materials/brown_eye.png"), rough=0.05, alpha="blend"))
-    assign(brows, pbr("Brows", os.path.join(MH, "eyebrows/eyebrow001/eyebrow001.png"), rough=0.8, alpha="clip"))
-    assign(lashes, pbr("Lashes", os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.png"), rough=0.8, alpha="clip"))
-    assign(hair, pbr("Hair", os.path.join(PROC, "short04_black.png"), rough=0.45, alpha="clip"))
+    assign(human, pbr("Skin", os.path.join(PROC, "skin_chen.png"), rough=0.5, normal=os.path.join(PROC, "skin_pores_n.png"), nscale=14, nstrength=0.35))
+    assign(eyes, pbr("Eyes", os.path.join(PROC, "eye_darkbrown.png"), rough=0.04, alpha="blend"))
+    assign(brows, pbr("Brows", os.path.join(PROC, "brows_dark.png"), rough=0.8, alpha="blend"))
+    assign(lashes, pbr("Lashes", os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.png"), rough=0.8, alpha="blend"))
+
 
 
 def bind(o, rig):
@@ -478,12 +652,16 @@ def main():
     btn = buttons(human, t)
     eye_bones(rig, eyes, eyeL, eyeR)
     materials(human, eyes, brows, lashes, hair)
+    NOCAP = os.environ.get("NOCAP") == "1"
     c = cap(human, eyeL.z, rig)
-    crown_top = max(v.co.z for v in c.data.vertices)
-    delete_verts(hair, lambda v: (hair.matrix_world @ v.co).z < crown_top - 0.008)  # only what would poke through the top
+    bpy.data.objects.remove(hair)
+    hair = hair_shell(human, eyeL.z, None if NOCAP else c)
+    if NOCAP:
+        bpy.data.objects.remove(c)
+    bind(hair, rig)
     for o in (t, btn):
         bind(o, rig)
-    meshes = [human, eyes, brows, lashes, hair, t, btn, c]
+    meshes = [human, eyes, brows, lashes, hair, t, btn] + ([] if NOCAP else [c])
 
     cam = stage()
     face = (0, 0, eyeL.z - 0.02)
@@ -505,7 +683,7 @@ def main():
     for o in [rig, *meshes]:
         o.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    path = os.path.join(OUT, "chen.glb")
+    path = os.path.join(OUT, "chen_nocap.glb" if NOCAP else "chen.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_image_format="WEBP",
                               export_morph=True, export_morph_normal=False, export_apply=False)
     print(f"CHEN tris={total} glb_kb={os.path.getsize(path) // 1024} eyes={tuple(round(x, 3) for x in eyeL)} head_top={head_top:.3f}")

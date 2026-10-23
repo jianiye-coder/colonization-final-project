@@ -76,7 +76,7 @@ function Lights() {
         <Lightformer form="rect" intensity={0.45} color="#a8957a" position={[0, -1, 2]} rotation-x={-Math.PI / 2} scale={[10, 10, 1]} />
       </Environment>
       <hemisphereLight args={['#efe6d4', '#6b5c48', 0.55]} />
-      <directionalLight castShadow position={[2.5, 4.5, 3]} intensity={1.35} color="#ffe9cc" shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.015}
+      <directionalLight castShadow position={[2.5, 4.5, 3]} intensity={1.2} color="#ffe9cc" shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.015} shadow-radius={6}
         shadow-camera-left={-1.5} shadow-camera-right={1.5} shadow-camera-top={2.2} shadow-camera-bottom={-0.2} />
     </>
   )
@@ -104,7 +104,7 @@ function Rig({ view, sweep }: { view: ViewId; sweep: boolean }) {
 const EYE_LIMIT = (25 * Math.PI) / 180
 
 function Chen({ shade }: { shade: string }) {
-  const gltf = useGLTF('/models/chen.glb')
+  const gltf = useGLTF(params.get('cap') === '0' ? '/models/chen_nocap.glb' : '/models/chen.glb')
   const { camera } = useThree()
   const scene = gltf.scene
   const parts = useMemo(() => {
@@ -190,4 +190,3 @@ function Chen({ shade }: { shade: string }) {
   return <primitive object={scene} />
 }
 
-useGLTF.preload('/models/chen.glb')
