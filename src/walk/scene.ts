@@ -1,5 +1,7 @@
 import { Vector3 } from 'three'
 
+export const PAVE_Y = 0.06 // pavement height above the road
+
 /** Shared per-frame state for the first-person slice (kept out of React for speed). */
 export const fp = {
   pos: new Vector3(11, 0, 4.6),
@@ -11,16 +13,19 @@ export const fp = {
 }
 
 export const chen = {
-  pos: new Vector3(3, 0, 5.9),
+  pos: new Vector3(3, PAVE_Y, 5.9),
   yaw: -Math.PI / 2,
   state: 'pace' as 'pace' | 'attend' | 'talk',
   talking: false, // a line of his is on screen: Talk clip + jaw
 }
 
 export const STREET = { x: 42, zMin: -8.1, zMax: 8.1 }
-export const PACE = { a: new Vector3(0, 0, 5.9), b: new Vector3(6.5, 0, 5.9) }
-export const WALK_SPEED = 1.12 // m/s, matched to the Walk clip's stride
+export const PACE = { a: new Vector3(0, PAVE_Y, 5.9), b: new Vector3(6.5, PAVE_Y, 5.9) }
+export const WALK_SPEED = 0.88 // m/s, measured from the Walk clip's planted foot (review B2)
 export const ATTEND_DIST = 7
+export const RELEASE_DIST = 8.5 // hysteresis: he keeps attending until you're further than this
+/** Ground height under a point: pavements are raised 6 cm (|z| > 5). */
+export const groundY = (z: number) => (Math.abs(z) > 5 ? PAVE_Y : 0)
 export const TALK_DIST = 2.8
 
 export type Line = { who: string; text: string; tag: 'fact' | 'interpretation' | 'fiction'; talk?: boolean }
@@ -54,4 +59,10 @@ export const SCRIPT: Record<string, Beat> = {
     ],
     end: true,
   },
+}
+
+/** Fresh state on every visit (module state otherwise survives navigation; review B5). */
+export function resetScene() {
+  fp.pos.set(11, 0, 4.6); fp.yaw = Math.PI / 2; fp.pitch = -0.04; fp.moving = 0
+  chen.pos.set(3, PAVE_Y, 5.9); chen.yaw = -Math.PI / 2; chen.state = 'pace'; chen.talking = false
 }

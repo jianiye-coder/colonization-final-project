@@ -8,7 +8,8 @@ import { Tram } from '../game/Life'
 import { Lights } from '../game/Game'
 import FirstPerson from './FirstPerson'
 import ChenActor from './ChenActor'
-import { SCRIPT, TALK_DIST, chen, fp, type Beat } from './scene'
+import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
+import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
 import Tag from '../ui/Tag'
 
@@ -27,7 +28,8 @@ export default function WalkPage() {
   const beat: Beat | null = beatId ? SCRIPT[beatId] : null
   const inDialogue = !!beat
 
-  useEffect(() => { useGame.getState().setPhase('morning') }, [])
+  useEffect(() => { useGame.getState().setPhase('morning'); resetScene(); nav.keys.clear() }, [])
+  const shownAt = useRef(0) // each line stays at least 250 ms (review B6)
 
   // proximity + facing check for the prompt (4 Hz is plenty)
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function WalkPage() {
   }, [])
 
   const cur = beat?.lines[line]
-  useEffect(() => { chen.talking = !!cur?.talk }, [cur])
+  useEffect(() => { chen.talking = !!cur?.talk; shownAt.current = performance.now() }, [cur])
 
   const start = useCallback(() => { chen.state = 'talk'; setBeatId('hire'); setLine(0) }, [])
   const advance = useCallback(() => {
@@ -57,7 +59,9 @@ export default function WalkPage() {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (e.repeat) return
       if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
+        if (inDialogue && performance.now() - shownAt.current < 250) { e.preventDefault(); return }
         if (!inDialogue && near && !done) start()
         else if (inDialogue) advance()
         e.preventDefault()
@@ -142,12 +146,14 @@ function WalkHarness({ onStart }: { onStart: () => void }) {
   const startRef = useRef(onStart)
   startRef.current = onStart
   useEffect(() => {
+    // R3F 9 zeroes the clock on every setFrameloop(), so keep our own time and hold the loop while scripting
+    let t = 0, held = false
+    const hold = () => { if (!held) { get().setFrameloop('never'); held = true } }
+    const release = () => { if (held) { get().setFrameloop('always'); held = false } }
     const step = (seconds: number, dt = 1 / 30) => {
+      hold()
       const s = get()
-      s.setFrameloop('never')
-      let t = s.clock.elapsedTime
       for (let i = 0; i < Math.max(1, Math.round(seconds / dt)); i++) { t += dt; s.advance(t) }
-      s.setFrameloop('always')
       return state()
     }
     const state = () => ({ me: [+fp.pos.x.toFixed(2), +fp.pos.z.toFixed(2)], chen: [+chen.pos.x.toFixed(2), +chen.pos.z.toFixed(2)], chenState: chen.state, dist: +Math.hypot(fp.pos.x - chen.pos.x, fp.pos.z - chen.pos.z).toFixed(2) })
@@ -155,7 +161,7 @@ function WalkHarness({ onStart }: { onStart: () => void }) {
     const look = (yawDeg: number, pitchDeg = 0) => { fp.yaw = (yawDeg * Math.PI) / 180; fp.pitch = (pitchDeg * Math.PI) / 180; return step(0.1) }
     const faceChen = () => { fp.yaw = Math.atan2(-(chen.pos.x - fp.pos.x), -(chen.pos.z - fp.pos.z)); fp.pitch = 0; return step(0.1) }
     const drawCalls = (frames = 20) => { const info = get().gl.info; step(0.2); info.autoReset = false; info.reset(); step(frames / 30); const r = { calls: Math.round(info.render.calls / frames), triangles: Math.round(info.render.triangles / frames) }; info.autoReset = true; return r }
-    ;(window as unknown as Record<string, unknown>).__walk = { step, state, goto, look, faceChen, drawCalls, talk: () => startRef.current(), fp, chen }
+    ;(window as unknown as Record<string, unknown>).__walk = { step, state, goto, look, faceChen, drawCalls, talk: () => startRef.current(), hold, release, fp, chen }
     return () => { delete (window as unknown as Record<string, unknown>).__walk }
   }, [get])
   return null

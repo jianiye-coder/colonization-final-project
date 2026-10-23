@@ -68,8 +68,15 @@ def image(path, color=True):
     return im
 
 
+_MATS = {}
+
+
 def pbr(name, tex=None, color="#cccccc", rough=0.6, alpha=None, metal=0.0, normal=None, nscale=1.0, nstrength=1.0):
+    """glTF-safe Principled material; one per name, so repeated parts share it (fewer draw calls)."""
+    if name in _MATS:
+        return _MATS[name]
     m = bpy.data.materials.new(name)
+    _MATS[name] = m
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
@@ -164,6 +171,15 @@ def build_human():
     brows = HS.add_mhclo_asset(os.path.join(MH, "eyebrows/eyebrow001/eyebrow001.mhclo"), human, asset_type="Eyebrows", subdiv_levels=0, material_type="NONE")
     lashes = HS.add_mhclo_asset(os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.mhclo"), human, asset_type="Eyelashes", subdiv_levels=0, material_type="NONE")
     hair = HS.add_mhclo_asset(os.path.join(MH, "hair/short04/short04.mhclo"), human, asset_type="Hair", subdiv_levels=0, material_type="NONE")
+    teeth = HS.add_mhclo_asset(os.path.join(MH, "teeth/teeth_base/teeth_base.mhclo"), human, asset_type="Teeth", subdiv_levels=0, material_type="NONE")
+    tongue = HS.add_mhclo_asset(os.path.join(MH, "tongue/tongue01/tongue01.mhclo"), human, asset_type="Tongue", subdiv_levels=0, material_type="NONE")
+    for o in (teeth, tongue):
+        for m in list(o.modifiers):
+            if m.type == "SUBSURF":
+                o.modifiers.remove(m)
+    assign(teeth, pbr("Teeth", color="#e6dccb", rough=0.35))
+    assign(tongue, pbr("Tongue", color="#a8605a", rough=0.5))
+    build_human.mouth = (teeth, tongue)
     for o in (human, eyes, brows, lashes, hair):
         for m in list(o.modifiers):
             if m.type == "SUBSURF":
@@ -284,7 +300,8 @@ def tunic(human, neck_base, pelvis_top, bones, collar_top):
     me = t.data
     for v in me.vertices:
         z = (mw @ v.co).z
-        v.co += v.normal * (0.014 if z < neck_base - 0.03 else 0.006 + 0.008 * max(0.0, (neck_base - z) / 0.03))
+        flare = 0.045 * min(1.0, max(0.0, (pelvis_top + 0.06 - z) / 0.14))  # the jacket hangs off the hips
+        v.co += v.normal * ((0.016 + flare) if z < neck_base - 0.03 else 0.006 + 0.008 * max(0.0, (neck_base - z) / 0.03))
     iron(t)  # after the puff: the offset follows the skin's normals, which radiate from the nipple poles
     for m in list(t.modifiers):
         if m.type != "ARMATURE":
@@ -669,8 +686,9 @@ def trousers(human, bones, waist_z, ankle_z):
         z = (mw @ v.co).z
         return dom[v.index] in LEGS and ankle_z + 0.035 < z < waist_z
     # loose cotton: fuller at the thigh, close at the ankle
-    off = lambda p: 0.007 + 0.013 * min(1.0, max(0.0, (p.z - ankle_z) / 0.45))
-    tr = cut_garment(human, "Trousers", keep, off, pbr("Trouser", color="#2b2d34", rough=0.92, normal=os.path.join(PROC, "cloth_wool_n.png"), nscale=26, nstrength=0.45))
+    knee_z = ankle_z + 0.42
+    off = lambda p: 0.026 if p.z < knee_z else 0.026 - 0.008 * min(1.0, (p.z - knee_z) / 0.25)  # straight-leg cotton
+    tr = cut_garment(human, "Trousers", keep, off, pbr("Trouser", color="#3f4552", rough=0.92, normal=os.path.join(PROC, "cloth_wool_n.png"), nscale=26, nstrength=0.45))
     iron(tr, groups=("genitals",), rings=6, iterations=30)
     # a straight hem at the ankle
     bm = bmesh.new()
@@ -911,7 +929,7 @@ def bake_animations(rig):
         L, R = leg_phase(p), leg_phase((p + 0.5) % 1)
         # arms swing opposite the legs
         arms = {"l": (-0.55 * R[0], 16 + 6 * max(0, -R[0]) / 20, 0.12), "r": (-0.55 * L[0], 16 + 6 * max(0, -L[0]) / 20, 0.12)}
-        bob = 0.018 * math.cos(4 * math.pi * p) - 0.012
+        bob = 0.012 * math.cos(4 * math.pi * p)
         pose_body(rig, {"l": L, "r": R}, arms, pelvis_yaw=5 * math.sin(2 * math.pi * p), bob=bob, lean=3, head_pitch=-2)
         key_all(rig, fr)
     clips.append((act, N))
@@ -1002,7 +1020,9 @@ def main():
     neck_base, pelvis_top = group_center(human, "joint-neck").z, group_center(human, "joint-pelvis").z
     ankle_z = (group_center(human, "joint-l-ankle").z + group_center(human, "joint-r-ankle").z) / 2
     # morphs need MakeHuman's original vertex numbering (mhclo fitting), so they come before the cut
-    add_morphs(human, [(brows, os.path.join(MH, "eyebrows/eyebrow001/eyebrow001.mhclo")), (lashes, os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.mhclo"))])
+    teeth, tongue = build_human.mouth
+    add_morphs(human, [(brows, os.path.join(MH, "eyebrows/eyebrow001/eyebrow001.mhclo")), (lashes, os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.mhclo")),
+                       (teeth, os.path.join(MH, "teeth/teeth_base/teeth_base.mhclo")), (tongue, os.path.join(MH, "tongue/tongue01/tongue01.mhclo"))])
     # helpers go before cutting clothes
     gi = human.vertex_groups["body"].index
     delete_verts(human, lambda v: any(g.group == gi and g.weight > 0.5 for g in v.groups))
@@ -1026,7 +1046,7 @@ def main():
     cull_body(human, bones, collar_top)
     for o in (t, btn, tr, sh):
         bind(o, rig)
-    meshes = [human, eyes, brows, lashes, hair, t, btn, tr, sh] + ([] if NOCAP else [c])
+    meshes = [human, eyes, brows, lashes, hair, t, btn, tr, sh, *build_human.mouth] + ([] if NOCAP else [c])
     bake_animations(rig)
 
     cam = stage()

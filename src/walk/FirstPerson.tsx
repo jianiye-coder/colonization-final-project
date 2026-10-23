@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Euler, Vector3 } from 'three'
 import { nav, TRAM } from '../lib/nav'
-import { STREET, chen, fp } from './scene'
+import { STREET, chen, fp, groundY } from './scene'
 
 const WALK = 1.4, HURRY = 2.6
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -73,7 +73,8 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     nav.player.copy(fp.pos) // the sun's shadow frustum follows the player
 
     const bob = reduced ? 0 : Math.sin(clock.elapsedTime * 11.5) * 0.02 * Math.min(1, fp.moving / WALK)
-    camera.position.set(fp.pos.x, fp.eye + bob, fp.pos.z)
+    fp.pos.y += (groundY(fp.pos.z) - fp.pos.y) * Math.min(1, dt * 12) // step up onto / down off the kerb
+    camera.position.set(fp.pos.x, fp.pos.y + fp.eye + bob, fp.pos.z)
     e.set(fp.pitch, fp.yaw, 0)
     camera.quaternion.setFromEuler(e)
   })

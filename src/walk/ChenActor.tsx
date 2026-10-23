@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { AnimationMixer, Bone, LoopRepeat, Mesh, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three'
-import { ATTEND_DIST, PACE, WALK_SPEED, chen, fp } from './scene'
+import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp } from './scene'
 
 const EYE_LIMIT = (25 * Math.PI) / 180
 const HEAD_LIMIT = (55 * Math.PI) / 180
@@ -25,7 +25,8 @@ export default function ChenActor() {
     scene.traverse((o) => {
       const m = o as Mesh
       if (m.isMesh) {
-        m.castShadow = true
+        // tiny parts don't need to cast shadows (draw calls); everything receives them
+        m.castShadow = !/high-poly|eyebrow|eyelash|Button|HairShell|teeth|tongue/i.test(m.name + (m.parent?.name ?? ''))
         m.receiveShadow = true
         m.frustumCulled = false
         if (m.morphTargetDictionary && 'blink_L' in m.morphTargetDictionary) morphs.push(m)
@@ -59,7 +60,8 @@ export default function ChenActor() {
 
   const blink = useRef({ next: 1.5, t: -1 })
   const target = useRef(PACE.a)
-  const tmp = useMemo(() => ({ v: new Vector3(), p: new Vector3(), d: new Vector3(), q: new Quaternion(), q2: new Quaternion(), qw: new Quaternion(), fwd: new Vector3() }), [])
+  const tmp = useMemo(() => ({ v: new Vector3(), p: new Vector3(), d: new Vector3(), q: new Quaternion(), q2: new Quaternion(), qw: new Quaternion(), fwd: new Vector3(), id: new Quaternion() }), [])
+  const look = useRef({ head: 0, eyes: 0 }) // eased weights, so attention never snaps on or off (review B3)
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
@@ -68,7 +70,8 @@ export default function ChenActor() {
     const dist = toPlayer.length()
 
     // --- behaviour
-    if (chen.state !== 'talk') chen.state = dist < ATTEND_DIST ? 'attend' : 'pace'
+    if (chen.state === 'pace' && dist < ATTEND_DIST) chen.state = 'attend'
+    else if (chen.state === 'attend' && dist > RELEASE_DIST) chen.state = 'pace'
     let wantYaw = chen.yaw
     if (chen.state === 'pace') {
       const to = tmp.d.subVectors(target.current, chen.pos)
@@ -84,7 +87,7 @@ export default function ChenActor() {
       play(chen.talking ? 'Talk' : 'Idle')
     }
     const dy = Math.atan2(Math.sin(wantYaw - chen.yaw), Math.cos(wantYaw - chen.yaw))
-    chen.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 2.4 * dt)
+    chen.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 1.2 * dt) // slow body turn; the head leads (review B4)
     if (root.current) {
       root.current.position.copy(chen.pos)
       root.current.rotation.y = chen.yaw
@@ -94,14 +97,17 @@ export default function ChenActor() {
     rig.mixer.update(dt)
     rig.scene.updateMatrixWorld(true)
     const attentive = chen.state !== 'pace'
-    if (rig.head && attentive) {
+    const L = look.current
+    L.head += ((attentive ? 1 : 0) - L.head) * Math.min(1, dt * 3)
+    L.eyes += ((attentive ? 1 : 0) - L.eyes) * Math.min(1, dt * 5)
+    if (rig.head && L.head > 0.01) {
       rig.head.getWorldPosition(tmp.p)
       tmp.d.copy(camera.position).sub(tmp.p).normalize()
       tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw))
       const a = tmp.fwd.angleTo(tmp.d)
       if (a > HEAD_LIMIT) tmp.d.lerp(tmp.fwd, 1 - HEAD_LIMIT / a).normalize()
       tmp.q.setFromUnitVectors(tmp.fwd, tmp.d) // world-space turn from his facing to you
-      tmp.q.slerp(new Quaternion(), 0.3)       // the eyes do the last part
+      tmp.q.slerp(tmp.id, 1 - 0.7 * L.head)  // the eyes do the last part; eased in and out
       rig.head.getWorldQuaternion(tmp.qw)
       tmp.qw.premultiply(tmp.q)
       rig.head.parent!.getWorldQuaternion(tmp.q2).invert()
@@ -115,9 +121,8 @@ export default function ChenActor() {
       parent.getWorldQuaternion(tmp.q).invert()
       tmp.d.applyQuaternion(tmp.q)
       const ang = e.fwd.angleTo(tmp.d)
-      if (!attentive || ang > EYE_LIMIT * 1.6) { e.bone.quaternion.copy(e.rest); continue }
       if (ang > EYE_LIMIT) tmp.d.lerp(e.fwd, 1 - EYE_LIMIT / ang).normalize()
-      tmp.q2.setFromUnitVectors(e.fwd, tmp.d)
+      tmp.q2.setFromUnitVectors(e.fwd, tmp.d).slerp(tmp.id, 1 - L.eyes)
       e.bone.quaternion.copy(tmp.q2).multiply(e.rest)
     }
 
