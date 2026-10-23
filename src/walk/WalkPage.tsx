@@ -1,15 +1,14 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { Environment, Lightformer } from '@react-three/drei'
 import { EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import World from '../game/World'
-import { Tram } from '../game/Life'
-import { Lights } from '../game/Game'
 import FirstPerson from './FirstPerson'
 import ChenActor from './ChenActor'
 import Population from './Population'
 import LouzaSection, { LOUZA_RANGE } from './LouzaSection'
+import Atmosphere, { AtmosphereGrade } from './Atmosphere'
+import TramCar from './TramCar'
 import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import { nav } from '../lib/nav'
@@ -85,20 +84,11 @@ export default function WalkPage() {
   return (
     <div className="walk">
       <Canvas shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 58, near: 0.05, far: 600, position: [fp.pos.x, fp.eye, fp.pos.z] }}>
-        <color attach="background" args={['#e6dcc6']} />
-        <fog attach="fog" args={['#e6dcc6', 45, 140]} />
-        <Lights phase="morning" />
-        {/* image-based light: an overcast sky and the warm bounce off stucco and street, so faces in shade still read */}
-        <Environment resolution={256} frames={1} environmentIntensity={0.6}>
-          <Lightformer form="rect" intensity={1.5} color="#f1ead9" position={[0, 12, 0]} rotation-x={Math.PI / 2} scale={[40, 40, 1]} />
-          <Lightformer form="rect" intensity={0.55} color="#d8c7a6" position={[0, 3, 12]} scale={[60, 8, 1]} />
-          <Lightformer form="rect" intensity={0.55} color="#d8c7a6" position={[0, 3, -12]} rotation-y={Math.PI} scale={[60, 8, 1]} />
-          <Lightformer form="rect" intensity={0.35} color="#a8957a" position={[0, -2, 0]} rotation-x={-Math.PI / 2} scale={[40, 40, 1]} />
-        </Environment>
+        <Atmosphere />
         <Suspense fallback={null}>
           <World variant="street" exclude={LOUZA_RANGE} />
           <LouzaSection />
-          <Tram />
+          <TramCar />
           <ChenActor />
         </Suspense>
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
@@ -108,6 +98,7 @@ export default function WalkPage() {
           <EffectComposer multisampling={4} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.9} distanceFalloff={0.8} intensity={2.0} color="#2b1c12" quality="medium" />
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <AtmosphereGrade />
             <Vignette offset={0.3} darkness={0.35} />
           </EffectComposer>
         )}
