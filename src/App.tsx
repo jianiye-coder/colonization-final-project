@@ -14,6 +14,7 @@ import Sources from './pages/Sources'
 import About from './pages/About'
 import Lineup from './pages/Lineup'
 import FaceTest from './pages/FaceTest'
+import WalkPage from './walk/WalkPage'
 
 const readRoute = () => window.location.hash.replace(/^#/, '') || '/'
 
@@ -50,9 +51,10 @@ export default function App() {
       case '/about': return <About />
       case '/lineup': return import.meta.env.DEV ? <Lineup /> : <Landing />
       case '/face': return <FaceTest />
+      case '/walk': return <WalkPage />
       default: return <Landing />
     }
   })()
 
-  return <div className={`app app--${r.slice(1) || 'home'}`}>{r !== '/' && r !== '/lineup' && r !== '/face' && <Nav route={r} />}{page}</div>
+  return <div className={`app app--${r.slice(1) || 'home'}`}>{r !== '/' && !['/lineup', '/face', '/walk'].includes(r) && <Nav route={r} />}{page}</div>
 }

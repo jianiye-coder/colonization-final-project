@@ -68,7 +68,7 @@ export default function Game({ character }: { character: Playable }) {
 const SHADOW = { half: 24, halfY: 18, size: 2048 }
 const lightView = new Matrix4(), inv = new Matrix4(), c = new Vector3(), up = new Vector3(0, 1, 0), zero = new Vector3()
 
-function Lights({ phase }: { phase: string }) {
+export function Lights({ phase }: { phase: string }) {
   const sun = useRef<DirectionalLight>(null)
   const afternoon = phase !== 'morning'
   const offset = afternoon ? new Vector3(-22, 16, 12) : new Vector3(14, 26, 14)

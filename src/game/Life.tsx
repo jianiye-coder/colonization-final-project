@@ -75,7 +75,7 @@ const box = new Box3(), ray = new Ray(), hit = new Vector3(), eye = new Vector3(
  * bumper, resumes 1 s after it clears, fades its upper body when it stands between the
  * camera and the player, and in the afternoon stays halted east of the crowd.
  */
-function Tram() {
+export function Tram() {
   const g = useRef<Group>(null), up = useRef<Mesh>(null)
   const camera = useThree((s) => s.camera)
   const phase = useGame((s) => s.phase)

@@ -1,0 +1,145 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import { AnimationMixer, Bone, LoopRepeat, Mesh, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three'
+import { ATTEND_DIST, PACE, WALK_SPEED, chen, fp } from './scene'
+
+const EYE_LIMIT = (25 * Math.PI) / 180
+const HEAD_LIMIT = (55 * Math.PI) / 180
+
+/**
+ * Chen Liang in the street. He paces the south pavement (Walk), stops and turns to you when you come
+ * within 7 m (Idle), and plays Talk with jaw movement while one of his lines is on screen.
+ * Head (up to 55°) and eyes (up to 25°) follow the camera on top of the animation; blinks every 2–6 s.
+ */
+export default function ChenActor() {
+  const gltf = useGLTF('/models/chen.glb')
+  const { camera } = useThree()
+  const root = useRef<Object3D>(null)
+
+  const rig = useMemo(() => {
+    const scene = gltf.scene
+    const morphs: Mesh[] = []
+    const eyes: { bone: Bone; rest: Quaternion; fwd: Vector3 }[] = []
+    let head: Bone | null = null
+    scene.traverse((o) => {
+      const m = o as Mesh
+      if (m.isMesh) {
+        m.castShadow = true
+        m.receiveShadow = true
+        m.frustumCulled = false
+        if (m.morphTargetDictionary && 'blink_L' in m.morphTargetDictionary) morphs.push(m)
+        const mat = m.material as MeshStandardMaterial
+        if (mat.alphaTest > 0) mat.alphaToCoverage = true
+      }
+      const b = o as Bone
+      if (b.isBone && (b.name === 'eye_L' || b.name === 'eye_R')) eyes.push({ bone: b, rest: b.quaternion.clone(), fwd: new Vector3(0, 1, 0).applyQuaternion(b.quaternion).normalize() })
+      if (b.isBone && b.name === 'head') head = b
+    })
+    const mixer = new AnimationMixer(scene)
+    const actions: Record<string, AnimationAction> = {}
+    for (const clip of gltf.animations) {
+      const a = mixer.clipAction(clip)
+      a.setLoop(LoopRepeat, Infinity)
+      actions[clip.name] = a
+    }
+    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions }
+  }, [gltf])
+
+  const current = useRef<string>('')
+  const play = (name: string, fade = 0.3) => {
+    if (current.current === name) return
+    const next = rig.actions[name]
+    const prev = rig.actions[current.current]
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play()
+    prev?.fadeOut(fade)
+    current.current = name
+  }
+  useEffect(() => { play('Walk', 0) }, [])
+
+  const blink = useRef({ next: 1.5, t: -1 })
+  const target = useRef(PACE.a)
+  const tmp = useMemo(() => ({ v: new Vector3(), p: new Vector3(), d: new Vector3(), q: new Quaternion(), q2: new Quaternion(), qw: new Quaternion(), fwd: new Vector3() }), [])
+
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const t = clock.elapsedTime
+    const toPlayer = tmp.v.set(fp.pos.x - chen.pos.x, 0, fp.pos.z - chen.pos.z)
+    const dist = toPlayer.length()
+
+    // --- behaviour
+    if (chen.state !== 'talk') chen.state = dist < ATTEND_DIST ? 'attend' : 'pace'
+    let wantYaw = chen.yaw
+    if (chen.state === 'pace') {
+      const to = tmp.d.subVectors(target.current, chen.pos)
+      if (to.length() < 0.15) target.current = target.current === PACE.a ? PACE.b : PACE.a
+      wantYaw = Math.atan2(to.x, to.z)
+      const facing = Math.abs(Math.atan2(Math.sin(wantYaw - chen.yaw), Math.cos(wantYaw - chen.yaw))) < 0.35
+      if (facing) {
+        play('Walk')
+        chen.pos.addScaledVector(to.normalize(), WALK_SPEED * dt)
+      } else play('Idle')
+    } else {
+      wantYaw = Math.atan2(toPlayer.x, toPlayer.z)
+      play(chen.talking ? 'Talk' : 'Idle')
+    }
+    const dy = Math.atan2(Math.sin(wantYaw - chen.yaw), Math.cos(wantYaw - chen.yaw))
+    chen.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 2.4 * dt)
+    if (root.current) {
+      root.current.position.copy(chen.pos)
+      root.current.rotation.y = chen.yaw
+    }
+
+    // --- animation, then the head and eyes on top of it
+    rig.mixer.update(dt)
+    rig.scene.updateMatrixWorld(true)
+    const attentive = chen.state !== 'pace'
+    if (rig.head && attentive) {
+      rig.head.getWorldPosition(tmp.p)
+      tmp.d.copy(camera.position).sub(tmp.p).normalize()
+      tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw))
+      const a = tmp.fwd.angleTo(tmp.d)
+      if (a > HEAD_LIMIT) tmp.d.lerp(tmp.fwd, 1 - HEAD_LIMIT / a).normalize()
+      tmp.q.setFromUnitVectors(tmp.fwd, tmp.d) // world-space turn from his facing to you
+      tmp.q.slerp(new Quaternion(), 0.3)       // the eyes do the last part
+      rig.head.getWorldQuaternion(tmp.qw)
+      tmp.qw.premultiply(tmp.q)
+      rig.head.parent!.getWorldQuaternion(tmp.q2).invert()
+      rig.head.quaternion.copy(tmp.q2.multiply(tmp.qw))
+      rig.head.updateMatrixWorld(true)
+    }
+    for (const e of rig.eyes) {
+      const parent = e.bone.parent!
+      e.bone.getWorldPosition(tmp.p)
+      tmp.d.copy(camera.position).sub(tmp.p).normalize()
+      parent.getWorldQuaternion(tmp.q).invert()
+      tmp.d.applyQuaternion(tmp.q)
+      const ang = e.fwd.angleTo(tmp.d)
+      if (!attentive || ang > EYE_LIMIT * 1.6) { e.bone.quaternion.copy(e.rest); continue }
+      if (ang > EYE_LIMIT) tmp.d.lerp(e.fwd, 1 - EYE_LIMIT / ang).normalize()
+      tmp.q2.setFromUnitVectors(e.fwd, tmp.d)
+      e.bone.quaternion.copy(tmp.q2).multiply(e.rest)
+    }
+
+    // --- face: blinks, and the jaw while he speaks
+    const b = blink.current
+    if (b.t < 0 && t > b.next) b.t = 0
+    let w = 0
+    if (b.t >= 0) {
+      b.t += dt
+      w = b.t < 0.06 ? b.t / 0.06 : Math.max(0, 1 - (b.t - 0.06) / 0.09)
+      if (b.t > 0.15) { b.t = -1; b.next = t + 2 + Math.random() * 4 }
+    }
+    const jaw = chen.talking ? Math.max(0, Math.sin(t * 13) * 0.5 + Math.sin(t * 7.3) * 0.3 + 0.1) * 0.55 : 0
+    for (const m of rig.morphs) {
+      const d = m.morphTargetDictionary!, inf = m.morphTargetInfluences!
+      inf[d.blink_L] = w
+      inf[d.blink_R] = w
+      if (d.jaw !== undefined) inf[d.jaw] += (jaw - inf[d.jaw]) * Math.min(1, dt * 18)
+    }
+  })
+
+  return <group ref={root} userData={{ part: 'chen' }}><primitive object={rig.scene} /></group>
+}
+
+useGLTF.preload('/models/chen.glb')

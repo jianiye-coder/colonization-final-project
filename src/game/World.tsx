@@ -26,9 +26,9 @@ const BUILDINGS: B[] = [
   { x0: -46, x1: -31, side: 's', h: 9, floors: 3, f: { wall: '#b89c78', bays: 5, style: 'stone' } },
   { x0: -31, x1: -20, side: 's', h: 7, floors: 3, f: { wall: '#94634a', bays: 4, style: 'shop' }, awning: '#2f4a3a' },
   { x0: -20, x1: -13, side: 's', h: 8, floors: 3, f: { wall: '#a8825f', bays: 3, style: 'shop' }, awning: '#6b2f24' },
-  { x0: -13, x1: 0, side: 's', h: 15, floors: 5, f: { wall: '#cfc0a0', bays: 5, style: 'store' }, signs: [{ text: 'THE WING ON CO.', x: 0, y: 0, h: 0 }], label: 'wingon' },
+  { x0: -13, x1: 0, side: 's', h: 15, floors: 5, f: { wall: '#cfc0a0', bays: 5, style: 'store' }, signs: [{ text: 'THE WING ON CO.', x: 0, y: 7.4, h: 1.1, sub: 'DEPARTMENT STORE · EST. 1918', bg: '#18324a', fg: '#f1d48a' }], label: 'wingon' },
   { x0: 0, x1: 14, side: 's', h: 8, floors: 3, f: { wall: '#9a6a4c', bays: 5, style: 'shop' }, awning: '#4a3b2a' },
-  { x0: 14, x1: 30, side: 's', h: 12, floors: 4, depth: 10, f: { wall: '#c9bfa8', bays: 6, style: 'hong' }, signs: [{ text: 'LYLE, GRESHAM & CO.', x: 0, y: 0, h: 0 }], label: 'hong' },
+  { x0: 14, x1: 30, side: 's', h: 12, floors: 4, depth: 10, f: { wall: '#c9bfa8', bays: 6, style: 'hong' }, signs: [{ text: 'LYLE, GRESHAM & CO.', x: 0, y: 6.5, h: 1.0, sub: 'TRADING HOUSE (FICTIONAL)', bg: '#1d2a22', fg: '#e8dcc0' }], label: 'hong' },
   { x0: 30, x1: 46, side: 's', h: 9, floors: 3, f: { wall: '#ad8a66', bays: 5, style: 'shop' }, awning: '#6b2f24' },
 ]
 
@@ -58,16 +58,17 @@ function bandedBox(w: number, h: number, d: number, face: number, map: CanvasTex
   return g
 }
 
-export default function World() {
+/** `street` (first person): both sides as full façades. `diorama` (old top-down camera): south side cut away. */
+export default function World({ variant = 'diorama' }: { variant?: 'diorama' | 'street' }) {
   return (
     <group>
       <Ground />
       <group userData={{ part: 'buildings' }}>
-        {BUILDINGS.map((b, i) => b.side === 's' ? <CutBuilding key={i} b={b} /> : <Building key={i} b={b} seed={i} />)}
+        {BUILDINGS.map((b, i) => b.side === 's' && variant === 'diorama' ? <CutBuilding key={i} b={b} /> : <Building key={i} b={b} seed={i} />)}
         <Decor />
       </group>
       <Lamps />
-      <Kiosk />
+      {variant === 'diorama' && <Kiosk />}
       <BundEnd />
     </group>
   )
@@ -97,18 +98,19 @@ function Ground() {
 function Building({ b, seed }: { b: B; seed: number }) {
   const depth = b.depth ?? 8
   const w = b.x1 - b.x0
-  const faceZ = -SIDEWALK
+  const n = b.side === 'n' ? -1 : 1           // north side sits at -z, south at +z
+  const faceZ = n * SIDEWALK
   const { geo, mat } = useMemo(() => {
     const map = facade({ ...b.f, floors: b.floors, seed })
-    return { geo: bandedBox(w - 0.15, b.h, depth, 4, map), mat: new MeshStandardMaterial({ map, roughness: 0.9 }) }
-  }, [b, seed, w, depth])
+    return { geo: bandedBox(w - 0.15, b.h, depth, b.side === 'n' ? 4 : 5, map), mat: new MeshStandardMaterial({ map, roughness: 0.9 }) }
+  }, [b, seed, w, depth, n])
   return (
     <group>
-      <mesh geometry={geo} material={mat} position={[(b.x0 + b.x1) / 2, b.h / 2, -(SIDEWALK + depth / 2)]} castShadow receiveShadow />
+      <mesh geometry={geo} material={mat} position={[(b.x0 + b.x1) / 2, b.h / 2, n * (SIDEWALK + depth / 2)]} castShadow receiveShadow />
       {b.signs?.map((s, i) => {
         const map = sign(s.text, { sub: s.sub, bg: s.bg, fg: s.fg })
         return (
-          <mesh key={i} position={[(b.x0 + b.x1) / 2 + s.x, s.y, faceZ + 0.35]} userData={{ part: 'signs' }}>
+          s.h > 0 && <mesh key={i} position={[(b.x0 + b.x1) / 2 - n * s.x, s.y, faceZ - n * 0.35]} rotation-y={b.side === 'n' ? 0 : Math.PI} userData={{ part: 'signs' }}>
             <planeGeometry args={[s.h * signAspect(map), s.h]} />
             <meshStandardMaterial map={map} roughness={0.8} />
           </mesh>

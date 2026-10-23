@@ -21,7 +21,7 @@ import bpy
 import math
 import os
 import sys
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = os.path.abspath(argv[0] if argv else "public/models")
@@ -284,7 +284,8 @@ def tunic(human, neck_base, pelvis_top, bones, collar_top):
     me = t.data
     for v in me.vertices:
         z = (mw @ v.co).z
-        v.co += v.normal * (0.009 if z < neck_base - 0.01 else 0.006)
+        v.co += v.normal * (0.014 if z < neck_base - 0.03 else 0.006 + 0.008 * max(0.0, (neck_base - z) / 0.03))
+    iron(t)  # after the puff: the offset follows the skin's normals, which radiate from the nipple poles
     for m in list(t.modifiers):
         if m.type != "ARMATURE":
             t.modifiers.remove(m)
@@ -596,6 +597,362 @@ def bind(o, rig):
 
 
 # ---------------------------------------------------------------------------
+# Body: trousers, cloth shoes, the body culled under the clothes
+FEET = {"foot_l", "foot_r", "ball_l", "ball_r"}
+LEGS = {"pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r"}
+
+
+def cut_garment(human, name, keep_fn, offset_fn, material):
+    g = human.copy()
+    g.data = human.data.copy()
+    g.name = g.data.name = name
+    bpy.context.collection.objects.link(g)
+    if g.data.shape_keys:
+        activate(g)
+        bpy.ops.object.shape_key_remove(all=True, apply_mix=False)
+    delete_verts(g, keep_fn)
+    mw = g.matrix_world
+    for v in g.data.vertices:
+        v.co += v.normal * offset_fn(mw @ v.co)
+    for m in list(g.modifiers):
+        if m.type != "ARMATURE":
+            g.modifiers.remove(m)
+    assign(g, material)
+    return g
+
+
+def iron(o, groups=("nipple", "nippleTip"), rings=5, iterations=24):
+    """Flatten cloth over the body's nipple poles (cloth cut from the skin would otherwise show them).
+    Adapted from Leafboat's rower_mpfb.py."""
+    idx = {g.index for g in o.vertex_groups if g.name in groups}
+    if not idx:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    dl = bm.verts.layers.deform.active
+    sel = {v for v in bm.verts if any(v[dl].get(i, 0.0) > 0.01 for i in idx)}
+    for _ in range(rings):
+        sel |= {e.other_vert(v) for v in list(sel) for e in v.link_edges}
+    sel = [v for v in sel if not v.is_boundary]
+    for _ in range(iterations):
+        bmesh.ops.smooth_vert(bm, verts=sel, factor=0.6, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+def clear_custom_normals(o):
+    """Garments cut from the skin inherit MPFB's custom normals, which keep shading the body's details
+    (nipples, toes) even after the shape is smoothed. Drop them so normals follow the new shape."""
+    activate(o)
+    try:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    except RuntimeError:
+        pass
+    bpy.ops.object.shade_smooth()
+
+
+def smooth_region(o, pick, iterations=30, factor=0.7):
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    mw = o.matrix_world
+    sel = [v for v in bm.verts if pick(mw @ v.co, v) and not v.is_boundary]
+    for _ in range(iterations):
+        bmesh.ops.smooth_vert(bm, verts=sel, factor=factor, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+def trousers(human, bones, waist_z, ankle_z):
+    dom = dominant_groups(human, bones)
+    mw = human.matrix_world
+    def keep(v):
+        z = (mw @ v.co).z
+        return dom[v.index] in LEGS and ankle_z + 0.035 < z < waist_z
+    # loose cotton: fuller at the thigh, close at the ankle
+    off = lambda p: 0.007 + 0.013 * min(1.0, max(0.0, (p.z - ankle_z) / 0.45))
+    tr = cut_garment(human, "Trousers", keep, off, pbr("Trouser", color="#2b2d34", rough=0.92, normal=os.path.join(PROC, "cloth_wool_n.png"), nscale=26, nstrength=0.45))
+    iron(tr, groups=("genitals",), rings=6, iterations=30)
+    # a straight hem at the ankle
+    bm = bmesh.new()
+    bm.from_mesh(tr.data)
+    hem = ankle_z + 0.04
+    for e in bm.edges:
+        if e.is_boundary:
+            for v in e.verts:
+                if v.co.z < hem + 0.03:
+                    v.co.z = hem
+    bm.to_mesh(tr.data)
+    bm.free()
+    return tr
+
+
+def shoes(human, bones, ankle_z):
+    """Black cloth shoes (布鞋) on a pale sole, with a short white sock to the trouser hem. Built as a
+    smooth last sized to each foot (the skin's toes can't be smoothed away), skinned to foot / ball."""
+    dom = dominant_groups(human, bones)
+    mw = human.matrix_world
+    made = []
+    for side, sx in (("l", 1), ("r", -1)):
+        pts = [mw @ v.co for v in human.data.vertices if dom[v.index] in (f"foot_{side}", f"ball_{side}")]
+        x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+        y0, y1 = min(p.y for p in pts), max(p.y for p in pts)  # y0 = toe tip (MPFB faces -Y)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        rx, ry, rz = (x1 - x0) / 2 + 0.007, (y1 - y0) / 2 + 0.006, 0.048
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=14, radius=1.0)
+        for v in bm.verts:
+            x, y, z = v.co
+            # a last: fuller at the ball, lower at the toe, flat sole
+            taper = 1.0 - 0.25 * max(0.0, -y) ** 2
+            v.co = Vector((cx + x * rx * taper, cy + y * ry, max(0.0, 0.036 + z * rz * (0.75 if y < 0 else 1.0))))
+        # sock: a short tube from inside the shoe up past the trouser hem
+        ax, ay = cx, cy + ry * 0.55
+        rs = min(rx, 0.042)
+        rows = []
+        for z in (0.05, ankle_z + 0.02, ankle_z + 0.06):
+            rows.append([bm.verts.new((ax + rs * math.cos(a), ay + rs * 0.9 * math.sin(a), z)) for a in (2 * math.pi * k / 18 for k in range(18))])
+        sock_faces = []
+        for r0, r1 in zip(rows, rows[1:]):
+            for k in range(18):
+                sock_faces.append(bm.faces.new((r0[k], r0[(k + 1) % 18], r1[(k + 1) % 18], r1[k])))
+        me = bpy.data.meshes.new(f"Shoe_{side}")
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new(f"Shoe_{side}", me)
+        bpy.context.collection.objects.link(o)
+        o.data.materials.append(pbr("ShoeCloth", color="#141416", rough=0.9, normal=os.path.join(PROC, "cloth_wool_n.png"), nscale=12, nstrength=0.4))
+        o.data.materials.append(pbr("Sole", color="#d9d3c4", rough=0.95))
+        o.data.materials.append(pbr("Sock", color="#e4ddcc", rough=0.95))
+        n_shoe = len(o.data.polygons) - len(sock_faces)
+        for poly in o.data.polygons:
+            zs = [o.data.vertices[i].co.z for i in poly.vertices]
+            if poly.index >= n_shoe:
+                poly.material_index = 2
+            elif max(zs) < 0.012:
+                poly.material_index = 1
+        gf, gb, gc = o.vertex_groups.new(name=f"foot_{side}"), o.vertex_groups.new(name=f"ball_{side}"), o.vertex_groups.new(name=f"calf_{side}")
+        split = cy - ry * 0.35
+        for v in o.data.vertices:
+            if v.co.z > ankle_z + 0.01:
+                gc.add([v.index], 1.0, "REPLACE")
+            elif v.co.y < split:
+                gb.add([v.index], 1.0, "REPLACE")
+            else:
+                gf.add([v.index], 1.0, "REPLACE")
+        activate(o)
+        bpy.ops.object.shade_smooth()
+        made.append(o)
+    activate(made[0])
+    made[1].select_set(True)
+    bpy.ops.object.join()
+    sh = bpy.context.object
+    sh.name = sh.data.name = "Shoes"
+    return sh
+
+
+def group_center_any(o, names):
+    for n in names:
+        if n in o.vertex_groups and any(any(g.group == o.vertex_groups[n].index for g in v.groups) for v in o.data.vertices):
+            return group_center(o, n)
+    return None
+
+
+def cull_body(human, bones, collar_top):
+    """Delete the skin under the clothes (it would poke through when he moves), keeping the head, the neck
+    above the collar and the hands, plus two rings of margin so cuffs and collar never open a gap."""
+    dom = dominant_groups(human, bones)
+    mw = human.matrix_world
+    hands = {b for b in bones if any(k in b for k in ("hand", "thumb", "index", "middle", "ring", "pinky"))}
+    keep = set()
+    for v in human.data.vertices:
+        g = dom[v.index]
+        z = (mw @ v.co).z
+        if g == "head" or g in hands or (g == "neck_01" and z > collar_top - 0.012):
+            keep.add(v.index)
+    bm = bmesh.new()
+    bm.from_mesh(human.data)
+    bm.verts.ensure_lookup_table()
+    for _ in range(2):
+        ring = {o.index for i in keep for e in bm.verts[i].link_edges for o in e.verts}
+        keep |= ring
+    bm.free()
+    delete_verts(human, lambda v: v.index in keep)
+
+
+# ---------------------------------------------------------------------------
+# Animation: Idle, Walk, Talk (hand-keyed by aiming bones in armature space; MPFB faces -Y, +X = his left)
+FPS = 30
+WALK_SPEED = 1.12  # m/s the site moves him while Walk plays (stride from the leg geometry below)
+
+
+def aim_bone(rig, name, direction):
+    pb = rig.pose.bones[name]
+    M = pb.matrix.copy()
+    cur = (M.to_3x3() @ Vector((0, 1, 0))).normalized()
+    q = cur.rotation_difference(Vector(direction).normalized())
+    t = M.translation.copy()
+    M.translation = (0, 0, 0)
+    M = q.to_matrix().to_4x4() @ M
+    M.translation = t
+    pb.matrix = M
+    bpy.context.view_layer.update()
+
+
+def rotate_bone(rig, name, axis, deg):
+    pb = rig.pose.bones[name]
+    M = pb.matrix.copy()
+    t = M.translation.copy()
+    M.translation = (0, 0, 0)
+    M = Matrix.Rotation(math.radians(deg), 4, Vector(axis)) @ M
+    M.translation = t
+    pb.matrix = M
+    bpy.context.view_layer.update()
+
+
+def reset_pose(rig):
+    for pb in rig.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+        pb.location = (0, 0, 0)
+    bpy.context.view_layer.update()
+
+
+def fwd(deg, side=0.0):
+    """Down-pointing direction tipped `deg` forward (-Y) with a little sideways splay."""
+    a = math.radians(deg)
+    return Vector((side, -math.sin(a), -math.cos(a))).normalized()
+
+
+FOOT_REST = {}
+
+
+def pose_body(rig, legs, arms, pelvis_yaw=0.0, bob=0.0, sway=0.0, breath=0.0, head_pitch=0.0, head_yaw=0.0, lean=0.0):
+    reset_pose(rig)
+    if bob or sway:
+        pb = rig.pose.bones["pelvis"]
+        M = pb.matrix.copy()
+        M.translation += Vector((sway, 0, bob))
+        pb.matrix = M
+        bpy.context.view_layer.update()
+    if pelvis_yaw:
+        rotate_bone(rig, "pelvis", (0, 0, 1), pelvis_yaw)
+        rotate_bone(rig, "spine_01", (0, 0, 1), -pelvis_yaw * 0.7)
+    if lean:
+        rotate_bone(rig, "spine_01", (1, 0, 0), -lean)
+    if breath:
+        rotate_bone(rig, "spine_03", (1, 0, 0), -breath)
+    if head_pitch or head_yaw:
+        rotate_bone(rig, "head", (0, 0, 1), head_yaw)
+        rotate_bone(rig, "head", (1, 0, 0), -head_pitch)
+    for side, sx in (("l", 1), ("r", -1)):
+        th, kn, ft = legs[side]
+        aim_bone(rig, f"thigh_{side}", fwd(th, sx * 0.03))
+        aim_bone(rig, f"calf_{side}", fwd(th - kn, sx * 0.02))
+        base = FOOT_REST[side]
+        a = math.atan2(-base.z, -base.y) - math.radians(ft)  # pitch the foot (+ft = toes up)
+        aim_bone(rig, f"foot_{side}", Vector((0, -math.cos(a), -math.sin(a))))
+        ua, ea, ux = arms[side]
+        aim_bone(rig, f"upperarm_{side}", fwd(ua, sx * ux))
+        aim_bone(rig, f"lowerarm_{side}", fwd(ua + ea, sx * 0.05))
+        aim_bone(rig, f"hand_{side}", fwd(ua + ea + 4, sx * 0.04))
+
+
+POSED = ["pelvis", "spine_01", "spine_03", "head"] + [f"{b}_{s}" for b in ("thigh", "calf", "foot", "upperarm", "lowerarm", "hand") for s in "lr"]
+
+
+def key_all(rig, frame):
+    for name in POSED:
+        pb = rig.pose.bones[name]
+        pb.keyframe_insert("rotation_quaternion", frame=frame, group=name)
+    rig.pose.bones["pelvis"].keyframe_insert("location", frame=frame, group="pelvis")
+
+
+def leg_phase(p):
+    """(thigh°, knee°, foot°) over one step cycle p∈[0,1): stance 0–0.6, swing 0.6–1."""
+    smooth = lambda t: t * t * (3 - 2 * t)
+    if p < 0.6:
+        t = p / 0.6
+        th = 22 - 40 * t
+        kn = 6 + 12 * math.sin(math.pi * min(1, t / 0.5)) * (1 - t)
+        ft = -2 + (-18 * smooth(max(0, (t - 0.75) / 0.25)))
+    else:
+        t = (p - 0.6) / 0.4
+        th = -18 + 40 * smooth(t)
+        kn = 10 + 52 * math.sin(math.pi * t) ** 1.2
+        ft = 8 * math.sin(math.pi * t)
+    return th, kn, ft
+
+
+def bake_animations(rig):
+    bpy.context.scene.render.fps = FPS  # glTF clip durations follow the scene rate
+    rig.animation_data_create()
+    for side in "lr":
+        b = rig.data.bones[f"foot_{side}"]
+        FOOT_REST[side] = (b.tail_local - b.head_local).normalized()
+    clips = []
+    down = {"l": (0, 14, 0.13), "r": (0, 14, 0.13)}
+
+    act = bpy.data.actions.new("Idle")
+    rig.animation_data.action = act
+    N = 4 * FPS
+    for fr in range(0, N + 1, 3):
+        ph = 2 * math.pi * fr / N
+        legs = {"l": (1.5, 3, 0), "r": (-1.0, 2, 0)}
+        arms = {"l": (1 + 0.8 * math.sin(ph), 12, 0.13), "r": (1 + 0.8 * math.sin(ph + 0.4), 12, 0.13)}
+        pose_body(rig, legs, arms, sway=0.008 * math.sin(ph), breath=1.4 * math.sin(2 * ph), head_pitch=1.5 * math.sin(ph + 1), head_yaw=2 * math.sin(ph * 0.5))
+        key_all(rig, fr)
+    clips.append((act, N))
+
+    act = bpy.data.actions.new("Walk")
+    rig.animation_data.action = act
+    N = FPS  # one full cycle (two steps) in 1 s
+    for fr in range(0, N + 1):
+        p = fr / N
+        L, R = leg_phase(p), leg_phase((p + 0.5) % 1)
+        # arms swing opposite the legs
+        arms = {"l": (-0.55 * R[0], 16 + 6 * max(0, -R[0]) / 20, 0.12), "r": (-0.55 * L[0], 16 + 6 * max(0, -L[0]) / 20, 0.12)}
+        bob = 0.018 * math.cos(4 * math.pi * p) - 0.012
+        pose_body(rig, {"l": L, "r": R}, arms, pelvis_yaw=5 * math.sin(2 * math.pi * p), bob=bob, lean=3, head_pitch=-2)
+        key_all(rig, fr)
+    clips.append((act, N))
+
+    act = bpy.data.actions.new("Talk")
+    rig.animation_data.action = act
+    N = 3 * FPS
+    for fr in range(0, N + 1, 2):
+        t = fr / N
+        g = math.sin(math.pi * min(1, t / 0.45)) if t < 0.45 else 0.0          # one open-hand gesture
+        g2 = math.sin(math.pi * max(0, (t - 0.5) / 0.4)) if 0.5 < t < 0.9 else 0.0
+        arms = {"l": (2, 12, 0.13), "r": (8 + 14 * g + 8 * g2, 14 + 58 * g + 40 * g2, 0.15 + 0.05 * g)}
+        legs = {"l": (1.5, 3, 0), "r": (-1.0, 2, 0)}
+        pose_body(rig, legs, arms, breath=1.2 * math.sin(4 * math.pi * t), head_pitch=3 * math.sin(6 * math.pi * t), head_yaw=4 * math.sin(2 * math.pi * t))
+        key_all(rig, fr)
+    clips.append((act, N))
+
+    for act, n in clips:
+        tr = rig.animation_data.nla_tracks.new()
+        tr.name = act.name
+        stp = tr.strips.new(act.name, 0, act)
+        stp.frame_end = n
+    rig.animation_data.action = None
+    reset_pose(rig)
+
+
+def render_clip_sheet(rig, cam, clip, n_frames, frames=8):
+    """Contact sheet (side view) of a clip: proof the pose reads and nothing pokes through."""
+    scn = bpy.context.scene
+    rig.animation_data.action = bpy.data.actions[clip]
+    paths = []
+    for i in range(frames):
+        fr = round(i * n_frames / frames)
+        scn.frame_set(fr)
+        shot(cam, (0, 0, 0.95), 4.2, 50, 90, f"anim-{clip}-{i}.png")
+        paths.append(os.path.join(PREV, f"anim-{clip}-{i}.png"))
+    rig.animation_data.action = None
+    return paths
+
+
+# ---------------------------------------------------------------------------
 def stage():
     scn = bpy.context.scene
     scn.render.engine = "BLENDER_EEVEE"
@@ -643,12 +1000,17 @@ def main():
     head_top = max((hair.matrix_world @ v.co).z for v in hair.data.vertices)
     front_y = min((human.matrix_world @ v.co).y for v in human.data.vertices if (human.matrix_world @ v.co).z > eyeL.z - 0.02)
     neck_base, pelvis_top = group_center(human, "joint-neck").z, group_center(human, "joint-pelvis").z
+    ankle_z = (group_center(human, "joint-l-ankle").z + group_center(human, "joint-r-ankle").z) / 2
     # morphs need MakeHuman's original vertex numbering (mhclo fitting), so they come before the cut
     add_morphs(human, [(brows, os.path.join(MH, "eyebrows/eyebrow001/eyebrow001.mhclo")), (lashes, os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.mhclo"))])
     # helpers go before cutting clothes
     gi = human.vertex_groups["body"].index
     delete_verts(human, lambda v: any(g.group == gi and g.weight > 0.5 for g in v.groups))
-    t = tunic(human, neck_base, pelvis_top, {b.name for b in rig.data.bones}, neck_base + 0.028)
+    bones = {b.name for b in rig.data.bones}
+    collar_top = neck_base + 0.028
+    t = tunic(human, neck_base, pelvis_top, bones, collar_top)
+    tr = trousers(human, bones, pelvis_top + 0.06, ankle_z)
+    sh = shoes(human, bones, ankle_z)
     btn = buttons(human, t)
     eye_bones(rig, eyes, eyeL, eyeR)
     materials(human, eyes, brows, lashes, hair)
@@ -659,9 +1021,13 @@ def main():
     if NOCAP:
         bpy.data.objects.remove(c)
     bind(hair, rig)
-    for o in (t, btn):
+    for o in (t, tr, hair):
+        clear_custom_normals(o)
+    cull_body(human, bones, collar_top)
+    for o in (t, btn, tr, sh):
         bind(o, rig)
-    meshes = [human, eyes, brows, lashes, hair, t, btn] + ([] if NOCAP else [c])
+    meshes = [human, eyes, brows, lashes, hair, t, btn, tr, sh] + ([] if NOCAP else [c])
+    bake_animations(rig)
 
     cam = stage()
     face = (0, 0, eyeL.z - 0.02)
@@ -677,6 +1043,16 @@ def main():
         for kb in o.data.shape_keys.key_blocks:
             kb.value = 0
     shot(cam, (0, 0, eyeL.z - 0.35), 4.0, 50, 20, "chen-bust-4m.png")
+    if os.environ.get("DEBUG_FEET") == "1":
+        for o in meshes:
+            o.hide_render = o.name not in os.environ.get("SHOW", "Shoes").split(",")
+        shot(cam, (0, 0, 0.08), 1.2, 60, 30, "feet-" + os.environ.get("SHOW", "Shoes") + ".png")
+        for o in meshes:
+            o.hide_render = False
+        print("DBG meshes:", [(o.name, len(o.data.vertices)) for o in meshes])
+    if os.environ.get("SHEETS", "1") == "1":
+        for clip, n in (("Idle", 4 * FPS), ("Walk", FPS), ("Talk", 3 * FPS)):
+            render_clip_sheet(rig, cam, clip, n)
 
     total = sum(tris(o) for o in meshes)
     bpy.ops.object.select_all(action="DESELECT")
@@ -685,7 +1061,9 @@ def main():
     bpy.context.view_layer.objects.active = rig
     path = os.path.join(OUT, "chen_nocap.glb" if NOCAP else "chen.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_image_format="WEBP",
-                              export_morph=True, export_morph_normal=False, export_apply=False)
+                              export_morph=True, export_morph_normal=False, export_apply=False, export_skins=True,
+                              export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
+                              export_optimize_animation_size=True, export_def_bones=False)
     print(f"CHEN tris={total} glb_kb={os.path.getsize(path) // 1024} eyes={tuple(round(x, 3) for x in eyeL)} head_top={head_top:.3f}")
 
 

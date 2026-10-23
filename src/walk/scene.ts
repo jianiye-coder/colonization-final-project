@@ -1,0 +1,57 @@
+import { Vector3 } from 'three'
+
+/** Shared per-frame state for the first-person slice (kept out of React for speed). */
+export const fp = {
+  pos: new Vector3(11, 0, 4.6),
+  yaw: Math.PI / 2, // facing west (-x), toward Louza Station
+  pitch: -0.04,
+  eye: 1.62, // Zhou Desheng's eye height
+  moving: 0, // current speed, m/s
+  locked: false,
+}
+
+export const chen = {
+  pos: new Vector3(3, 0, 5.9),
+  yaw: -Math.PI / 2,
+  state: 'pace' as 'pace' | 'attend' | 'talk',
+  talking: false, // a line of his is on screen: Talk clip + jaw
+}
+
+export const STREET = { x: 42, zMin: -8.1, zMax: 8.1 }
+export const PACE = { a: new Vector3(0, 0, 5.9), b: new Vector3(6.5, 0, 5.9) }
+export const WALK_SPEED = 1.12 // m/s, matched to the Walk clip's stride
+export const ATTEND_DIST = 7
+export const TALK_DIST = 2.8
+
+export type Line = { who: string; text: string; tag: 'fact' | 'interpretation' | 'fiction'; talk?: boolean }
+export type Beat = { lines: Line[]; choices?: { key: string; label: string; next: string }[]; end?: boolean }
+
+/** Zhou's morning, beat 1 (fiction, inside the documented situation: students distributing handbills, May 1925). */
+export const SCRIPT: Record<string, Beat> = {
+  hire: {
+    lines: [
+      { who: 'Chen Liang', text: 'You — are you free? Chekiang Road corner. Quickly, please.', tag: 'fiction', talk: true },
+      { who: '', text: 'He sets a cloth bundle on the seat and sits on it. The corners of printed paper show at the edge.', tag: 'fiction' },
+      { who: 'Chen Liang', text: 'If a constable asks, they are schoolbooks.', tag: 'fiction', talk: true },
+    ],
+    choices: [
+      { key: '1', label: 'Take the fare', next: 'take' },
+      { key: '2', label: '“What is really in the bundle?”', next: 'ask' },
+    ],
+  },
+  ask: {
+    lines: [
+      { who: 'Chen Liang', text: 'Words. The name of a worker shot at a Japanese mill two weeks ago — Gu Zhenghong.', tag: 'fiction', talk: true },
+      { who: 'Chen Liang', text: 'People should know it. That is all. Will you take me or not?', tag: 'fiction', talk: true },
+      { who: '', text: 'Gu Zhenghong was shot at the Naigai Wata mill on 15 May 1925 and died of his wounds. Students spoke about his death across the city in the following weeks.', tag: 'fact' },
+    ],
+    choices: [{ key: '1', label: 'Take the fare', next: 'take' }],
+  },
+  take: {
+    lines: [
+      { who: 'Chen Liang', text: 'Thank you. Go by Chekiang Road — and not too fast past the constable.', tag: 'fiction', talk: true },
+      { who: '', text: 'The fare is short of today’s rent. The bundle is under your passenger. Ahead, at the crossing, a red turban.', tag: 'fiction' },
+    ],
+    end: true,
+  },
+}
