@@ -71,7 +71,12 @@ def grid_mask(n, cols, rows, gap, offset_rows=True):
 h = noise(N, [128, 32, 8], [1.0, 0.5, 0.25])
 streak = noise(N, [64, 4], [1.0, 0.6], seed=3)
 streak = np.asarray(Image.fromarray((streak * 255).astype(np.uint8)).resize((N // 16, N)).resize((N, N), Image.BICUBIC), np.float32) / 255
-c = hexc("#C9C0AD") * (0.9 + 0.16 * h)[..., None] - (0.07 * np.clip(streak - 0.45, 0, 1))[..., None]
+# weathered: patchy lime wash over darker render, soot-grey blotches, rain streaks (the 1925 photos are grimy)
+blot = noise(N, [256, 96, 24], [1.0, 0.7, 0.3], seed=5)
+mold = np.clip((blot - 0.55) * 3, 0, 1)
+c = hexc("#B9AF9A") * (0.86 + 0.2 * h)[..., None]
+c = c * (1 - 0.32 * mold)[..., None] + hexc("#5f5a50") * (0.32 * mold)[..., None]
+c -= (0.12 * np.clip(streak - 0.4, 0, 1))[..., None]
 save("stucco", c, h * 0.6, 2.0)
 
 # --- grey brick with red bands (every 6th course), lime mortar

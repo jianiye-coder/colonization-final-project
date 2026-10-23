@@ -59,15 +59,18 @@ function bandedBox(w: number, h: number, d: number, face: number, map: CanvasTex
 }
 
 /** `street` (first person): both sides as full façades. `diorama` (old top-down camera): south side cut away. */
-export default function World({ variant = 'diorama' }: { variant?: 'diorama' | 'street' }) {
+export default function World({ variant = 'diorama', exclude }: { variant?: 'diorama' | 'street'; exclude?: [number, number] }) {
+  // `exclude`: an x-range where a Blender-built section replaces these placeholder buildings, lamps and ground
+  const outside = (x0: number, x1: number) => !exclude || x1 <= exclude[0] || x0 >= exclude[1]
+  const buildings = BUILDINGS.map((b, i) => [b, i] as const).filter(([b]) => outside(b.x0, b.x1))
   return (
     <group>
-      <Ground />
+      {exclude ? <StreetGround exclude={exclude} /> : <Ground />}
       <group userData={{ part: 'buildings' }}>
-        {BUILDINGS.map((b, i) => b.side === 's' && variant === 'diorama' ? <CutBuilding key={i} b={b} /> : <Building key={i} b={b} seed={i} />)}
-        <Decor />
+        {buildings.map(([b, i]) => b.side === 's' && variant === 'diorama' ? <CutBuilding key={i} b={b} /> : <Building key={i} b={b} seed={i} />)}
+        <Decor exclude={exclude} />
       </group>
-      <Lamps />
+      <Lamps exclude={exclude} />
       {variant === 'diorama' && <Kiosk />}
       <BundEnd />
     </group>
@@ -83,6 +86,24 @@ const GROUND = merge([
   ...[-1.7, 1.7].flatMap((z) => [z - 0.5, z + 0.5]).map((z): Part => ({ g: new BoxGeometry(110, 0.03, 0.06), color: '#6b645a', p: [0, 0.02, z] })),
 ])
 const groundMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
+
+/** Ground for the first-person street: pavements at 0.12 m, and nothing inside the Blender section's range. */
+function StreetGround({ exclude }: { exclude: [number, number] }) {
+  const geo = useMemo(() => {
+    const segs: [number, number][] = [[-70, exclude[0]], [exclude[1], 70]]
+    const parts: Part[] = [{ g: new PlaneGeometry(140, 70), color: '#8d8270', p: [0, -0.03, 0], r: [-Math.PI / 2, 0, 0] }]
+    for (const [a, b] of segs) {
+      const L = b - a, c = (a + b) / 2
+      for (const s of [-1, 1]) {
+        parts.push({ g: new BoxGeometry(L, 0.15, 3.6), color: '#b3a994', p: [c, 0.045, s * 6.8] })
+        parts.push({ g: new BoxGeometry(L, 0.16, 0.18), color: '#9e9a90', p: [c, 0.05, s * 5] })
+      }
+      for (const z of [-1.7, 1.7].flatMap((z) => [z - 0.5, z + 0.5])) parts.push({ g: new BoxGeometry(L, 0.03, 0.06), color: '#4a4540', p: [c, 0.0, z] })
+    }
+    return merge(parts)
+  }, [exclude])
+  return <mesh geometry={geo} material={groundMat} receiveShadow userData={{ part: 'ground' }} />
+}
 
 function Ground() {
   const onDown = (e: ThreeEvent<PointerEvent>) => {
@@ -132,7 +153,7 @@ function CutBuilding({ b }: { b: B }) {
 }
 
 /** Cornices, awnings and the Sincere tower: one vertex-coloured mesh for the whole street. */
-const DECOR = merge(BUILDINGS.flatMap((b): Part[] => {
+const decorParts = (b: B): Part[] => {
   const w = b.x1 - b.x0, cx = (b.x0 + b.x1) / 2
   const parts: Part[] = []
   if (b.side === 'n') parts.push({ g: new BoxGeometry(w - 0.1, 0.35, 0.9), color: '#5e5244', p: [cx, b.h + 0.15, -SIDEWALK - 0.3] })
@@ -149,9 +170,13 @@ const DECOR = merge(BUILDINGS.flatMap((b): Part[] => {
     )
   }
   return parts
-}))
+}
+const DECOR = merge(BUILDINGS.flatMap(decorParts))
 const decorMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
-function Decor() { return <mesh geometry={DECOR} material={decorMat} castShadow receiveShadow /> }
+function Decor({ exclude }: { exclude?: [number, number] }) {
+  const geo = useMemo(() => exclude ? merge(BUILDINGS.filter((b) => b.x1 <= exclude[0] || b.x0 >= exclude[1]).flatMap(decorParts)) : DECOR, [exclude])
+  return <mesh geometry={geo} material={decorMat} castShadow receiveShadow />
+}
 
 // North lamps inside the crowd zone at Louza are left out; the south row (nearest the camera) is halved.
 const LAMP_XS = Array.from({ length: 10 }, (_, i) => -42 + i * 9.3)
@@ -161,24 +186,25 @@ const LAMPS: [number, number][] = [
 ]
 
 /** Street lamps as two instanced draws, mid bronze-green so they stop dominating the foreground. */
-function Lamps() {
+function Lamps({ exclude }: { exclude?: [number, number] }) {
   const posts = useRef<InstancedMesh>(null), globes = useRef<InstancedMesh>(null)
+  const lamps = useMemo(() => LAMPS.filter(([x]) => !exclude || x < exclude[0] || x > exclude[1]), [exclude])
   useLayoutEffect(() => {
     const o = new Object3D()
-    LAMPS.forEach(([x, z], i) => {
+    lamps.forEach(([x, z], i) => {
       o.position.set(x, 1.6, z); o.updateMatrix(); posts.current!.setMatrixAt(i, o.matrix)
       o.position.set(x, 3.3, z); o.updateMatrix(); globes.current!.setMatrixAt(i, o.matrix)
     })
     posts.current!.instanceMatrix.needsUpdate = true
     globes.current!.instanceMatrix.needsUpdate = true
-  }, [])
+  }, [lamps])
   return (
     <group userData={{ part: 'lamps' }}>
-      <instancedMesh ref={posts} args={[undefined, undefined, LAMPS.length]}>
+      <instancedMesh ref={posts} args={[undefined, undefined, lamps.length]}>
         <cylinderGeometry args={[0.035, 0.055, 3.2, 10]} />
         <meshStandardMaterial color="#6a6650" roughness={0.6} />
       </instancedMesh>
-      <instancedMesh ref={globes} args={[undefined, undefined, LAMPS.length]}>
+      <instancedMesh ref={globes} args={[undefined, undefined, lamps.length]}>
         <sphereGeometry args={[0.15, 12, 8]} />
         <meshStandardMaterial color="#f4e2b0" emissive="#b8923e" emissiveIntensity={0.35} />
       </instancedMesh>

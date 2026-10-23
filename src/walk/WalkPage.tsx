@@ -8,6 +8,7 @@ import { Tram } from '../game/Life'
 import { Lights } from '../game/Game'
 import FirstPerson from './FirstPerson'
 import ChenActor from './ChenActor'
+import LouzaSection, { LOUZA_RANGE } from './LouzaSection'
 import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import { nav } from '../lib/nav'
@@ -87,14 +88,15 @@ export default function WalkPage() {
         <fog attach="fog" args={['#e6dcc6', 45, 140]} />
         <Lights phase="morning" />
         {/* image-based light: an overcast sky and the warm bounce off stucco and street, so faces in shade still read */}
-        <Environment resolution={256} frames={1} environmentIntensity={0.85}>
+        <Environment resolution={256} frames={1} environmentIntensity={0.6}>
           <Lightformer form="rect" intensity={1.5} color="#f1ead9" position={[0, 12, 0]} rotation-x={Math.PI / 2} scale={[40, 40, 1]} />
           <Lightformer form="rect" intensity={0.55} color="#d8c7a6" position={[0, 3, 12]} scale={[60, 8, 1]} />
           <Lightformer form="rect" intensity={0.55} color="#d8c7a6" position={[0, 3, -12]} rotation-y={Math.PI} scale={[60, 8, 1]} />
           <Lightformer form="rect" intensity={0.35} color="#a8957a" position={[0, -2, 0]} rotation-x={-Math.PI / 2} scale={[40, 40, 1]} />
         </Environment>
         <Suspense fallback={null}>
-          <World variant="street" />
+          <World variant="street" exclude={LOUZA_RANGE} />
+          <LouzaSection />
           <Tram />
           <ChenActor />
         </Suspense>

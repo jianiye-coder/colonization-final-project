@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 
-export const PAVE_Y = 0.06 // pavement height above the road
+export const PAVE_Y = 0.12 // pavement height above the road (kerb 12 cm, as built in Blender)
 
 /** Shared per-frame state for the first-person slice (kept out of React for speed). */
 export const fp = {

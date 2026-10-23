@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Euler, Vector3 } from 'three'
 import { nav, TRAM } from '../lib/nav'
 import { STREET, chen, fp, groundY } from './scene'
+import { POLES } from './LouzaSection'
 
 const WALK = 1.4, HURRY = 2.6
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -70,6 +71,10 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     if (ox > 0 && oz > 0) { if (ox < oz) fp.pos.x += Math.sign(fp.pos.x - nav.tramX || 1) * ox; else fp.pos.z += Math.sign(fp.pos.z - TRAM.z || 1) * oz }
     const dx = fp.pos.x - chen.pos.x, dz = fp.pos.z - chen.pos.z, d = Math.hypot(dx, dz)
     if (d < 0.75 && d > 1e-4) { fp.pos.x = chen.pos.x + (dx / d) * 0.75; fp.pos.z = chen.pos.z + (dz / d) * 0.75 }
+    for (const [px, pz] of POLES) { // telegraph poles are solid
+      const ex = fp.pos.x - px, ez = fp.pos.z - pz, ed = Math.hypot(ex, ez)
+      if (ed < 0.42 && ed > 1e-4) { fp.pos.x = px + (ex / ed) * 0.42; fp.pos.z = pz + (ez / ed) * 0.42 }
+    }
     nav.player.copy(fp.pos) // the sun's shadow frustum follows the player
 
     const bob = reduced ? 0 : Math.sin(clock.elapsedTime * 11.5) * 0.02 * Math.min(1, fp.moving / WALK)
