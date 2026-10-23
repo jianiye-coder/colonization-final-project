@@ -8,6 +8,7 @@ import { Tram } from '../game/Life'
 import { Lights } from '../game/Game'
 import FirstPerson from './FirstPerson'
 import ChenActor from './ChenActor'
+import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
@@ -25,6 +26,7 @@ export default function WalkPage() {
   const [near, setNear] = useState(false)
   const [locked, setLocked] = useState(false)
   const [done, setDone] = useState(false)
+  const [intro, setIntro] = useState(params.get('intro') !== '0')
   const beat: Beat | null = beatId ? SCRIPT[beatId] : null
   const inDialogue = !!beat
 
@@ -59,7 +61,7 @@ export default function WalkPage() {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.repeat) return
+      if (e.repeat || intro) return
       if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
         if (inDialogue && performance.now() - shownAt.current < 250) { e.preventDefault(); return }
         if (!inDialogue && near && !done) start()
@@ -74,7 +76,7 @@ export default function WalkPage() {
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
-  }, [inDialogue, near, done, start, advance, choose, beat, line])
+  }, [inDialogue, near, done, start, advance, choose, beat, line, intro])
 
   const showChoices = beat && line === beat.lines.length - 1 && beat.choices
 
@@ -96,7 +98,7 @@ export default function WalkPage() {
           <Tram />
           <ChenActor />
         </Suspense>
-        <FirstPerson paused={inDialogue} />
+        <FirstPerson paused={inDialogue || intro} />
         {params.get('debug') !== 'nofx' && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.9} distanceFalloff={0.8} intensity={2.0} color="#2b1c12" quality="medium" />
@@ -114,7 +116,8 @@ export default function WalkPage() {
         <span className="walk__time">30 May 1925 · Morning · Nanking Road</span>
       </header>
 
-      {!locked && !inDialogue && (
+      {intro && <Intro onDone={() => setIntro(false)} />}
+      {!intro && !locked && !inDialogue && (
         <div className="walk__intro">
           <b>Click to walk</b>
           <span>Mouse to look · WASD to walk · Shift to hurry · E to speak · Esc to release</span>

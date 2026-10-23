@@ -305,3 +305,20 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__choices button { text-align: left; font: 1rem var(--body); color: #f3ecdd; background: rgba(246, 238, 216, 0.08); border: 1px solid rgba(246, 238, 216, 0.3); padding: 0.5rem 0.7rem; cursor: pointer; }
 .walk__choices button:hover { background: rgba(246, 238, 216, 0.16); }
 .walk__choices kbd { margin-right: 0.5rem; }
+
+/* opening (history + context), before the street */
+.intro { position: absolute; inset: 0; z-index: 30; display: grid; grid-template-columns: 1.1fr 1fr; background: #1b1611; animation: fade .8s ease both; }
+.intro__img { background-size: cover; background-position: center; filter: sepia(0.35) contrast(1.05) brightness(0.92); box-shadow: inset -120px 0 120px -40px #1b1611; }
+.intro__panel { position: relative; padding: 9vh 4vw 6vh 3vw; color: #efe6d2; overflow-y: auto; display: flex; flex-direction: column; }
+.intro__kicker { margin: 0 0 0.8rem; font: 0.72rem var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #d9a48c; }
+.intro h1 { font: clamp(2rem, 3.4vw, 3rem)/1.1 var(--display); margin: 0 0 1.6rem; color: #f6eed8; }
+.intro__p { margin: 0 0 1rem; font: 1.04rem/1.6 var(--body); max-width: 36rem; opacity: 0; animation: rise .7s ease forwards; }
+.intro__p .tag { margin-left: 0.3rem; font-size: 0.55rem; background: rgba(246, 238, 216, 0.08); color: #d9c9b0; border-color: rgba(217, 201, 176, 0.45); }
+.intro__nav { display: flex; align-items: center; gap: 0.9rem; margin-top: auto; padding-top: 1.6rem; }
+.intro__nav span { display: flex; gap: 6px; margin-right: auto; }
+.intro__nav i { width: 22px; height: 2px; background: rgba(246, 238, 216, 0.25); }
+.intro__nav i.is-on { background: #d9a48c; }
+.intro__next { font: 1rem var(--body); color: #1b1611; background: #efe6d2; border: 0; padding: 0.75rem 1.2rem; cursor: pointer; box-shadow: 3px 3px 0 #9b3b22; }
+.intro__back, .intro__skip { font: 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: #bfb29b; background: none; border: 0; cursor: pointer; }
+.intro__credit { margin: 1rem 0 0; font: 0.66rem var(--mono); color: #8f826d; }
+@media (max-width: 860px) { .intro { grid-template-columns: 1fr; grid-template-rows: 32vh 1fr; } .intro__img { box-shadow: inset 0 -80px 80px -30px #1b1611; } }
