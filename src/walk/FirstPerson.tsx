@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Euler, Vector3 } from 'three'
 import { nav, TRAM } from '../lib/nav'
-import { STREET, chen, fp, groundY } from './scene'
+import { STREET, chen, crowd, fp, groundY } from './scene'
 import { POLES } from './LouzaSection'
 
 const WALK = 1.4, HURRY = 2.6
@@ -75,6 +75,24 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
       const ex = fp.pos.x - px, ez = fp.pos.z - pz, ed = Math.hypot(ex, ez)
       if (ed < 0.42 && ed > 1e-4) { fp.pos.x = px + (ex / ed) * 0.42; fp.pos.z = pz + (ez / ed) * 0.42 }
     }
+    // the street's people (Population): pedestrians, Old Xu's load, sentries; rickshaws as oriented boxes
+    for (const c of crowd.circles) {
+      const ex = fp.pos.x - c.x, ez = fp.pos.z - c.z, ed = Math.hypot(ex, ez), R = c.r + 0.3
+      if (ed < R && ed > 1e-4) { fp.pos.x = c.x + (ex / ed) * R; fp.pos.z = c.z + (ez / ed) * R }
+    }
+    for (const b of crowd.boxes) {
+      const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw) // forward = (sn, cs), right = (cs, -sn)
+      const ex = fp.pos.x - b.x, ez = fp.pos.z - b.z
+      const lf = ex * sn + ez * cs, lr = ex * cs - ez * sn
+      const pf = Math.min(lf + b.back + 0.3, b.front + 0.3 - lf), pr = b.hx + 0.3 - Math.abs(lr)
+      if (pf > 0 && pr > 0) {
+        if (pr < pf) { const s = Math.sign(lr || 1) * pr; fp.pos.x += cs * s; fp.pos.z -= sn * s }
+        else { const s = lf + b.back + 0.3 < b.front + 0.3 - lf ? -pf : pf; fp.pos.x += sn * s; fp.pos.z += cs * s }
+      }
+    }
+    // being pushed out of someone standing by a shop front must not put you through the façade
+    fp.pos.x = Math.max(-STREET.x, Math.min(STREET.x, fp.pos.x))
+    fp.pos.z = Math.max(STREET.zMin, Math.min(STREET.zMax, fp.pos.z))
     nav.player.copy(fp.pos) // the sun's shadow frustum follows the player
 
     const bob = reduced ? 0 : Math.sin(clock.elapsedTime * 11.5) * 0.02 * Math.min(1, fp.moving / WALK)

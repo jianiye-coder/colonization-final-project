@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import {
+  AnimationMixer, Color, Frustum, Group, LoopRepeat, Matrix4, Quaternion, Sphere, Vector3,
+  type AnimationAction, type Bone, type Material, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
+} from 'three'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { CAST, LANES, MODELS, PAVE_BAND, RICKSHAW_LANE, RICKSHAW_SPAN, TURN, modelUrl, type CastMember, type Rickshaw, type Stander, type Tints, type Walker } from './PopulationCast'
+import { chen, crowd, fp, groundY } from './scene'
+import { POLES } from './LouzaSection'
+
+/**
+ * The street's population (design v2): pedestrians on both pavements, rickshaws in the road lanes,
+ * Old Xu at his load, the sentries at the Louza gate. Each person is one skinned mesh with one material
+ * (1 draw call + 1 shadow call); far people update their animation less often and are hidden past 44 m
+ * or outside the view. Walkers keep to the pavements, step round obstacles (or stop) and turn at the
+ * section ends; rickshaws keep their lane and slow / stop for the player. The player collides with all.
+ *
+ * Feet: a walk clip is played at timeScale = speed / clip speed, so the stride always matches the ground
+ * (the clips are IK-built with planted feet moving at exactly the clip speed; docs/people-notes.md).
+ */
+
+type Rig = { root: Group; model: Object3D; meshes: SkinnedMesh[]; lod0: SkinnedMesh[]; lod1: SkinnedMesh[]; lod: 0 | 1; mixer: AnimationMixer; actions: Record<string, AnimationAction>; cur: string; acc: number; tick: number; shadow: boolean; data: Record<string, unknown> }
+type WalkerA = Rig & { c: Walker; x: number; z: number; yaw: number; dir: 1 | -1; speed: number; v: number; wait: number; clear: number; stuck: number }
+type StandA = Rig & { c: Stander; x: number; z: number; yaw: number; head?: Bone; headBase: Quaternion; look: number; attend: boolean }
+type RickA = Rig & { c: Rickshaw; x: number; dir: 1 | -1; speed: number; mode: 'pull' | 'walk' | 'stop'; wheels: { bone: Bone; rest: Quaternion; axis: Vector3 }[]; angle: number; vPull: number; vWalk: number; wheelR: number; passenger?: Rig }
+
+const SHOW_DIST = 44, SHADOW_ON = 20, SHADOW_OFF = 23, BODY_R = 0.3, LOD_FAR = 15, LOD_NEAR = 13
+const tmpQ = new Quaternion(), tmpQ2 = new Quaternion(), tmpV = new Vector3(), up = new Vector3(0, 1, 0)
+const frustum = new Frustum(), pv = new Matrix4(), sphere = new Sphere()
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+
+function userDataOf(scene: Object3D) {
+  let d: Record<string, unknown> = {}
+  scene.traverse((o) => { if (o.userData && 'variant' in o.userData) d = o.userData })
+  return d
+}
+
+/** Per-instance garment tint: the atlas texel × (tint / the slot's base colour), slot from the `_slot` attribute. */
+const created: Material[] = [] // per-instance tinted clones, disposed when the street unmounts
+
+function tintMaterial(src: Material, base: Record<string, string> | undefined, tints?: Tints) {
+  const m = src as MeshStandardMaterial
+  if (m.alphaTest > 0) m.alphaToCoverage = true
+  if (!tints || !base) return m
+  const t = m.clone()
+  created.push(t)
+  const ratios = [1, 2, 3, 4].map((i) => {
+    const want = tints[i as 1 | 2 | 3 | 4], b = base[String(i)]
+    if (!want || !b) return new Vector3(1, 1, 1)
+    const cw = new Color(want), cb = new Color(b)
+    return new Vector3(cw.r / Math.max(cb.r, 0.004), cw.g / Math.max(cb.g, 0.004), cw.b / Math.max(cb.b, 0.004))
+  })
+  t.onBeforeCompile = (sh) => {
+    sh.uniforms.uTint = { value: ratios }
+    sh.vertexShader = 'attribute float _slot;\nvarying float vSlot;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSlot = _slot;')
+    sh.fragmentShader = 'uniform vec3 uTint[4];\nvarying float vSlot;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n\tif (vSlot > 0.5) { int si = int(vSlot + 0.5) - 1; diffuseColor.rgb *= uTint[si]; }')
+  }
+  t.customProgramCacheKey = () => 'people-tint'
+  return t
+}
+
+function makeRig(gltf: GLTF, tints?: Tints): Rig {
+  const model = cloneSkinned(gltf.scene)
+  const data = userDataOf(gltf.scene)
+  const meshes: SkinnedMesh[] = []
+  model.traverse((o) => {
+    const m = o as SkinnedMesh
+    if (m.isSkinnedMesh) {
+      m.frustumCulled = false // culled per person below (skinned bounds would be wrong)
+      m.castShadow = true
+      m.receiveShadow = true
+      m.material = tintMaterial(m.material as Material, data.slots as Record<string, string>, tints)
+      meshes.push(m)
+    }
+  })
+  const mixer = new AnimationMixer(model)
+  const actions: Record<string, AnimationAction> = {}
+  for (const clip of gltf.animations) {
+    const a = mixer.clipAction(clip)
+    a.setLoop(LoopRepeat, Infinity)
+    actions[clip.name] = a
+  }
+  const root = new Group()
+  root.add(model)
+  const lod1 = meshes.filter((m) => /_lod1$/.test(m.name) || /_lod1$/.test(m.parent?.name ?? ''))
+  const lod0 = meshes.filter((m) => !lod1.includes(m))
+  for (const m of lod1) m.visible = false
+  return { root, model, meshes, lod0, lod1, lod: 0, mixer, actions, cur: '', acc: 0, tick: Math.floor(Math.random() * 3), shadow: true, data }
+}
+
+/** LOD with hysteresis: the decimated mesh (≈20% of the triangles) beyond 15 m, the full one inside 13 m. */
+function setLod(r: Rig, d: number) {
+  if (!r.lod1.length) return
+  const want = r.lod === 0 ? (d > LOD_FAR ? 1 : 0) : d < LOD_NEAR ? 0 : 1
+  if (want === r.lod) return
+  r.lod = want
+  for (const m of r.lod0) m.visible = want === 0
+  for (const m of r.lod1) m.visible = want === 1
+}
+
+function play(r: Rig, name: string, fade = 0.25, timeScale = 1, randomStart = false, syncPhase = false) {
+  const next = r.actions[name]
+  if (!next) return
+  next.timeScale = timeScale
+  if (r.cur === name) return
+  const prev = r.actions[r.cur]
+  next.reset().setEffectiveWeight(1)
+  if (randomStart) next.time = Math.random() * next.getClip().duration
+  // gait to gait (Pull <-> PullWalk): carry the stride phase across so the legs don't scissor in the fade
+  else if (syncPhase && prev) next.time = (prev.time / prev.getClip().duration) * next.getClip().duration
+  if (prev && fade > 0) { next.fadeIn(fade); prev.fadeOut(fade) } else prev?.stop()
+  next.play()
+  r.cur = name
+}
+
+/** Static obstacles walkers steer round (poles, Old Xu's load, standing people). */
+type Circle = { x: number; z: number; r: number; pole?: boolean }
+
+export default function Population() {
+  const gltfs = useGLTF(MODELS.map(modelUrl)) as unknown as GLTF[]
+  const byModel = useMemo(() => Object.fromEntries(MODELS.map((m, i) => [m, gltfs[i]])), [gltfs])
+  const { camera } = useThree()
+  const group = useRef<Group>(null)
+
+  const sim = useMemo(() => {
+    const walkers: WalkerA[] = [], standers: StandA[] = [], ricks: RickA[] = []
+    const statics: Circle[] = POLES.map(([x, z]) => ({ x, z, r: 0.16, pole: true }))
+    for (const c of CAST as CastMember[]) {
+      if (c.kind === 'walker') {
+        const r = makeRig(byModel[c.model], c.tint)
+        const v = Number(r.data.walk_speed) || 1.0
+        const a: WalkerA = { ...r, c, x: c.x, z: LANES[c.side][c.dir], yaw: c.dir === 1 ? Math.PI / 2 : -Math.PI / 2, dir: c.dir, speed: v * (c.pace ?? 1), v, wait: 0, clear: 0, stuck: 0 }
+        play(a, 'Walk', 0, c.pace ?? 1, true)
+        walkers.push(a)
+      } else if (c.kind === 'stand') {
+        const r = makeRig(byModel[c.model], c.tint)
+        let head: Bone | undefined
+        r.model.traverse((o) => { if ((o as Bone).isBone && o.name === 'head') head = o as Bone })
+        const a: StandA = { ...r, c, x: c.x, z: c.z, yaw: c.yaw, head, headBase: new Quaternion(), look: 0, attend: false }
+        play(a, c.clip ?? 'Idle', 0, 1, true)
+        standers.push(a)
+        statics.push({ x: c.x, z: c.z, r: BODY_R })
+        if (c.model === 'xu') {
+          // his load sits 0.62 m in front of him (south): the stove and the sweet-potato basket
+          const fz = c.z + 0.62
+          statics.push({ x: c.x - 0.42, z: fz, r: 0.3 }, { x: c.x + 0.42, z: fz, r: 0.3 })
+        }
+      } else {
+        const r = makeRig(byModel[c.model], c.tint)
+        const wheels: RickA['wheels'] = []
+        r.model.updateMatrixWorld(true)
+        r.model.traverse((o) => {
+          if ((o as Bone).isBone && /^wheel_[lr]$/.test(o.name)) {
+            const bone = o as Bone
+            const axis = new Vector3(1, 0, 0).applyQuaternion(bone.getWorldQuaternion(new Quaternion()).invert())
+            wheels.push({ bone, rest: bone.quaternion.clone(), axis })
+          }
+        })
+        const a: RickA = { ...r, c, x: c.x, dir: c.dir, speed: Number(r.data.pull_speed) || 2, mode: 'pull', wheels, angle: 0, vPull: Number(r.data.pull_speed) || 2, vWalk: Number(r.data.pullwalk_speed) || 1.25, wheelR: Number(r.data.wheel_r) || 0.55 }
+        play(a, 'Pull', 0, 1, true)
+        if (c.passenger) {
+          const p = makeRig(byModel[c.passenger.model], c.passenger.tint)
+          const seat = (r.data.seat as number[]) ?? [0, 0.45, -1.5]
+          p.root.position.set(seat[0], seat[1], seat[2])
+          play(p, 'Sit', 0, 1, true)
+          r.root.add(p.root)
+          a.passenger = p
+        }
+        ricks.push(a)
+      }
+    }
+    for (const a of standers) if (a.head) a.headBase.copy(a.head.quaternion)
+    const actors: (WalkerA | StandA | RickA)[] = [...walkers, ...standers, ...ricks]
+    // colliders for the player, allocated once and updated in place each frame
+    const circles = [...walkers.map((a) => ({ x: a.x, z: a.z, r: BODY_R })), ...statics.filter((c) => !c.pole)] // poles: FirstPerson
+    const boxes = ricks.map(() => ({ x: 0, z: 0, yaw: 0, hx: 0.62, front: 0.45, back: 2.25 }))
+    return { walkers, standers, ricks, statics, actors, circles, boxes, frame: 0 }
+  }, [byModel])
+
+  useEffect(() => {
+    const g = group.current!
+    for (const a of sim.actors) g.add(a.root)
+    crowd.circles = sim.circles
+    crowd.boxes = sim.boxes
+    if (import.meta.env.DEV) {
+      ;(window as unknown as Record<string, unknown>).__pop = {
+        sim,
+        agents: () => [...sim.walkers.map((a) => ({ id: a.c.id, model: a.c.model, x: +a.x.toFixed(2), z: +a.z.toFixed(2), speed: +a.speed.toFixed(2), clip: a.cur, vis: a.root.visible })),
+          ...sim.ricks.map((a) => ({ id: a.c.id, model: a.c.model, x: +a.x.toFixed(2), z: RICKSHAW_LANE[a.dir], speed: +a.speed.toFixed(2), clip: a.cur, mode: a.mode, vis: a.root.visible })),
+          ...sim.standers.map((a) => ({ id: a.c.id, model: a.c.model, x: a.x, z: a.z, clip: a.cur, look: +a.look.toFixed(2), vis: a.root.visible }))],
+        place: (id: string, x: number, z?: number, dir?: 1 | -1) => {
+          const w = sim.walkers.find((a) => a.c.id === id); if (w) { w.x = x; if (z !== undefined) w.z = z; if (dir) { w.dir = dir; w.yaw = dir === 1 ? Math.PI / 2 : -Math.PI / 2 } }
+          const r = sim.ricks.find((a) => a.c.id === id); if (r) { r.x = x; if (dir) r.dir = dir }
+        },
+      }
+    }
+    return () => {
+      for (const a of sim.actors) { g.remove(a.root); a.mixer.stopAllAction() }
+      crowd.circles = []
+      crowd.boxes = []
+      for (const m of created.splice(0)) m.dispose()
+      delete (window as unknown as Record<string, unknown>).__pop
+    }
+  }, [sim])
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    sim.frame++
+    pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(pv)
+    const px = fp.pos.x, pz = fp.pos.z
+
+    // --- walkers: lanes, avoidance, turning at the ends
+    const talking = chen.state !== 'pace' // you and Chen Liang are in conversation: keep out from between you
+    for (const a of sim.walkers) stepWalker(a, dt, sim.walkers, sim.statics, px, pz, talking)
+    // --- rickshaws
+    for (const a of sim.ricks) stepRickshaw(a, dt, sim.ricks, px, pz)
+    // --- sentries and Old Xu glance at you when you come close
+    for (const a of sim.standers) {
+      const d = Math.hypot(px - a.x, pz - a.z), R = a.c.look ?? 0
+      if (R) { if (!a.attend && d < R) a.attend = true; else if (a.attend && d > R + 1.5) a.attend = false }
+      a.look += ((a.attend ? 1 : 0) - a.look) * Math.min(1, dt * 2.5)
+      a.root.position.set(a.x, groundY(a.z), a.z)
+      a.root.rotation.y = a.yaw
+    }
+
+    // --- visibility, throttled animation, shadows
+    for (const a of sim.actors) {
+      const isR = 'wheels' in a
+      const cx = a.root.position.x + (isR ? Math.sin(a.root.rotation.y) * -1.0 : 0), cz = a.root.position.z + (isR ? Math.cos(a.root.rotation.y) * -1.0 : 0)
+      const d = Math.hypot(cx - camera.position.x, cz - camera.position.z)
+      sphere.center.set(cx, 0.9, cz)
+      // near people keep a margin round the view so their shadows don't pop at the screen edge
+      sphere.radius = (isR ? 2.6 : 1.4) + (d < SHADOW_OFF ? 1.6 : 0)
+      const vis = d < SHOW_DIST && frustum.intersectsSphere(sphere)
+      a.root.visible = vis
+      if (!vis) { a.acc += dt; continue }
+      setLod(a, d)
+      if ('passenger' in a && a.passenger) setLod(a.passenger, d)
+      const every = d < 16 ? 1 : d < 28 ? 2 : 3
+      a.acc += dt
+      if ((sim.frame + a.tick) % every === 0) {
+        // the mixer may skip writing an unchanged value, so restore the head before sampling, keep the
+        // sampled pose, and put the look on top of it (never compounding)
+        const st = 'headBase' in a ? (a as StandA) : null
+        if (st?.head) st.head.quaternion.copy(st.headBase)
+        a.mixer.update(a.acc)
+        if (st?.head) st.headBase.copy(st.head.quaternion)
+        if ('passenger' in a && a.passenger) a.passenger.mixer.update(a.acc)
+        a.acc = 0
+        // the head turn goes on top of the freshly sampled pose (never accumulated across frames)
+        if ('head' in a && a.head && a.look > 0.01) lookAt(a, camera.position)
+      }
+      const sh = a.shadow ? d < SHADOW_OFF : d < SHADOW_ON
+      if (sh !== a.shadow) {
+        a.shadow = sh
+        for (const m of a.meshes) m.castShadow = sh
+        if ('passenger' in a && a.passenger) for (const m of a.passenger.meshes) m.castShadow = sh
+      }
+      if (isR) spinWheels(a as RickA)
+    }
+
+    // --- colliders for the player (scene.crowd, resolved in FirstPerson), updated in place
+    sim.walkers.forEach((a, i) => { sim.circles[i].x = a.x; sim.circles[i].z = a.z })
+    sim.ricks.forEach((a, i) => { const b = sim.boxes[i]; b.x = a.x; b.z = RICKSHAW_LANE[a.dir]; b.yaw = a.root.rotation.y })
+  })
+
+  return <group ref={group} userData={{ part: 'population' }} />
+}
+
+// ------------------------------------------------------------------------------------------------ walkers
+const LOOK = 2.6 // how far ahead a walker plans
+const IV: { lo: number; hi: number; ahead: number }[] = [] // blocked z-intervals ahead (reused every call)
+let ivN = 0
+function block(a: WalkerA, x0: number, x1: number, lo: number, hi: number) {
+  // an obstacle occupying x0..x1 and z lo..hi; record it if any of it lies in the walker's look-ahead
+  const ah0 = (x0 - a.x) * a.dir, ah1 = (x1 - a.x) * a.dir
+  const near = Math.max(Math.min(ah0, ah1), -0.3), far = Math.max(ah0, ah1)
+  if (far < -0.3 || near > LOOK) return
+  const m = BODY_R + 0.14
+  if (ivN === IV.length) IV.push({ lo: 0, hi: 0, ahead: 0 })
+  const iv = IV[ivN++]
+  iv.lo = lo - m; iv.hi = hi + m; iv.ahead = Math.max(0, near)
+}
+const inside = (z: number, skip: number) => { for (let i = 0; i < ivN; i++) if (i !== skip && z > IV[i].lo + 1e-3 && z < IV[i].hi - 1e-3) return true; return false }
+
+function stepWalker(a: WalkerA, dt: number, all: WalkerA[], statics: Circle[], px: number, pz: number, talking: boolean) {
+  const side = a.c.side
+  const [zMin, zMax] = PAVE_BAND[side]
+  // turn round at the section ends (they walk a small arc into the other lane)
+  if (a.dir === 1 && a.x > TURN.east) a.dir = -1
+  else if (a.dir === -1 && a.x < TURN.west) a.dir = 1
+  let lane: number = LANES[side][a.dir]
+  // keep clear of Chen Liang's pacing patch on the south pavement
+  if (side === 's' && a.x > -1.5 && a.x < 8.5) lane = Math.max(lane, 7.3)
+  const pace = a.c.pace ?? 1
+  ivN = 0
+  let follow = Infinity
+  const circle = (x: number, z: number, r: number) => block(a, x - r, x + r, z - r, z + r)
+  circle(px, pz, 0.34)
+  circle(chen.pos.x, chen.pos.z, 0.36)
+  // you and Chen in conversation: the strip between you is taken, so nobody walks through the scene
+  if (talking && side === 's') block(a, Math.min(px, chen.pos.x) - 0.3, Math.max(px, chen.pos.x) + 0.3, Math.min(pz, chen.pos.z) - 0.35, Math.max(pz, chen.pos.z) + 0.35)
+  for (const s of statics) if (Math.abs(s.x - a.x) < LOOK + 1) circle(s.x, s.z, s.r)
+  // two walkers facing each other in a narrow gap would each wait for the other: after 2 s stuck,
+  // squeeze past people (statics and the player still count)
+  const squeeze = a.stuck > 2
+  for (const o of all) {
+    if (squeeze) break
+    if (o === a || o.c.side !== side || Math.abs(o.x - a.x) > LOOK + 1) continue
+    if (o.dir === a.dir) {
+      const ahead = (o.x - a.x) * a.dir
+      if (ahead <= 0 || ahead > 1.6 || Math.abs(o.z - a.z) > 0.55) continue
+      // much slower than us: overtake round them; otherwise follow at their pace
+      if (o.speed < a.v * pace - 0.15) circle(o.x, o.z, BODY_R)
+      else follow = Math.min(follow, ahead < 0.9 ? 0 : o.speed)
+      continue
+    }
+    circle(o.x, o.z, BODY_R)
+  }
+  // pick the free z nearest the lane (and our current z), from the edges of every blocked interval
+  let target = lane, blocked = false
+  if (inside(lane, -1) || lane < zMin || lane > zMax) {
+    let best = Infinity
+    target = a.z
+    for (let i = 0; i < ivN; i++) {
+      for (const c of [IV[i].lo, IV[i].hi]) {
+        if (c < zMin || c > zMax || inside(c, i)) continue
+        const cost = Math.abs(c - lane) + 0.5 * Math.abs(c - a.z)
+        if (cost < best) { best = cost; target = c }
+      }
+    }
+    if (best === Infinity) for (let i = 0; i < ivN; i++) if (IV[i].ahead < 1.3) blocked = true
+  }
+  // the player stepping right in front: stop (with hysteresis); after a moment, edge round sideways
+  const toP = (px - a.x) * a.dir, latP = Math.abs(pz - a.z)
+  if (toP > 0.05 && toP < 0.95 && latP < 0.55) blocked = true
+  if (blocked) { a.wait = Math.max(a.wait, 0.6); a.clear = 0 } else { a.wait = Math.max(0, a.wait - dt); a.clear += dt }
+  a.stuck = a.wait > 0 ? a.stuck + dt : 0
+  const edging = a.stuck > 1.5 && Math.abs(target - a.z) > 0.3 // waited long enough and there is room to one side
+  const want = a.wait > 0 ? (edging ? a.v * 0.45 : 0) : Math.min(a.v * pace, follow)
+  // ease speed; the clip's timeScale follows it, so the stride never slides
+  a.speed += Math.sign(want - a.speed) * Math.min(Math.abs(want - a.speed), 2.2 * dt)
+  if (a.speed < 0.22 && want === 0) a.speed = 0
+  const k = edging ? 1.8 : 0.75 // edging round: turn ≥ 60° off the street, mostly sideways
+  const dz = Math.max(-k, Math.min(k, (target - a.z) * (edging ? 4 : 1.6)))
+  const wantYaw = a.speed > 0 || want > 0 ? Math.atan2(a.dir, dz) : a.yaw
+  const dy = wrapAngle(wantYaw - a.yaw)
+  a.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 2.4 * dt)
+  if (a.speed > 0) {
+    const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt
+    // never walk into the player or another walker; moving sideways away from them is always allowed
+    let ok = true
+    const dNext = Math.hypot(px - nx, pz - nz)
+    if (dNext < 0.62 && dNext < Math.hypot(px - a.x, pz - a.z) && Math.abs(pz - nz) <= Math.abs(pz - a.z)) ok = false
+    for (const o of all) {
+      if (!ok || squeeze || o === a || o.c.side !== side || Math.abs(o.x - nx) > 0.7) continue
+      const dn = Math.hypot(o.x - nx, o.z - nz)
+      if (dn < 0.5 && dn < Math.hypot(o.x - a.x, o.z - a.z) && Math.abs(o.z - nz) <= Math.abs(o.z - a.z)) ok = false
+    }
+    if (ok) { a.x = nx; a.z = nz } else a.speed = 0
+  }
+  if (a.speed > 0) play(a, 'Walk', 0.22, a.speed / a.v)
+  else play(a, 'Idle', 0.3)
+  a.z = Math.max(zMin, Math.min(zMax, a.z))
+  a.root.position.set(a.x, groundY(a.z), a.z)
+  a.root.rotation.y = a.yaw
+}
+
+// ------------------------------------------------------------------------------------------------ rickshaws
+function stepRickshaw(a: RickA, dt: number, all: RickA[], px: number, pz: number) {
+  const z = RICKSHAW_LANE[a.dir]
+  // distance from the puller's chest to whatever is ahead in the lane
+  let d = Infinity
+  if (Math.abs(pz - z) < 1.3) { const t = (px - a.x) * a.dir - 0.45; if (t > -1.0) d = Math.min(d, Math.max(0, t)) }
+  for (const o of all) {
+    if (o === a || o.dir !== a.dir) continue
+    const t = (o.x - a.x) * a.dir - 2.5 // their cart trails 2.3 m behind them
+    if (t > -1) d = Math.min(d, Math.max(0, t))
+  }
+  // hysteresis on the mode so a player hovering at a threshold doesn't make him stutter
+  if (a.mode === 'pull') { if (d < 5.5) a.mode = 'walk'; if (d < 2.4) a.mode = 'stop' }
+  else if (a.mode === 'walk') { if (d < 2.4) a.mode = 'stop'; else if (d > 8) a.mode = 'pull' }
+  else if (d > 3.6) a.mode = 'walk'
+  const want = a.mode === 'pull' ? a.vPull : a.mode === 'walk' ? a.vWalk : 0
+  a.speed += Math.sign(want - a.speed) * Math.min(Math.abs(want - a.speed), 1.6 * dt)
+  if (a.speed < 0.3 && want === 0) a.speed = 0
+  if (a.speed === 0) play(a, 'PullIdle', 0.3)
+  else if (a.cur === 'Pull' ? a.speed > 1.55 : a.speed > 1.75) play(a, 'Pull', 0.25, a.speed / a.vPull, false, true)
+  else play(a, 'PullWalk', 0.25, a.speed / a.vWalk, false, true)
+  a.x += a.dir * a.speed * dt
+  a.angle += (a.speed * dt) / a.wheelR
+  // beyond the street's end and out of sight: come back in at the other end, if that is out of sight too
+  const past = a.dir === 1 ? a.x > RICKSHAW_SPAN.east : a.x < RICKSHAW_SPAN.west
+  if (past) {
+    const entry = a.dir === 1 ? RICKSHAW_SPAN.west : RICKSHAW_SPAN.east
+    if (unseen(a.x, z, px, pz) && unseen(entry, z, px, pz) && all.every((o) => o === a || o.dir !== a.dir || Math.abs(o.x - entry) > 6)) a.x = entry
+  }
+  a.root.position.set(a.x, 0, z)
+  a.root.rotation.y = a.dir === 1 ? Math.PI / 2 : -Math.PI / 2
+}
+
+/** Somewhere a rickshaw can vanish or appear: out of the view frustum (current frame) or beyond the draw distance. */
+function unseen(x: number, z: number, px: number, pz: number) {
+  if (Math.hypot(px - x, pz - z) > SHOW_DIST + 3) return true
+  sphere.center.set(x - Math.sign(x) * 1.0, 0.9, z)
+  sphere.radius = 3.0
+  return Math.hypot(px - x, pz - z) > 20 && !frustum.intersectsSphere(sphere)
+}
+
+function spinWheels(a: RickA) {
+  for (const w of a.wheels) w.bone.quaternion.copy(w.rest).multiply(tmpQ.setFromAxisAngle(w.axis, a.angle))
+}
+
+// ------------------------------------------------------------------------------------------------ attention
+function lookAt(a: StandA, cam: Vector3) {
+  const head = a.head!
+  a.model.updateMatrixWorld(true)
+  head.getWorldPosition(tmpV)
+  const want = Math.atan2(cam.x - tmpV.x, cam.z - tmpV.z)
+  const rel = Math.max(-0.8, Math.min(0.8, wrapAngle(want - a.yaw))) * a.look // ≤ 46°, eased in and out
+  tmpQ.setFromAxisAngle(up, rel)
+  head.getWorldQuaternion(tmpQ2).premultiply(tmpQ)
+  head.parent!.getWorldQuaternion(tmpQ).invert()
+  head.quaternion.copy(tmpQ.multiply(tmpQ2))
+}
+

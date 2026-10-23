@@ -8,6 +8,7 @@ import { Tram } from '../game/Life'
 import { Lights } from '../game/Game'
 import FirstPerson from './FirstPerson'
 import ChenActor from './ChenActor'
+import Population from './Population'
 import LouzaSection, { LOUZA_RANGE } from './LouzaSection'
 import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
@@ -100,6 +101,8 @@ export default function WalkPage() {
           <Tram />
           <ChenActor />
         </Suspense>
+        {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
+        {params.get('people') !== '0' && <Suspense fallback={null}><Population /></Suspense>}
         <FirstPerson paused={inDialogue || intro} />
         {params.get('debug') !== 'nofx' && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
@@ -166,7 +169,7 @@ function WalkHarness({ onStart }: { onStart: () => void }) {
     const look = (yawDeg: number, pitchDeg = 0) => { fp.yaw = (yawDeg * Math.PI) / 180; fp.pitch = (pitchDeg * Math.PI) / 180; return step(0.1) }
     const faceChen = () => { fp.yaw = Math.atan2(-(chen.pos.x - fp.pos.x), -(chen.pos.z - fp.pos.z)); fp.pitch = 0; return step(0.1) }
     const drawCalls = (frames = 20) => { const info = get().gl.info; step(0.2); info.autoReset = false; info.reset(); step(frames / 30); const r = { calls: Math.round(info.render.calls / frames), triangles: Math.round(info.render.triangles / frames) }; info.autoReset = true; return r }
-    ;(window as unknown as Record<string, unknown>).__walk = { step, state, goto, look, faceChen, drawCalls, talk: () => startRef.current(), hold, release, fp, chen }
+    ;(window as unknown as Record<string, unknown>).__walk = { step, state, goto, look, faceChen, drawCalls, talk: () => startRef.current(), hold, release, fp, chen, keys: nav.keys }
     return () => { delete (window as unknown as Record<string, unknown>).__walk }
   }, [get])
   return null

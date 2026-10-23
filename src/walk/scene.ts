@@ -19,6 +19,13 @@ export const chen = {
   talking: false, // a line of his is on screen: Talk clip + jaw
 }
 
+/** People the player can't walk through (filled each frame by Population): circles, and oriented boxes
+ * for rickshaws (local +z = forward; extents front/back along it, hx to each side). */
+export const crowd: {
+  circles: { x: number; z: number; r: number }[]
+  boxes: { x: number; z: number; yaw: number; hx: number; front: number; back: number }[]
+} = { circles: [], boxes: [] }
+
 export const STREET = { x: 42, zMin: -8.1, zMax: 8.1 }
 export const PACE = { a: new Vector3(0, PAVE_Y, 5.9), b: new Vector3(6.5, PAVE_Y, 5.9) }
 export const WALK_SPEED = 0.88 // m/s, measured from the Walk clip's planted foot (review B2)
