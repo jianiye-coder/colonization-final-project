@@ -6,7 +6,8 @@ export default function Select() {
   const completed = useGame((s) => s.completed)
   const current = useGame((s) => s.charId)
   const start = useGame((s) => s.start)
-  const enter = (id: CharId) => { start(id); location.hash = '#/street' }
+  // Zhou's day is first person (#/walk); the other two lives still run in the older top-down version
+  const enter = (id: CharId) => { start(id); location.hash = id === 'C2' ? '#/walk' : '#/diorama' }
   const n = Object.keys(completed).length
 
   return (
@@ -35,7 +36,7 @@ export default function Select() {
             </dl>
             <p className="dossier__q">“{c.question}”</p>
             <button className="btn btn--ink btn--block" onClick={() => enter(c.id as CharId)}>
-              {completed[c.id as CharId] ? 'Live this day again' : `Enter as ${c.name?.split(' ')[0]}`} →
+              {c.id === 'C2' ? 'Enter in first person' : completed[c.id as CharId] ? 'Live this day again (top-down, older version)' : `Enter as ${c.name?.split(' ')[0]} (top-down, older version)`} →
             </button>
           </article>
         ))}

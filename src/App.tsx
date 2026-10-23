@@ -29,9 +29,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  const r = route === '/street' && !character ? '/select' : route
+  // '/street' is the first-person street now; the old top-down diorama lives on at '/diorama'
+  const r0 = route === '/street' ? '/walk' : route
+  const r = r0 === '/diorama' && !character ? '/select' : r0
 
-  if (r === '/street' && character) {
+  if (r === '/diorama' && character) {
     return (
       <div className="app app--street">
         <Game character={character} />
