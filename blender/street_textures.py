@@ -20,7 +20,7 @@ N = 1024
 
 TILE_M = {  # metres covered by one texture repeat
     "stucco": 2.0, "brick_gr": 1.2, "brick_red": 1.2, "timber": 1.0, "tile": 1.2, "road": 2.0,
-    "pave": 1.8, "granite": 1.0, "canvas": 1.0, "shutter": 1.2, "lattice": 1.0, "fret": 1.0,
+    "pave": 1.8, "polewood": 1.0, "granite": 1.0, "canvas": 1.0, "shutter": 1.2, "lattice": 1.0, "fret": 1.0,
 }
 
 
@@ -67,20 +67,25 @@ def grid_mask(n, cols, rows, gap, offset_rows=True):
     return mortar, (r * 1000 + c).astype(np.int64), fx, fy
 
 
-# --- stucco: weathered lime render with rain streaks
+# --- stucco: sooty lime render, as in the 30 May 1925 photographs: a dark, coal-smoked skin with paler
+# patches where newer lime wash survives, mottling at several scales and rain streaks (the photo walls
+# are dark and blotchy, not clean). Larger-scale variation comes from the world-space vertex grime.
 h = noise(N, [128, 32, 8], [1.0, 0.5, 0.25])
 streak = noise(N, [64, 4], [1.0, 0.6], seed=3)
 streak = np.asarray(Image.fromarray((streak * 255).astype(np.uint8)).resize((N // 16, N)).resize((N, N), Image.BICUBIC), np.float32) / 255
-# weathered: patchy lime wash over darker render, soot-grey blotches, rain streaks (the 1925 photos are grimy)
-blot = noise(N, [256, 96, 24], [1.0, 0.7, 0.3], seed=5)
-mold = np.clip((blot - 0.55) * 3, 0, 1)
-c = hexc("#B9AF9A") * (0.86 + 0.2 * h)[..., None]
-c = c * (1 - 0.32 * mold)[..., None] + hexc("#5f5a50") * (0.32 * mold)[..., None]
-c -= (0.12 * np.clip(streak - 0.4, 0, 1))[..., None]
-save("stucco", c, h * 0.6, 2.0)
+blot = noise(N, [384, 128, 48, 12], [1.0, 0.8, 0.45, 0.2], seed=5)
+fleck = noise(N, [6, 2], [1.0, 0.6], seed=8)
+wash = np.clip((blot - 0.56) * 3.5, 0, 1) * 0.7                   # surviving paler lime wash, soft patches
+soot = np.clip((0.42 - blot) * 3.0, 0, 1)                         # deepest soot
+c = hexc("#857d70") * (0.88 + 0.2 * h)[..., None]                 # the smoked render itself (mid-dark)
+c = c * (1 - wash)[..., None] + hexc("#a69d8b") * (0.92 + 0.12 * h)[..., None] * wash[..., None]
+c *= (1 - 0.22 * soot)[..., None]
+c *= (0.9 + 0.2 * fleck)[..., None]
+c -= (0.10 * np.clip(streak - 0.35, 0, 1))[..., None]
+save("stucco", c, h * 0.5 + wash * 0.25, 2.5)
 
 # --- grey brick with red bands (every 6th course), lime mortar
-for name, base, band in (("brick_gr", "#6E6F6B", "#8E3B2E"), ("brick_red", "#8E3B2E", None)):
+for name, base, band in (("brick_gr", "#5d5d59", "#74362b"), ("brick_red", "#7a3a2e", None)):
     rows, cols = 22, 5  # 1.2 m tile: 5 bricks of 0.24 m, 22 courses of 0.055 m
     mortar, uid, fx, fy = grid_mask(N, cols, rows, 4)
     per = np.random.default_rng(7 if band else 9).random(uid.max() + 1).astype(np.float32)
@@ -91,7 +96,8 @@ for name, base, band in (("brick_gr", "#6E6F6B", "#8E3B2E"), ("brick_red", "#8E3
         col[(course % 6) == 0] = hexc(band)
     col *= (0.85 + 0.28 * v)[..., None]
     col *= (0.93 + 0.12 * noise(N, [16, 4], [1, 0.5]))[..., None]
-    col[mortar] = hexc("#BDB8AC") * 0.92
+    col[mortar] = hexc("#9d988c") * 0.9
+    col *= (0.78 + 0.3 * noise(N, [256, 64], [1, 0.5], seed=21 if band else 23))[..., None]  # soot mottling
     height = np.where(mortar, 0.0, 0.6 + 0.2 * noise(N, [8], [1]))
     save(name, col, height, 4.0)
 
@@ -101,6 +107,12 @@ g = noise(N, [64, 8], [1.0, 0.4])
 grain = np.sin(x / 6.0 + 8 * g) * 0.5 + 0.5
 col = hexc("#3B2A1E") * (0.75 + 0.35 * grain)[..., None]
 save("timber", col, grain * 0.3, 1.5)
+
+# --- weathered pole timber: sun-bleached grey with checks (the telegraph poles read pale in the photographs)
+col = hexc("#948c7e") * (0.8 + 0.3 * grain)[..., None] * (0.9 + 0.15 * noise(N, [128, 16], [1, 0.5], seed=17))[..., None]
+checks = (noise(N, [2], [1], seed=19) > 0.93) & ((x % 37) < 2)
+col[checks] *= 0.55
+save("polewood", col, grain * 0.3 + checks * -0.2, 1.5)
 
 # --- shutter boards (排门板): vertical planks with numbers worn in
 planks = (x % (N / 8)) < 5
@@ -120,8 +132,8 @@ save("tile", col, height, 3.5)
 # --- road: pale wood-block / tarred setts, worn (the 1925 photos show a pale road)
 mortar, uid, fx, fy = grid_mask(N, 10, 20, 3)
 per = np.random.default_rng(11).random(uid.max() + 1).astype(np.float32)
-col = hexc("#B9B09C") * (0.9 + 0.12 * per[uid])[..., None] * (0.92 + 0.14 * noise(N, [64, 8], [1, 0.4]))[..., None]
-col[mortar] *= 0.82
+col = hexc("#B9B09C") * (0.95 + 0.05 * per[uid])[..., None] * (0.92 + 0.12 * noise(N, [64, 8], [1, 0.4]))[..., None]
+col[mortar] *= 0.93  # the 1925 photographs show a smooth pale road: joints barely read
 save("road", col, np.where(mortar, 0.0, 0.5), 2.0)
 
 # --- pavement slabs
@@ -157,6 +169,34 @@ fret = (ring | cross | edge).astype(np.float32)
 col = np.zeros((N, N, 3), np.float32) + hexc("#2f2218")
 save("fret", col, None, alpha=fret)
 
+
+# --- leaf cluster card (alpha): broad palmate leaves of the London plane, the Settlement's planted tree.
+# One card = a 1 m tuft; the Blender tree scatters a few hundred of them on its twigs.
+L = 512
+img = Image.new("RGBA", (L, L), (0, 0, 0, 0))
+d = ImageDraw.Draw(img)
+lr = np.random.default_rng(42)
+for i in range(34):
+    cx, cy = lr.uniform(70, L - 70), lr.uniform(70, L - 70)
+    r = lr.uniform(34, 62)
+    a0 = lr.uniform(0, 2 * np.pi)
+    g = lr.uniform(0.55, 1.0)
+    col = tuple(int(v) for v in (np.array([62, 78, 40]) * g + np.array([18, 16, 6]) * lr.uniform(0, 1)))
+    pts = []
+    for k in range(40):  # five-lobed outline
+        t = a0 + 2 * np.pi * k / 40
+        rr = r * (0.62 + 0.38 * abs(np.cos(2.5 * (t - a0))))
+        pts.append((cx + rr * np.cos(t), cy + rr * np.sin(t)))
+    d.polygon(pts, fill=col + (255,))
+    d.line([(cx, cy), (cx + r * 0.9 * np.cos(a0 + np.pi), cy + r * 0.9 * np.sin(a0 + np.pi))], fill=(46, 40, 26, 255), width=3)
+    for k in range(5):  # veins
+        t = a0 + 2 * np.pi * k / 5
+        d.line([(cx, cy), (cx + r * 0.7 * np.cos(t), cy + r * 0.7 * np.sin(t))], fill=tuple(int(v * 0.8) for v in col) + (255,), width=2)
+arr = np.asarray(img).astype(np.float32) / 255
+shade = (0.75 + 0.35 * noise(L, [64, 8], [1, 0.4], seed=31)) * 1.35
+save_rgb = arr[..., :3] * shade[..., None]
+Image.fromarray((np.dstack([np.clip(save_rgb, 0, 1), arr[..., 3]]) * 255).astype(np.uint8), "RGBA").save(os.path.join(OUT, "leaf_c.png"))
+
 # =========================================================================================== signage atlas
 SONG = "/System/Library/Fonts/Supplemental/Songti.ttc"
 SERIF = "/System/Library/Fonts/Supplemental/Georgia Bold.ttf"
@@ -176,6 +216,12 @@ SIGNS = [
     ("fascia1", "fascia", "協記綢莊", "HSIEH KEE SILKS", 900, 150),
     ("fascia2", "fascia", "源豐南貨", "YUEN FUNG PROVISIONS", 900, 150),
     ("round", "round", "車", "CYCLES", 240, 240),
+    # added for the v2 Dong Chong corner (louza-v2): raised characters on the upper wall, as in the photo
+    # (the exact wording there is unreadable; 同昌車行 / 腳踏車 are reconstruction)
+    ("emblem", "emblem", "", "", 240, 240),                                # hanging box sign, wheel device (reconstruction)
+    ("dc_vert", "relief", "同昌車行", "DONG CHONG", 130, 560),
+    ("dc_vert2", "relief", "腳踏車", "BICYCLES", 130, 420),
+    ("notice", "notice", "工部局警務處告示", "S.M.P. NOTICES", 700, 200),   # reconstruction: police notice board
 ]
 
 
@@ -188,6 +234,8 @@ def font(path, size, index=0):
 
 def draw_sign(d, box, kind, text, lang):
     x0, y0, x1, y1 = box
+    if lang == "zh" and kind in ("fascia", "plate", "notice"):
+        text = text[::-1]  # horizontal Chinese signs of 1925 read right to left
     w, h = x1 - x0, y1 - y0
     if kind in ("board", "fascia"):
         d.rectangle(box, fill=(21, 19, 17))
@@ -200,21 +248,44 @@ def draw_sign(d, box, kind, text, lang):
         d.rectangle(box, fill=(230, 226, 214))
         d.rectangle((x0 + 6, y0 + 6, x1 - 6, y1 - 6), outline=(32, 38, 46), width=3)
         fg = (32, 38, 46)
+    elif kind == "relief":  # raised dark characters straight on the wall (no board)
+        fg = (34, 30, 26)
+    elif kind == "notice":
+        d.rectangle(box, fill=(196, 188, 168))
+        d.rectangle((x0 + 5, y0 + 5, x1 - 5, y1 - 5), outline=(40, 36, 32), width=4)
+        for k in range(5):  # pasted bills under the heading
+            bx = x0 + 20 + k * (w - 40) / 5
+            d.rectangle((bx + 6, y0 + h * 0.48, bx + (w - 40) / 5 - 6, y1 - 14), fill=(226, 218, 198), outline=(120, 110, 96))
+            for j in range(4):
+                yy = y0 + h * 0.56 + j * h * 0.09
+                d.line([(bx + 14, yy), (bx + (w - 40) / 5 - 14, yy)], fill=(70, 64, 56), width=3)
+        f = font(SONG if lang == "zh" else SERIF, int(h * (0.24 if lang == "zh" else 0.2)), 3)
+        d.text((x0 + w / 2, y0 + h * 0.24), text, font=f, fill=(30, 28, 26), anchor="mm")
+        return None, None
+    elif kind == "emblem":
+        d.rectangle(box, fill=(24, 22, 20))
+        d.rectangle((x0 + 8, y0 + 8, x1 - 8, y1 - 8), outline=(201, 164, 74), width=4)
+        cx, cy, r = x0 + w / 2, y0 + h / 2, w * 0.3
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(201, 164, 74), width=7)
+        for k in range(12):
+            a = k * np.pi / 6
+            d.line([(cx, cy), (cx + r * np.cos(a), cy + r * np.sin(a))], fill=(201, 164, 74), width=3)
+        return None, None
     else:  # round
         d.ellipse(box, fill=(138, 31, 26))
         d.ellipse((x0 + 12, y0 + 12, x1 - 12, y1 - 12), outline=(236, 220, 180), width=5)
         fg = (236, 220, 180)
-    vertical = kind in ("board", "banner") and lang == "zh"
+    vertical = kind in ("board", "banner", "relief") and lang == "zh"
     if vertical:
         chars = list(text)
         size = int(min(w * 0.72, (h - 40) / len(chars) * 0.9))
-        f = font(SONG, size, 6 if kind == "banner" else 3)  # heavier faces in Songti.ttc
+        f = font(SONG, size, 6 if kind in ("banner", "relief") else 3)  # heavier faces in Songti.ttc
         step = (h - 40) / len(chars)
         for i, ch in enumerate(chars):
             cx, cy = x0 + w / 2, y0 + 20 + step * (i + 0.5)
             d.text((cx, cy), ch, font=f, fill=fg, anchor="mm")
     else:
-        if kind in ("board", "banner") and lang == "en":
+        if kind in ("board", "banner", "relief") and lang == "en":
             # English runs down the board, rotated, like the bilingual signs in the photos
             tmp = Image.new("RGBA", (h, w), (0, 0, 0, 0))
             td = ImageDraw.Draw(tmp)
@@ -240,6 +311,7 @@ def atlas(lang):
         overlay, at = draw_sign(d, box, kind, zh if lang == "zh" else en, lang)
         if overlay is not None:
             img.alpha_composite(overlay, at)
+        assert y + h <= A - 8, f"atlas overflow at {sid}"
         rects[sid] = {"kind": kind, "uv": [x / A, 1 - (y + h) / A, (x + w) / A, 1 - y / A], "aspect": w / h}
         x += w + 16
         row_h = max(row_h, h)
