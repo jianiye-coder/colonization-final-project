@@ -62,7 +62,8 @@ export const SCRIPT: Record<string, Beat> = {
   take: {
     lines: [
       { who: 'Chen Liang', text: 'Thank you. Go by Chekiang Road — and not too fast past the constable.', tag: 'fiction', talk: true },
-      { who: '', text: 'The fare is short of today’s rent. The bundle is under your passenger. Ahead, at the crossing, a red turban.', tag: 'fiction' },
+      { who: '', text: 'The fare won’t cover today’s rent, but it is a start. You lift the shafts and pull. The bundle of leaflets is under your passenger.', tag: 'fiction' },
+      { who: '', text: 'Ahead, at the Chekiang Road crossing, a Sikh constable in a red turban is stopping rickshaws and looking under the seats.', tag: 'fiction' },
     ],
     end: true,
   },
