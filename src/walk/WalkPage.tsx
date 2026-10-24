@@ -14,7 +14,6 @@ import SignReader, { SIGN_TEXT } from './SignReader'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
-import Tag from '../ui/Tag'
 
 const params = new URLSearchParams(location.search)
 const GUIDE_KEY = 'ws-walk-guide-done'
@@ -177,15 +176,20 @@ export default function WalkPage() {
         <div className={`walk__intro${entered ? ' is-paused' : ''}`}>
           <b>{entered ? 'Paused' : 'You see Nanking Road through Zhou Desheng’s eyes'}</b>
           <span className="walk__click">{entered ? 'Click to go back into the street' : 'Click anywhere to step into the street'}</span>
-          <dl className="walk__keys">
+        </div>
+      )}
+      {!intro && (
+        <aside className="walk__keys" aria-label="Controls">
+          <p className="walk__objk">Controls</p>
+          <dl>
             <dt>Mouse</dt><dd>look around</dd>
             <dt>W A S D</dt><dd>walk</dd>
-            <dt>Shift</dt><dd>hurry</dd>
-            <dt>E</dt><dd>speak to someone in front of you</dd>
-            <dt>Click</dt><dd>read a sign the dot is on</dd>
+            <dt>Shift</dt><dd>run</dd>
+            <dt>E</dt><dd>speak</dd>
+            <dt>Click</dt><dd>read a sign</dd>
             <dt>Esc</dt><dd>free the mouse</dd>
           </dl>
-        </div>
+        </aside>
       )}
       {!intro && locked && !inDialogue && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
 
@@ -203,7 +207,7 @@ export default function WalkPage() {
         <div className="walk__sub" onClick={advance}>
           {cur.who && <p className="walk__who">{cur.who}</p>}
           <p className={`walk__line${cur.who ? '' : ' is-narr'}`}>{cur.text}</p>
-          <div className="walk__meta">{cur.tag !== 'fact' && <Tag kind={cur.tag} />}{!showChoices && <span>E / click to continue</span>}</div>
+          <div className="walk__meta">{!showChoices && <span>E / click to continue</span>}</div>
           {showChoices && (
             <div className="walk__choices">
               {beat!.choices!.map((c) => <button key={c.key} onClick={(e) => { e.stopPropagation(); choose(c.next) }}><kbd>{c.key}</kbd> {c.label}</button>)}

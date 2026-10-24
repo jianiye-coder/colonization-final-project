@@ -43,12 +43,12 @@ export const SCRIPT: Record<string, Beat> = {
   hire: {
     lines: [
       { who: 'Chen Liang', text: 'You — are you free? Chekiang Road corner. Quickly, please.', tag: 'fiction', talk: true },
-      { who: '', text: 'He sets a cloth bundle on the seat and sits on it. The corners of printed paper show at the edge.', tag: 'fiction' },
-      { who: 'Chen Liang', text: 'If a constable asks, they are schoolbooks.', tag: 'fiction', talk: true },
+      { who: '', text: 'He sets a cloth bundle on the seat and sits on it. Printed sheets show at the edge. These past days the police have been arresting students for handing out leaflets.', tag: 'fiction' },
+      { who: 'Chen Liang', text: 'If a constable stops us, tell him these are my schoolbooks.', tag: 'fiction', talk: true },
     ],
     choices: [
-      { key: '1', label: 'Take the fare', next: 'take' },
-      { key: '2', label: '“What is really in the bundle?”', next: 'ask' },
+      { key: '1', label: 'Take him, and don’t ask', next: 'take' },
+      { key: '2', label: 'Ask him: “What is really in the bundle?”', next: 'ask' },
     ],
   },
   ask: {
@@ -57,7 +57,7 @@ export const SCRIPT: Record<string, Beat> = {
       { who: 'Chen Liang', text: 'People should know it. That is all. Will you take me or not?', tag: 'fiction', talk: true },
       { who: '', text: 'Gu Zhenghong was shot at the Naigai Wata mill on 15 May 1925 and died of his wounds. Students spoke about his death across the city in the following weeks.', tag: 'fact' },
     ],
-    choices: [{ key: '1', label: 'Take the fare', next: 'take' }],
+    choices: [{ key: '1', label: 'Take him', next: 'take' }],
   },
   take: {
     lines: [

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import Tag from '../ui/Tag'
 
 /**
  * The opening (before the street): Shanghai's history in three screens, then the story's context.
@@ -9,7 +8,7 @@ import Tag from '../ui/Tag'
  *   screen 2: what the settlements wanted was labour and trade, not land (where the settler-colonial
  *             comparison breaks, Wolfe / Kauanui);
  *   screen 3: who you are in it, and the frame of the whole game.
- * Facts go untagged; only interpretation and fiction carry a label.
+ * No labels on screen: the tags stay in the data (for the record and the sources), not in the reading.
  */
 type Screen = { kicker: string; title: string; img: string; credit: string; body: { text: string; tag: 'fact' | 'interpretation' | 'fiction' }[] }
 
@@ -77,7 +76,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
         <h1>{s.title}</h1>
         {s.body.map((b, j) => (
           <p key={j} className="intro__p" style={{ animationDelay: `${0.25 + j * 0.35}s` }}>
-            {b.text}{b.tag !== 'fact' && <> <Tag kind={b.tag} /></>}
+            {b.text}
           </p>
         ))}
         <div className="intro__nav">

@@ -5,13 +5,14 @@ import { nav, TRAM } from '../lib/nav'
 import { STREET, chen, crowd, fp, groundY } from './scene'
 import { POLES } from './LouzaSection'
 
-const WALK = 1.4, HURRY = 2.6
+const WALK = 2.1, HURRY = 3.8 // a little brisker than life: the street is compressed, and a slow walk feels like wading
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const e = new Euler(0, 0, 0, 'YXZ'), f = new Vector3(), r = new Vector3()
+let stepPhase = 0
 
 /**
  * First-person walking (design v2 §2): click to lock the pointer, mouse to look (pitch ±75°),
- * WASD / arrows to walk at 1.4 m/s, Shift to hurry. Head-bob 2 cm (off with reduced motion).
+ * WASD / arrows to walk at 2.1 m/s, Shift to run. Head-bob 2 cm, stepping with your speed (off with reduced motion).
  */
 export default function FirstPerson({ paused }: { paused: boolean }) {
   const { camera, gl } = useThree()
@@ -46,7 +47,7 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
 
   useEffect(() => { if (paused && document.pointerLockElement) document.exitPointerLock() }, [paused])
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const k = nav.keys
     let mx = 0, mz = 0
@@ -58,7 +59,7 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     }
     const len = Math.hypot(mx, mz)
     const speed = len ? (k.has('ShiftLeft') || k.has('ShiftRight') ? HURRY : WALK) : 0
-    fp.moving += (speed - fp.moving) * Math.min(1, dt * 8)
+    fp.moving += (speed - fp.moving) * Math.min(1, dt * 10)
     if (len) {
       f.set(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw))
       r.set(Math.cos(fp.yaw), 0, -Math.sin(fp.yaw))
@@ -95,7 +96,8 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     fp.pos.z = Math.max(STREET.zMin, Math.min(STREET.zMax, fp.pos.z))
     nav.player.copy(fp.pos) // the sun's shadow frustum follows the player
 
-    const bob = reduced ? 0 : Math.sin(clock.elapsedTime * 11.5) * 0.02 * Math.min(1, fp.moving / WALK)
+    stepPhase += dt * 6.5 * Math.sqrt(fp.moving) // cadence rises with speed, more slowly than speed (longer strides)
+    const bob = reduced ? 0 : Math.sin(stepPhase) * 0.02 * Math.min(1, fp.moving / WALK)
     fp.pos.y += (groundY(fp.pos.z) - fp.pos.y) * Math.min(1, dt * 12) // step up onto / down off the kerb
     camera.position.set(fp.pos.x, fp.pos.y + fp.eye + bob, fp.pos.z)
     e.set(fp.pitch, fp.yaw, 0)
