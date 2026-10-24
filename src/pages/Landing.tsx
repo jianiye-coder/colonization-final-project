@@ -14,7 +14,7 @@ export default function Landing() {
           <p className="landing__lede rise" style={{ ['--d' as string]: 4 }}>{p.lede}</p>
           <div className="landing__cta rise" style={{ ['--d' as string]: 5 }}>
             <a className="btn btn--ink" href="#/walk">Step onto Nanking Road →</a>
-            <a className="linkish" href="#/sources">or read the archive without playing</a>
+            <a className="linkish" href="#/sources">or read the sources</a>
           </div>
         </div>
         <figure className="plate rise" style={{ ['--d' as string]: 2 }}>

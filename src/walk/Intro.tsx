@@ -9,8 +9,14 @@ import Tag from '../ui/Tag'
  *   screen 2: what the settlements wanted was labour and trade, not land (where the settler-colonial
  *             comparison breaks, Wolfe / Kauanui);
  *   screen 3: who you are in it, and the frame of the whole game.
+ * Facts go untagged; only interpretation and fiction carry a label.
  */
 type Screen = { kicker: string; title: string; img: string; credit: string; body: { text: string; tag: 'fact' | 'interpretation' | 'fiction' }[] }
+
+/** Whole years since the morning of 30 May 1925 (so the opening never goes stale). */
+function yearsAgo(now = new Date()) {
+  return now.getFullYear() - 1925 - (now < new Date(now.getFullYear(), 4, 30) ? 1 : 0)
+}
 
 const SCREENS: Screen[] = [
   {
@@ -37,7 +43,7 @@ const SCREENS: Screen[] = [
     ],
   },
   {
-    kicker: '30 May 1925 · morning',
+    kicker: `30 May 1925 · morning · ${yearsAgo()} years ago`,
     title: 'You are Zhou Desheng',
     img: '/images/intro-west.jpg',
     credit: 'Nanking Road looking west, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
@@ -71,7 +77,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
         <h1>{s.title}</h1>
         {s.body.map((b, j) => (
           <p key={j} className="intro__p" style={{ animationDelay: `${0.25 + j * 0.35}s` }}>
-            {b.text} <Tag kind={b.tag} />
+            {b.text}{b.tag !== 'fact' && <> <Tag kind={b.tag} /></>}
           </p>
         ))}
         <div className="intro__nav">

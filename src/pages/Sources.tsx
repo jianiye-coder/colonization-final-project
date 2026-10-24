@@ -11,12 +11,11 @@ export default function Sources() {
   return (
     <main className="page page--wide">
       <p className="eyebrow">Sources</p>
-      <h1>The archive</h1>
-      <p className="h-zh">Every archive card, place and reference</p>
-      <p className="lead">Every institutional claim in the game links to one of these cards. You can read the whole archive here without playing.</p>
+      <h1>Sources</h1>
+      <p className="lead">The scholarship behind the historical facts in the game, topic by topic, with the places and the theory it draws on.</p>
       <div className="tablewrap">
         <table className="ledger">
-          <thead><tr><th>No.</th><th>Card</th><th>Year</th><th>Kind</th><th>Source</th><th>Use</th></tr></thead>
+          <thead><tr><th>No.</th><th>Topic</th><th>Year</th><th>Kind</th><th>Source</th><th>Use</th></tr></thead>
           <tbody>
             {artifacts.map((a) => (
               <tr key={a.id}>

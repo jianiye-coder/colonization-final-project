@@ -1,0 +1,157 @@
+/**
+ * The ending (#/record): one moment at the Louza gate, 30 May 1925, as three records tell it.
+ * Every record is a composite written for this project in the register of its kind of document;
+ * none quotes a real file or a real issue. Marked spans [[key|text]] are the record's words for
+ * a person or an act, so the page can line them up across the records.
+ */
+
+export type Act = 'carry' | 'stay' | 'flee'
+export type Key = 'zhou' | 'chen' | 'bhag' | 'crowd' | 'dead' | 'fire'
+
+export const ACTS: { id: Act; label: string; you: string[] }[] = [
+  {
+    id: 'carry',
+    label: 'Carry Chen Liang out',
+    you: [
+      'The sound came first. Then the whole street was running, and you were running against it.',
+      'Chen Liang was down by the gatepost, holding his shoulder. You lifted him into the seat where his bundle had been that morning, and you pulled.',
+      'Someone shouted at you in English. You did not stop. At the hospital a nurse took him from you. No one asked your name, and you did not give it.',
+    ],
+  },
+  {
+    id: 'stay',
+    label: 'Stay in the crowd',
+    you: [
+      'You left the rickshaw at the kerb and stood with the others at the gate. Chen Liang was somewhere ahead of you. You could hear him, then you couldn’t.',
+      'When the firing started, the crowd fell back over you. You lost the rickshaw. You did not see who carried him away.',
+      'That night the company wanted its rent for a rickshaw you no longer had.',
+    ],
+  },
+  {
+    id: 'flee',
+    label: 'Pull out with the rickshaw',
+    you: [
+      'You saw the rifles come up at the gate, and you turned the shafts and pulled out of it. The rickshaw was the only thing of value you had, and it wasn’t even yours.',
+      'You heard the volley from Chekiang Road. You did not go back.',
+      'Later you heard that the student with the bundle had been hit. You never found out who took him in.',
+    ],
+  },
+]
+
+export type Para = { text: string; gloss?: string } // gloss: English translation of a Chinese line
+export type Rec = {
+  id: 'police' | 'foreign' | 'chinese'
+  kind: string // what sort of record this is, for the card header
+  author: string // who wrote it, and how it could be written at all
+  masthead: string[]
+  body: (act: Act) => Para[]
+  footer?: string
+}
+
+const police = (act: Act): Para[] => [
+  { text: 'Subject: Disturbance outside the Station; firing by Police.' },
+  { text: 'At about 3.37 p.m. [[crowd|a crowd estimated at 2,000, incited by students,]] pressed upon the Station gate and attempted to enter. Warning was given in Chinese and in English. The crowd did not disperse and [[fire|the order to fire was given]]. The firing lasted some seconds.' },
+  { text: 'Casualties: [[dead|4 Chinese killed on the spot. Wounded removed by bystanders; number not known.]]' },
+  act === 'carry'
+    ? { text: '[[zhou|Ricsha licence No. 4127]] was seen to remove [[chen|one wounded man]] from the scene. The coolie did not stop when called upon. Neither man was detained. [[chen|The wounded man has not been identified.]]' }
+    : act === 'stay'
+      ? { text: 'Coolies and loafers formed a large part of the crowd. [[zhou|Ricsha licence No. 4127 found overturned at the kerb; licence to be checked.]] [[chen|Wounded: not identified.]]' }
+      : { text: 'Ricsha traffic had been cleared from the road before the firing. [[chen|Wounded: not identified.]]' },
+  { text: 'Statements attached: [[bhag|P.C. 63 (Sikh)]], P.C. 1182 (Chinese): “I fired when the order was given.” Statements taken in English by Sergt. Rowe.' },
+]
+
+const foreign = (act: Act): Para[] => [
+  { text: 'On Saturday afternoon [[crowd|a mob of several thousand Chinese, led by students who had for some days been distributing inflammatory literature in the Settlement,]] gathered outside Louza Police Station demanding the release of prisoners arrested earlier for obstruction.' },
+  { text: 'Repeated warnings were ignored. With the Station in imminent danger of being rushed, [[fire|the officer in charge gave the order to fire]]. [[bhag|The police]] are understood to have acted with commendable restraint in circumstances of great difficulty. [[dead|Casualties among the rioters are reported as several killed and a number wounded.]]' },
+  act === 'carry'
+    ? { text: '[[zhou|One coolie]] was seen to bundle [[chen|an injured agitator]] into his ricsha and make off down Nanking Road at speed, the police being too occupied to prevent him.' }
+    : act === 'stay'
+      ? { text: '[[zhou|The rougher element among the coolie class]], who had joined the students for reasons best known to themselves, showed no inclination to disperse until the firing began.' }
+      : { text: '[[zhou|Ricshas and other traffic]] had for the most part cleared the road beforehand.' },
+  { text: 'It is to be hoped that firm measures will now be taken against the agitators, whose activities have long been a menace to the peace of the Settlement.' },
+]
+
+const chinese = (act: Act): Para[] => [
+  { text: '五月三十日午後三時許，上海大學等校學生在南京路演講，聲援顧正紅案，被捕房拘去多人。[[crowd|群眾]]隨至老閘捕房門前，要求釋放。', gloss: 'On 30 May, a little after three in the afternoon, students of Shanghai University and other schools were speaking on Nanking Road in support of the Gu Zhenghong case, and many were taken by the police. [[crowd|The people]] followed them to the gate of Louza Police Station and asked for their release.' },
+  { text: '[[fire|捕頭忽令開槍]]，[[bhag|華捕印捕]]齊放排槍，彈如雨下。[[dead|當場倒斃者數人，傷者數十，皆我同胞。]]', gloss: '[[fire|The police chief suddenly ordered them to fire]]. [[bhag|The Chinese and Indian constables]] fired volleys together, and the bullets fell like rain. [[dead|Several fell dead on the spot and dozens were wounded, all of them our compatriots.]]' },
+  act === 'carry'
+    ? { text: '[[zhou|有一人力車夫，不知姓名]]，冒彈將傷者扶上車，飛奔送往醫院。[[chen|該生名陳良，上海大學學生，傷在左肩]]，現已脫險。', gloss: '[[zhou|A rickshaw puller, name unknown]], braved the bullets to lift a wounded man into his rickshaw and ran with him to hospital. [[chen|The student is Chen Liang, of Shanghai University, wounded in the left shoulder]]; he is now out of danger.' }
+    : act === 'stay'
+      ? { text: '[[zhou|群眾中多有工人車夫]]，赤手空拳，以身相抗。[[chen|傷者中有上海大學學生陳良，傷在左肩]]，由同學扶送醫院。', gloss: '[[zhou|Among the people were many workers and rickshaw pullers]], bare-handed, standing against the guns with their bodies. [[chen|Among the wounded is Chen Liang, a student of Shanghai University, wounded in the left shoulder]]; his classmates carried him to hospital.' }
+      : { text: '[[chen|傷者中有上海大學學生陳良，傷在左肩]]，由同學扶送醫院。', gloss: '[[chen|Among the wounded is Chen Liang, a student of Shanghai University, wounded in the left shoulder]]; his classmates carried him to hospital.' },
+  { text: '血流南京路上，凡我國人，誰能忍此。', gloss: 'Blood ran on Nanking Road. Which of our people can bear this?' },
+]
+
+export const RECORDS: Rec[] = [
+  {
+    id: 'police',
+    kind: 'Police file',
+    author: 'Compiled that evening at police headquarters from the station’s reports and the constables’ statements, for the Commissioner. It goes into the Council’s files and stays there.',
+    masthead: ['SHANGHAI MUNICIPAL POLICE', 'LOUZA STATION · REPORT OF OCCURRENCE', '30th May, 1925'],
+    body: police,
+    footer: '(Sgd.) J. Rowe, Sergt., for Officer i/c',
+  },
+  {
+    id: 'foreign',
+    kind: 'Foreign press',
+    author: 'Written for the Settlement’s English-language readers, the ratepayers who elect the Council. The reporter was not at the gate; the account comes from the police.',
+    masthead: ['THE SETTLEMENT TIMES', 'Monday, 1 June 1925', 'THE NANKING ROAD DISTURBANCE · Police Compelled to Fire'],
+    body: foreign,
+  },
+  {
+    id: 'chinese',
+    kind: 'Chinese press',
+    author: 'One of the new papers founded in the days after the shooting, written for Chinese readers across the city from students who were there and from the hospitals. It names the wounded it can find, and it has a cause.',
+    masthead: ['滬聲日報', '民國十四年六月五日', '南京路慘劇 · 英捕開槍 死傷多人'],
+    body: chinese,
+  },
+]
+
+/** How each record names each person: the comparison strip under the documents. */
+export const KEYS: { id: Key; label: string; you: string }[] = [
+  { id: 'zhou', label: 'Zhou Desheng', you: 'You were there.' },
+  { id: 'chen', label: 'Chen Liang', you: 'Chen Liang' },
+  { id: 'bhag', label: 'Bhag Singh', you: 'A red turban at the gate' },
+  { id: 'crowd', label: 'The crowd', you: 'Everyone you knew on the street' },
+  { id: 'fire', label: 'Who fired', you: 'The rifles at the gate' },
+  { id: 'dead', label: 'The dead', you: 'You did not stop to count' },
+]
+
+/** The real records behind the composites (fact) and the frame for reading them (interpretation). */
+export const REAL: { title: string; text: string; tag: 'fact' | 'interpretation'; source?: string }[] = [
+  {
+    title: 'The police file',
+    tag: 'fact',
+    text: 'Much of the Shanghai Municipal Council’s and the police’s paperwork is now in the Shanghai Municipal Archives. Part of the police’s Special Branch files went to the American CIA in 1949 and is now in the U.S. National Archives. Historians of the Settlement still read Shanghai through these files, and so through the police’s categories.',
+    source: 'Shanghai Municipal Archives; Shanghai Municipal Police (Special Branch) Files, Record Group 263, U.S. National Archives',
+  },
+  {
+    title: 'The foreign press',
+    tag: 'fact',
+    text: 'The Settlement’s English-language dailies, above all the North-China Daily News, wrote for foreign residents and largely took the Council’s and the police’s side in 1925. They described the crowd at Louza as a mob and the firing as necessary.',
+    source: 'Nicholas R. Clifford, Shanghai, 1925: Urban Nationalism and the Defense of Foreign Privilege (1979)',
+  },
+  {
+    title: 'The Chinese press',
+    tag: 'fact',
+    text: 'The big Chinese dailies of the Settlement were cautious in the first days. New papers were founded to tell the story, among them the Hot Blood Daily (熱血日報), edited by Qu Qiubai, which ran from 4 June until it was shut down later that month. They called the shooting a massacre (慘案) and printed the names of the dead.',
+    source: 'Jeffrey N. Wasserstrom, Student Protests in Twentieth-Century China: The View from Shanghai (1991); 熱血日報, June 1925',
+  },
+  {
+    title: 'The inquiry',
+    tag: 'fact',
+    text: 'In October 1925 an international commission of judges, from the United States, Britain and Japan, reviewed the shooting. The Chinese government did not take part. The majority found the firing justified; the American judge dissented. Its findings were published, like the police file, in English.',
+    source: 'Clifford, Shanghai, 1925',
+  },
+  {
+    title: 'Four moments of silence',
+    tag: 'interpretation',
+    text: 'Michel-Rolph Trouillot argued that silences enter history at four moments: when sources are made, when they are gathered into archives, when they are retrieved into stories, and when someone decides what the story means. Zhou Desheng is silenced at the first. He could not write, and no one asked him. Chen Liang is named in the Chinese paper and unnamed in the files the Settlement kept. The students’ account became the nation’s; the puller’s became no one’s.',
+    source: 'Michel-Rolph Trouillot, Silencing the Past: Power and the Production of History (Beacon Press, 1995)',
+  },
+  {
+    title: 'The grammar of the file',
+    tag: 'interpretation',
+    text: 'Look at who acts in each sentence. In the police file “the order to fire was given”, and no one gives it. In the British paper the crowd acts and the police respond. In the Chinese paper the police chief orders and the constables fire. Bhag Singh is a number in the first, “the police” in the second, and a nationality in the third. None of the three records is his.',
+  },
+]

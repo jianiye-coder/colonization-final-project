@@ -9,6 +9,7 @@ import Landing from './pages/Landing'
 import Select from './pages/Select'
 import Compare from './pages/Compare'
 import Ending from './pages/Ending'
+import Record from './pages/Record'
 import Essay from './pages/Essay'
 import Sources from './pages/Sources'
 import About from './pages/About'
@@ -48,6 +49,7 @@ export default function App() {
       case '/select': return <Select />
       case '/compare': return <Compare />
       case '/ending': return <Ending />
+      case '/record': return <Record />
       case '/essay': return <Essay />
       case '/sources': return <Sources />
       case '/about': return <About />

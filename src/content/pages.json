@@ -48,15 +48,15 @@
     ]
   },
   "about": {
-    "project": "Whose Shanghai? is an interactive historical narrative and a small digital archive. It is set on one compressed block of Nanking Road in Shanghai's International Settlement, on 30 May 1925. You play the same afternoon as three different people, and the game shows how one city could hold several unequal legal worlds.",
+    "project": "Whose Shanghai? is an interactive historical narrative. It is set on one compressed block of Nanking Road in Shanghai's International Settlement, on 30 May 1925. You play the same afternoon as three different people, and the game shows how one city could hold several unequal legal worlds.",
     "rules": [
       "All three playable characters and all NPCs are composite characters. They are invented people built from documented roles, not real individuals, and their words are not historical testimony.",
       "The real historical actor who appears is Inspector Edward Everson, in the documented act of giving the order to fire.",
-      "No NPC speaks for a whole group. Where institutions are described, the archive cards give a scholarly source.",
+      "No NPC speaks for a whole group. Where institutions are described, the Sources page gives a scholarly source.",
       "The 3D street is a stylised diorama. Distances are compressed, and buildings are reference reconstructions (period-appropriate, not surveyed) or fiction (the trading house Lyle, Gresham & Co.)."
     ],
     "tags": {
-      "fact": "Historical fact: documented, with a source on the related archive card.",
+      "fact": "Historical fact: documented, with a source on the Sources page.",
       "interpretation": "Interpretation: an argument drawn from the facts. You can disagree with it.",
       "fiction": "Fictional reconstruction: invented dialogue or a personal choice, set inside a documented situation."
     }
