@@ -44,7 +44,9 @@ IDENTITY = [  # subtle: a lean, angular 19-year-old face
     ("head/head-oval", 0.35), ("head/head-fat-decr", 0.35), ("cheek/l-cheek-bones-incr", 0.3), ("cheek/r-cheek-bones-incr", 0.3),
     ("cheek/l-cheek-volume-decr", 0.25), ("cheek/r-cheek-volume-decr", 0.25), ("chin/chin-prominent-incr", 0.2),
     ("chin/chin-width-decr", 0.15), ("mouth/mouth-scale-horiz-decr", 0.12), ("mouth/mouth-lowerlip-volume-incr", 0.15),
-    ("nose/nose-point-width-decr", 0.2), ("nose/nose-hump-incr", 0.1), ("forehead/forehead-scale-vert-incr", 0.15),
+    ("nose/nose-point-width-decr", 0.2), ("nose/nose-hump-incr", 0.25),
+    # a higher bridge and root (Jenny: nose too low): greek lifts the root toward the brow line
+    ("nose/nose-greek-incr", 0.45), ("nose/nose-scale-depth-incr", 0.6), ("nose/nose-trans-forward", 0.3), ("nose/nose-width1-decr", 0.25), ("forehead/forehead-scale-vert-incr", 0.15),
     ("neck/neck-scale-horiz-decr", 0.1),
 ]
 UNITS = {  # morph name -> expression unit (asian set)
