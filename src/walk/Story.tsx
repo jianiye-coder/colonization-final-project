@@ -1,0 +1,354 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { AnimationMixer, Bone, Color, DoubleSide, Euler, Group, LoopRepeat, Matrix4, Quaternion, Vector3, type InstancedMesh, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { modelUrl } from './PopulationCast'
+import { chen, crowd, fp } from './scene'
+import { AFTERNOON_CUES, CHECKPOINT, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
+import { murmur, volley } from './sound'
+import { rng } from '../lib/rand'
+
+export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { kind: 'gateChoice' } | { kind: 'after' }
+
+const CROWD_MODELS = ['jacket_a', 'jacket_b', 'gown_a', 'gown_b', 'woman_a', 'woman_b'] as const
+const MODELS = ['puller_a', 'sikh', 'constable', ...CROWD_MODELS]
+const CROWD_N = 26
+/** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
+const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i < 4 ? 'sikh' : 'constable' }))
+const PARK = { x: 1.0, z: -4.25, yaw: Math.PI / 2 } // your rickshaw at the kerb in the afternoon, facing east
+const TRAIL = 1.7 // hitch (you) to axle, m
+const LEAFLETS = 46
+const LOD_NEAR = 7 // a packed crowd: full meshes only for the people right around you
+
+type Rig = { root: Group; model: Object3D; lod0: SkinnedMesh[]; lod1: SkinnedMesh[]; mixer: AnimationMixer; actions: Record<string, AnimationAction>; cur: string; data: Record<string, unknown> }
+
+function userDataOf(scene: Object3D) {
+  let d: Record<string, unknown> = {}
+  scene.traverse((o) => { if (o.userData && 'variant' in o.userData) d = o.userData })
+  return d
+}
+
+/** Garment tints for the crowd (same scheme as Population: atlas × tint / slot base colour, slot from `_slot`). */
+const tinted = new Map<string, Material>()
+function tint(src: Material, base: Record<string, string> | undefined, colours: string[] | undefined, key: string) {
+  const m = src as MeshStandardMaterial
+  if (m.alphaTest > 0) m.alphaToCoverage = true
+  if (!colours || !base) return m
+  const k = m.uuid + key
+  if (tinted.has(k)) return tinted.get(k)!
+  const t = m.clone()
+  const ratios = [1, 2, 3, 4].map((i) => {
+    const want = colours[i - 1], b = base[String(i)]
+    if (!want || !b) return new Vector3(1, 1, 1)
+    const cw = new Color(want), cb = new Color(b)
+    return new Vector3(cw.r / Math.max(cb.r, 0.004), cw.g / Math.max(cb.g, 0.004), cw.b / Math.max(cb.b, 0.004))
+  })
+  t.onBeforeCompile = (sh) => {
+    sh.uniforms.uTint = { value: ratios }
+    sh.vertexShader = 'attribute float _slot;\nvarying float vSlot;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSlot = _slot;')
+    sh.fragmentShader = 'uniform vec3 uTint[4];\nvarying float vSlot;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n\tif (vSlot > 0.5) { int si = int(vSlot + 0.5) - 1; diffuseColor.rgb *= uTint[si]; }')
+  }
+  t.customProgramCacheKey = () => 'story-tint'
+  tinted.set(k, t)
+  return t
+}
+
+function makeRig(gltf: GLTF, colours?: string[], key = ''): Rig {
+  const model = cloneSkinned(gltf.scene)
+  const data = userDataOf(gltf.scene)
+  const meshes: SkinnedMesh[] = []
+  model.traverse((o) => {
+    const m = o as SkinnedMesh
+    if (!m.isSkinnedMesh) return
+    m.frustumCulled = false
+    m.castShadow = true
+    m.receiveShadow = true
+    m.material = tint(m.material as Material, data.slots as Record<string, string>, colours, key)
+    meshes.push(m)
+  })
+  const mixer = new AnimationMixer(model)
+  const actions: Record<string, AnimationAction> = {}
+  for (const clip of gltf.animations) { const a = mixer.clipAction(clip); a.setLoop(LoopRepeat, Infinity); actions[clip.name] = a }
+  const root = new Group()
+  root.add(model)
+  const lod1 = meshes.filter((m) => /_lod1$/.test(m.name) || /_lod1$/.test(m.parent?.name ?? ''))
+  const lod0 = meshes.filter((m) => !lod1.includes(m))
+  for (const m of lod1) m.visible = false
+  return { root, model, lod0, lod1, mixer, actions, cur: '', data }
+}
+
+function play(r: Rig, name: string, fade = 0.3, timeScale = 1, randomStart = false) {
+  const next = r.actions[name] ?? r.actions.Idle
+  if (!next) return
+  next.timeScale = timeScale
+  if (r.cur === name) return
+  const prev = r.actions[r.cur]
+  next.reset().setEffectiveWeight(1)
+  if (randomStart) next.time = Math.random() * next.getClip().duration
+  if (prev && fade > 0) { next.fadeIn(fade); prev.fadeOut(fade) } else prev?.stop()
+  next.play()
+  r.cur = name
+}
+
+function lod(r: Rig, d: number) {
+  if (!r.lod1.length) return
+  const near = d < LOD_NEAR
+  for (const m of r.lod0) m.visible = near
+  for (const m of r.lod1) { m.visible = !near; m.castShadow = d < 18 }
+}
+
+const PALETTE = [
+  ['#3b4a5e', '#24262a'], ['#5d6470', '#222428'], ['#e3ddcf', '#2b2a28'], ['#4b4a44', '#2a2622'], ['#6c5d4c', '#2a2622'],
+  ['#2f3a48', '#1f2022'], ['#7d7f7b', '#2c2a27'], ['#5f6f7c', '#26282b'], ['#3e3a34', '#24221f'], ['#a7a196', '#2a2827'],
+]
+
+type Agent = Rig & { x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone'; speed: number; walkV: number; tx: number; tz: number; drifted: boolean }
+
+/**
+ * The 3D half of Zhou Desheng's day after the hire: the rickshaw you pull (and later leave at the kerb),
+ * the constable at the Chekiang Road corner, and the afternoon crowd outside Louza (26 people), which presses
+ * toward the gate and breaks when the police fire. Nobody is shown falling (design v2: restraint). Advances story.t and emits the timed events WalkPage shows.
+ */
+export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void }) {
+  const gltfs = useGLTF(MODELS.map(modelUrl)) as unknown as GLTF[]
+  const by = useMemo(() => Object.fromEntries(MODELS.map((m, i) => [m, gltfs[i]])), [gltfs])
+  const { camera } = useThree()
+  const group = useRef<Group>(null)
+  const ev = useRef(onEvent); ev.current = onEvent
+  const plinth = useRef<Mesh>(null)
+  const rifles = useRef<InstancedMesh>(null), leaflets = useRef<InstancedMesh>(null), litter = useRef<Group>(null)
+
+  const sim = useMemo(() => {
+    // --- the cart: a puller rig whose puller is folded away (you are the puller)
+    const cart = makeRig(by.puller_a)
+    let pelvis: Bone | null = null
+    const wheels: { bone: Bone; rest: Quaternion; axis: Vector3 }[] = []
+    cart.model.updateMatrixWorld(true)
+    cart.model.traverse((o) => {
+      const b = o as Bone
+      if (!b.isBone) return
+      if (b.name === 'pelvis') pelvis = b
+      if (/^wheel_[lr]$/.test(b.name)) wheels.push({ bone: b, rest: b.quaternion.clone(), axis: new Vector3(1, 0, 0).applyQuaternion(b.getWorldQuaternion(new Quaternion()).invert()) })
+    })
+    for (const m of [...cart.lod0, ...cart.lod1]) m.castShadow = true
+    play(cart, 'PullIdle', 0)
+    const seat = new Vector3(...((cart.data.seat as number[]) ?? [0, 0.45, -1.5]))
+    const wheelR = Number(cart.data.wheel_r) || 0.55
+
+    // --- the constable at the corner
+    const cop = makeRig(by.sikh)
+    play(cop, 'Watch', 0, 1, true)
+
+    // --- the crowd: 30 people between the gate and the road, packed toward the station
+    const R = rng(1925)
+    const agents: Agent[] = []
+    let tries = 0
+    while (agents.length < CROWD_N && tries++ < 4000) {
+      const x = R.range(-22.5, -4.5), z = R.range(-7.8, -1.2) // clear of the façades (z −8.6)
+      if (Math.hypot(x - SPEAK.x, z - SPEAK.z) < 1.4) continue // room for the speaker
+      if (agents.some((a) => Math.hypot(a.x - x, a.z - z) < 0.95)) continue
+      if (Math.abs(z + 8.0) < 1.2 && x > -19.9 && x < -13.9) continue // the gate itself stays clear for the constables
+      const m = R.pick(CROWD_MODELS)
+      const pal = R.pick(PALETTE)
+      const r = makeRig(by[m], [pal[0], pal[1]], pal.join())
+      const a: Agent = { ...r, x, z, yaw: 0, mode: 'stand', speed: 0, walkV: Number(r.data.walk_speed) || 1.1, tx: x, tz: z, drifted: false }
+      play(a, R.next() < 0.3 ? 'IdleB' : 'Idle', 0, 0.9 + R.next() * 0.2, true)
+      agents.push(a)
+    }
+    const circles = agents.map((a) => ({ x: a.x, z: a.z, r: 0.28 }))
+    // --- the line at the gate, rifles at the order beside them
+    const line = LINE.map((l) => { const r = makeRig(by[l.model]); play(r, 'Watch', 0, 1, true); r.root.position.set(l.x, 0.12, l.z); return r })
+    for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
+    return { line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+  }, [by])
+
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__crowd = sim
+    const g = group.current!
+    g.add(sim.cart.root, sim.cop.root, ...sim.line.map((r) => r.root))
+    // rifles (one instanced draw call): butt by the right foot, muzzle at the shoulder
+    if (rifles.current) {
+      const m = new Matrix4()
+      LINE.forEach((l, i) => { m.makeTranslation(l.x - 0.2, 0.12 + 0.62, l.z + 0.2); rifles.current!.setMatrixAt(i, m) })
+      rifles.current.instanceMatrix.needsUpdate = true
+    }
+    // what is left on the road afterwards (one instanced call for the leaflets)
+    if (leaflets.current) {
+      const R2 = rng(530), m = new Matrix4(), q = new Quaternion(), s = new Vector3(1, 1, 1), p = new Vector3()
+      for (let i = 0; i < LEAFLETS; i++) {
+        p.set(R2.range(-21, -11), 0.005 + (i % 7) * 0.0007, R2.range(-7.2, -2.2)); if (Math.abs(p.z) > 5) p.y += 0.12
+        q.setFromEuler(new Euler(-Math.PI / 2, 0, R2.range(0, Math.PI * 2)))
+        leaflets.current.setMatrixAt(i, m.compose(p, q, s))
+      }
+      leaflets.current.instanceMatrix.needsUpdate = true
+    }
+    for (const a of sim.agents) g.add(a.root)
+    return () => {
+      g.clear(); crowd.circles = []; crowd.boxes = []; story.solids = []
+      for (const r of [sim.cart, sim.cop, ...sim.line, ...sim.agents]) {
+        r.mixer.stopAllAction()
+        r.model.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose() }) // bone textures
+      }
+    }
+  }, [sim])
+
+  const fired = useRef({ stage: '', cues: 0, choice: false, after: false, volley: false, crowdOn: false, pulling: false })
+  const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), q: new Quaternion() }), [])
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const f = fired.current
+    if (f.stage !== story.stage) { f.stage = story.stage; f.cues = 0; f.choice = false; f.after = false; f.volley = false; story.t = 0 }
+    if (!story.paused) story.t += dt
+    const st = story.stage, t = story.t
+    const aftermath = (st === 'volley' && t > 3) || st === 'after' || st === 'photo'
+    if (plinth.current) plinth.current.visible = st === 'volley' || st === 'after' || st === 'photo'
+    if (leaflets.current) leaflets.current.visible = aftermath
+    if (litter.current) litter.current.visible = aftermath
+
+    // ---------- the cart
+    const cart = sim.cart
+    const pulling = st === 'pull' || st === 'checkpoint'
+    const parked = st === 'afternoon' || st === 'gate'
+    cart.root.visible = pulling || parked
+    story.cart.on = pulling
+    if (pulling) {
+      const hitch = tmp.v.set(fp.pos.x, 0, fp.pos.z)
+      if (sim.last.lengthSq() === 0) { sim.heading.set(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw)); sim.axle.copy(hitch).addScaledVector(sim.heading, -TRAIL); sim.last.copy(hitch) }
+      const moved = hitch.distanceTo(sim.last) * Math.sign(tmp.h.subVectors(hitch, sim.last).dot(sim.heading) || 1) // backing up turns the wheels back
+      const h = tmp.h.copy(hitch).sub(sim.axle)
+      if (h.lengthSq() > 1e-6) sim.heading.copy(h.normalize())
+      sim.axle.copy(hitch).addScaledVector(sim.heading, -TRAIL)
+      sim.angle += moved / sim.wheelR
+      sim.last.copy(hitch)
+      cart.root.position.copy(hitch)
+      cart.root.rotation.y = Math.atan2(sim.heading.x, sim.heading.z)
+      play(cart, fp.moving > 0.25 ? 'PullWalk' : 'PullIdle', 0.25, Math.max(0.5, fp.moving / (Number(cart.data.pullwalk_speed) || 1.25)))
+    } else if (parked) {
+      cart.root.position.set(PARK.x, 0, PARK.z)
+      cart.root.rotation.y = PARK.yaw
+      play(cart, 'PullIdle', 0)
+      sim.last.set(0, 0, 0)
+    }
+    if (cart.root.visible) {
+      cart.mixer.update(dt)
+      if (sim.pelvis) sim.pelvis.scale.setScalar(1e-4) // fold the puller away: you are the puller
+      for (const w of sim.wheels) w.bone.quaternion.copy(w.rest).multiply(tmp.q.setFromAxisAngle(w.axis, sim.angle))
+      cart.root.updateMatrixWorld(true)
+      story.cart.seat.copy(sim.seat).applyMatrix4(cart.root.matrixWorld)
+      story.cart.seatYaw = cart.root.rotation.y
+      lod(cart, cart.root.position.distanceTo(camera.position))
+    }
+
+    // ---------- the constable at the corner
+    const cop = sim.cop
+    cop.root.visible = pulling
+    if (pulling !== f.pulling) { f.pulling = pulling; story.solids = pulling ? [{ x: CHECKPOINT.x, z: CHECKPOINT.z, r: 0.35 }] : [] }
+    if (pulling) {
+      cop.root.position.set(CHECKPOINT.x, 0, CHECKPOINT.z)
+      const want = Math.atan2(fp.pos.x - CHECKPOINT.x, fp.pos.z - CHECKPOINT.z)
+      cop.root.rotation.y += Math.atan2(Math.sin(want - cop.root.rotation.y), Math.cos(want - cop.root.rotation.y)) * Math.min(1, dt * 2)
+      cop.mixer.update(dt)
+      lod(cop, cop.root.position.distanceTo(camera.position))
+      // crossing the line, on either side of the road
+      if (st === 'pull' && fp.pos.x > CHECKPOINT.x - 8) { story.stage = 'checkpoint'; ev.current({ kind: 'checkpoint' }) }
+    }
+
+    // ---------- the afternoon
+    const afternoon = st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after'
+    if (afternoon !== f.crowdOn) {
+      f.crowdOn = afternoon
+      crowd.circles = afternoon ? sim.circles : []
+      crowd.boxes = []
+      if (afternoon) murmur(0.8, 3)
+      else murmur(0, 0.5)
+    }
+    const cues = st === 'afternoon' ? AFTERNOON_CUES : st === 'gate' ? GATE_CUES : []
+    while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at) ev.current({ kind: 'cue', cue: cues[f.cues++] })
+    if (st === 'afternoon') {
+      if (t > 27 && chen.state === 'speak') chen.state = 'go'
+      if (t > 27) for (const a of sim.agents) if (a.mode === 'stand' && !a.drifted) { a.mode = 'drift'; a.drifted = true; a.tx = a.x + (GATE.x - a.x) * 0.3; a.tz = a.z + (GATE.z + 1.4 - a.z) * 0.3 }
+      if (t > 34 || (t > 27 && Math.hypot(fp.pos.x - GATE.x, fp.pos.z - GATE.z) < 6.5)) { story.stage = 'gate'; murmur(1, 4) }
+    }
+    if (st === 'gate' && !f.choice && t > GATE_CHOICE_AT) { f.choice = true; ev.current({ kind: 'gateChoice' }) }
+    if (st === 'volley') {
+      if (t < 0.1) murmur(0, 0.25) // two seconds of silence
+      if (!f.volley && t > 2) {
+        f.volley = true
+        volley({ shots: 44, spread: 10 }) // 44 by the police count; how long it lasted is not known
+        story.shake = 1
+        for (const a of sim.agents) { a.mode = 'run'; a.speed = 3 + Math.random() * 1.4 } // the crowd breaks and runs past you
+        crowd.circles = LINE.map((l) => ({ x: l.x, z: l.z, r: 0.3 }))
+      }
+      if (f.volley && chen.state !== 'down' && t > 6) { chen.state = 'down'; chen.pos.set(GATEPOST.x, 0.12, GATEPOST.z) } // found when the crowd has run past
+      if (!f.after && t > 14) { f.after = true; murmur(0.15, 4); ev.current({ kind: 'after' }) }
+    }
+
+    // ---------- the line at the gate
+    for (const r of sim.line) {
+      r.root.visible = afternoon
+      if (!afternoon) continue
+      r.mixer.update(dt)
+      lod(r, r.root.position.distanceTo(camera.position))
+    }
+    if (rifles.current) rifles.current.visible = afternoon
+
+    // ---------- crowd motion
+    for (const a of sim.agents) {
+      a.root.visible = afternoon && a.mode !== 'gone'
+      if (!a.root.visible) continue
+      if (a.mode === 'stand' || a.mode === 'drift') {
+        if (a.mode === 'drift') {
+          const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz)
+          if (d > 0.05) { const s = Math.min(d, 0.7 * dt); a.x += (dx / d) * s; a.z += (dz / d) * s; play(a, 'Walk', 0.3, 0.7 / a.walkV) } else { a.mode = 'stand'; play(a, 'Idle', 0.4, 1, true) }
+        }
+        const fx = st === 'afternoon' && t < 27 ? SPEAK.x : GATE.x, fz = st === 'afternoon' && t < 27 ? SPEAK.z : GATE.z
+        const want = Math.atan2(fx - a.x, fz - a.z)
+        a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * 1.5)
+      } else if (a.mode === 'run') {
+        const want = Math.atan2(1, (0.5 - a.z) * 0.15) // east, drifting toward the middle of the road
+        a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * 4)
+        a.x += Math.sin(a.yaw) * a.speed * dt; a.z += Math.cos(a.yaw) * a.speed * dt
+        play(a, 'Walk', 0.15, Math.min(2.6, a.speed / a.walkV))
+        if (a.x > 36) a.mode = 'gone'
+      }
+      a.root.position.set(a.x, Math.abs(a.z) > 5 ? 0.12 : 0, a.z)
+      a.root.rotation.y = a.yaw
+      a.mixer.update(dt)
+      lod(a, a.root.position.distanceTo(camera.position))
+    }
+    for (let i = 0; i < sim.agents.length && st !== 'volley' && st !== 'after'; i++) { sim.circles[i].x = sim.agents[i].x; sim.circles[i].z = sim.agents[i].z }
+  }, -1) // before ChenActor, which sits in the cart seat computed here
+
+  return (
+    <group ref={group}>
+      <instancedMesh ref={rifles} args={[undefined, undefined, LINE.length]} visible={false} castShadow>
+        <boxGeometry args={[0.05, 1.24, 0.08]} />
+        <meshStandardMaterial color="#4a3220" roughness={0.55} metalness={0.25} />
+      </instancedMesh>
+      <instancedMesh ref={leaflets} args={[undefined, undefined, LEAFLETS]} visible={false} receiveShadow>
+        <planeGeometry args={[0.19, 0.27]} />
+        <meshStandardMaterial color="#e9e2cf" roughness={0.95} side={DoubleSide} />
+      </instancedMesh>
+      <group ref={litter} visible={false}>
+        {/* a felt hat, a straw hat, a cloth shoe */}
+        <group position={[-15.2, 0.03, -3.4]} rotation={[0.15, 0.6, 0.2]}>
+          <mesh castShadow><cylinderGeometry args={[0.1, 0.11, 0.1, 18]} /><meshStandardMaterial color="#2a2622" roughness={0.9} /></mesh>
+          <mesh position={[0, -0.045, 0]}><cylinderGeometry args={[0.18, 0.18, 0.01, 22]} /><meshStandardMaterial color="#2a2622" roughness={0.9} /></mesh>
+        </group>
+        <mesh position={[-18.6, 0.04, -5.6]} rotation={[0.5, 0, 0.3]} castShadow><coneGeometry args={[0.28, 0.12, 20]} /><meshStandardMaterial color="#c9b07a" roughness={0.95} /></mesh>
+        <mesh position={[-13.4, 0.04, -4.6]} rotation={[0, 1.1, 0]} castShadow><boxGeometry args={[0.1, 0.07, 0.26]} /><meshStandardMaterial color="#1d1b19" roughness={0.9} /></mesh>
+      </group>
+      {/* the granite plinth at the foot of the west gate pier, where Chen Liang is found */}
+      <mesh ref={plinth} position={[GATEPOST.x, 0.12 + 0.21, GATEPOST.z - 0.05]} visible={false} receiveShadow castShadow>
+        <boxGeometry args={[0.75, 0.42, 0.55]} />
+        <meshStandardMaterial color="#8d8a82" roughness={0.9} />
+      </mesh>
+    </group>
+  )
+}
+
+MODELS.forEach((m) => useGLTF.preload(modelUrl(m)))

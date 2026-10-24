@@ -1,8 +1,28 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
-import { AnimationMixer, Bone, LoopRepeat, Mesh, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three'
+import { AnimationClip, AnimationMixer, Bone, LoopRepeat, Mesh, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three'
 import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp } from './scene'
+import { GATE, SPEAK, story } from './day'
+import { modelUrl } from './PopulationCast'
+
+/**
+ * The street walkers' Sit clip, fitted to Chen Liang: rotations only, so his bones keep their own lengths,
+ * plus the Root / pelvis translation scaled by the ratio of the two pelvis heights.
+ */
+function sitClip(sitter: { scene: Object3D; animations: AnimationClip[] }, own: { scene: Object3D }) {
+  const src = sitter.animations.find((c) => c.name === 'Sit')
+  if (!src) return []
+  const hip = (s: Object3D) => s.getObjectByName('pelvis')?.position.y || 1
+  const k = hip(own.scene) / hip(sitter.scene)
+  const tracks = src.tracks.filter((tr) => tr.name.endsWith('.quaternion') || /^(Root|pelvis)\.position$/.test(tr.name)).map((tr) => {
+    if (!tr.name.endsWith('.position')) return tr
+    const c = tr.clone()
+    for (let i = 0; i < c.values.length; i++) c.values[i] *= k
+    return c
+  })
+  return [new AnimationClip('Sit', src.duration, tracks)]
+}
 
 const EYE_LIMIT = (25 * Math.PI) / 180
 const HEAD_LIMIT = (55 * Math.PI) / 180
@@ -11,9 +31,12 @@ const HEAD_LIMIT = (55 * Math.PI) / 180
  * Chen Liang in the street. He paces the south pavement (Walk), stops and turns to you when you come
  * within 7 m (Idle), and plays Talk with jaw movement while one of his lines is on screen.
  * Head (up to 55°) and eyes (up to 25°) follow the camera on top of the animation; blinks every 2–6 s.
+ * Later in the day (story.ts): rides in your rickshaw (Sit, borrowed from a street walker: same rig),
+ * leaves at noon, speaks to the crowd outside Louza, goes to the gate, and is found by the gatepost.
  */
 export default function ChenActor() {
   const gltf = useGLTF('/models/chen.glb')
+  const sitter = useGLTF(modelUrl('jacket_a')) // for its Sit clip
   const { camera } = useThree()
   const root = useRef<Object3D>(null)
 
@@ -39,13 +62,13 @@ export default function ChenActor() {
     })
     const mixer = new AnimationMixer(scene)
     const actions: Record<string, AnimationAction> = {}
-    for (const clip of gltf.animations) {
+    for (const clip of [...gltf.animations, ...sitClip(sitter, gltf)]) {
       const a = mixer.clipAction(clip)
       a.setLoop(LoopRepeat, Infinity)
       actions[clip.name] = a
     }
     return { scene, morphs, eyes, head: head as Bone | null, mixer, actions }
-  }, [gltf])
+  }, [gltf, sitter])
 
   const current = useRef<string>('')
   const play = (name: string, fade = 0.3) => {
@@ -73,7 +96,23 @@ export default function ChenActor() {
     if (chen.state === 'pace' && dist < ATTEND_DIST) chen.state = 'attend'
     else if (chen.state === 'attend' && dist > RELEASE_DIST) chen.state = 'pace'
     let wantYaw = chen.yaw
-    if (chen.state === 'pace') {
+    rig.scene.visible = chen.state !== 'gone'
+    if (chen.state === 'gone') { chen.pos.set(999, 0, 999); return }
+    if (chen.state === 'ride') { // in your rickshaw's seat
+      chen.pos.copy(story.cart.seat); chen.yaw = wantYaw = story.cart.seatYaw
+      play('Sit', 0.2)
+    } else if (chen.state === 'speak') { // on the pavement, to the crowd (south)
+      chen.pos.set(SPEAK.x, 0.12, SPEAK.z); wantYaw = 0.25
+      play(chen.talking ? 'Talk' : 'Idle')
+    } else if (chen.state === 'go') { // to the gate
+      const to = tmp.d.set(GATE.x + 2.2 - chen.pos.x, 0, GATE.z + 1.3 - chen.pos.z) // to the east end of the line
+      if (to.length() > 0.2) { wantYaw = Math.atan2(to.x, to.z); play('Walk'); chen.pos.addScaledVector(to.normalize(), WALK_SPEED * dt) }
+      else { wantYaw = Math.PI; play('Idle') }
+    } else if (chen.state === 'down') { // on the plinth of the gatepost, facing the road
+      wantYaw = chen.yaw = 0.7
+      chen.pos.y = 0.12 + 0.42 // seated on the plinth
+      play('Sit', 0.6)
+    } else if (chen.state === 'pace') {
       const to = tmp.d.subVectors(target.current, chen.pos)
       if (to.length() < 0.15) target.current = target.current === PACE.a ? PACE.b : PACE.a
       wantYaw = Math.atan2(to.x, to.z)
@@ -86,6 +125,7 @@ export default function ChenActor() {
       wantYaw = Math.atan2(toPlayer.x, toPlayer.z)
       play(chen.talking ? 'Talk' : 'Idle')
     }
+    if (chen.state === 'ride') chen.yaw = wantYaw
     const dy = Math.atan2(Math.sin(wantYaw - chen.yaw), Math.cos(wantYaw - chen.yaw))
     chen.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 1.2 * dt) // slow body turn; the head leads (review B4)
     if (root.current) {
@@ -96,7 +136,7 @@ export default function ChenActor() {
     // --- animation, then the head and eyes on top of it
     rig.mixer.update(dt)
     rig.scene.updateMatrixWorld(true)
-    const attentive = chen.state !== 'pace'
+    const attentive = chen.state === 'attend' || chen.state === 'talk' || chen.state === 'ride'
     const L = look.current
     L.head += ((attentive ? 1 : 0) - L.head) * Math.min(1, dt * 3)
     L.eyes += ((attentive ? 1 : 0) - L.eyes) * Math.min(1, dt * 5)

@@ -398,3 +398,34 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__signen { font: 1.1rem/1.3 var(--display); margin-top: 0.3rem !important; }
 .walk__signnote { font: italic 0.82rem/1.4 var(--body); color: var(--ink-2); margin-top: 0.45rem !important; }
 @media (prefers-reduced-motion: reduce) { .walk__coach, .walk__sign { animation: none; } }
+
+/* walk: the rest of the day (noon card, fades, the firing, the aftermath) */
+.walk canvas { transition: filter 3.5s ease; }
+.walk.is-grey canvas { filter: grayscale(1) contrast(1.05) brightness(0.92); }
+.walk__sub.is-cue { pointer-events: none; animation: coach-in 0.4s ease both; }
+.walk__card { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 0.8rem; padding: 0 max(8vw, 2rem); background: #1b1611; color: #efe6d2; cursor: pointer; animation: coach-in 0.6s ease both; }
+.walk__card h2 { font-size: clamp(2rem, 4vw, 3.2rem); color: #f6eed8; }
+.walk__card p { max-width: 38rem; margin: 0; font-size: 1.1rem; line-height: 1.6; color: #e0d7c4; }
+.walk__card .intro__next { margin-top: 1rem; }
+.walk__black { position: absolute; inset: 0; display: grid; place-items: center; background: #0d0b09; opacity: 0; pointer-events: none; transition: opacity 0.7s ease; }
+.walk__black.is-on { opacity: 1; pointer-events: auto; }
+.walk__black p { font: italic 1.3rem var(--body); color: #d8cfbd; }
+.walk__after { position: absolute; inset: 0; display: grid; place-items: center; background: #0d0b09; color: #e8dfcc; overflow: auto; animation: coach-in 1.2s ease both; }
+.walk__photo { margin: 0; max-width: min(1000px, 88vw); cursor: pointer; }
+.walk__photo img { width: 100%; display: block; filter: grayscale(1) sepia(0.15); }
+.walk__photo figcaption { margin-top: 0.7rem; font: italic 0.95rem var(--body); color: #cfc6b3; display: grid; gap: 0.25rem; }
+.walk__photo figcaption span { font: 0.68rem var(--mono); color: #8d8472; font-style: normal; }
+.walk__dead { max-width: 40rem; padding: 3rem 2rem; }
+.walk__deadp { font-size: 1.15rem; line-height: 1.65; margin: 0 0 1rem; animation: coach-in 0.9s ease both; }
+.walk__names { list-style: none; padding: 0; margin: 1.6rem 0; display: grid; gap: 0.6rem; }
+.walk__names li { font-size: 1.05rem; }
+.walk__names b { font: 700 1.2rem 'Songti TC', 'Songti SC', serif; margin-right: 0.5rem; letter-spacing: 0.08em; }
+.walk__names span { display: block; font: italic 0.85rem var(--body); color: #a99f8b; }
+.walk__deadsrc { font: 0.7rem/1.5 var(--mono); color: #8d8472; margin: 1.4rem 0 2rem; }
+.walk__torecord { text-decoration: none; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .walk canvas { transition: none; } .walk__deadp, .walk__after, .walk__card { animation: none; } }
+.walk__deadnote { font: italic 0.82rem var(--body); color: #a99f8b; margin: -0.6rem 0 1.4rem; }
+.walk__coda { font-style: italic; color: #f3ead6; }
+.walk__names { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.6rem; }
+@media (max-width: 700px) { .walk__names { grid-template-columns: 1fr; } }
+.walk__dead { max-width: 46rem; }

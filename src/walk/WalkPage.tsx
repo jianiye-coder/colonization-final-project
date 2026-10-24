@@ -12,11 +12,21 @@ import TramCar from './TramCar'
 import Intro from './Intro'
 import SignReader, { SIGN_TEXT } from './SignReader'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
+import Story, { type StoryEvent } from './Story'
+import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage } from './day'
+import { murmur, stopAll, unlockAudio, volley } from './sound'
+import { THE_DEAD } from './dead'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
 
 const params = new URLSearchParams(location.search)
 const GUIDE_KEY = 'ws-walk-guide-done'
+export const STORY_KEY = 'ws-story' // what Zhou did, for the record page: { noon, act }
+
+const prefixed = (p: string, beats: Record<string, Beat>) => Object.fromEntries(Object.entries(beats).map(([k, b]) => [p + k, b]))
+const BEATS: Record<string, Beat> = { ...SCRIPT, ...prefixed('noon.', NOON), ...prefixed('after.', AFTER), gate: GATE_CHOICE }
+const STREET_LIFE: Stage[] = ['morning', 'pull', 'checkpoint'] // the ordinary street; in the afternoon the crowd replaces it
+const HUD_TIME: Record<Stage, string> = { morning: 'Morning', pull: 'Late morning', checkpoint: 'Noon', afternoon: 'Afternoon, 3.15 p.m.', gate: 'Afternoon, 3.35 p.m.', volley: 'Afternoon, 3.37 p.m.', after: 'Afternoon', photo: 'Afternoon' }
 
 /** First-visit coaching, one step at a time: look, walk, read a sign; then only the objective stays. */
 type Guide = 'look' | 'walk' | 'read' | 'done'
@@ -35,21 +45,37 @@ export default function WalkPage() {
   const [line, setLine] = useState(0)
   const [near, setNear] = useState(false)
   const [locked, setLocked] = useState(false)
-  const [done, setDone] = useState(false)
   const [intro, setIntro] = useState(params.get('intro') !== '0')
   const [entered, setEntered] = useState(false) // has the pointer been locked at least once
   const [guide, setGuide] = useState<Guide>(() => (localStorage.getItem(GUIDE_KEY) ? 'done' : 'look'))
   const [signLook, setSignLook] = useState<string | null>(null)
   const [signRead, setSignRead] = useState<{ id: string; at: number } | null>(null)
   const progress = useRef({ yaw: fp.yaw, pitch: fp.pitch, look: 0, from: fp.pos.clone(), since: 0 })
-  const beat: Beat | null = beatId ? SCRIPT[beatId] : null
+  const [stage, setStage] = useState<Stage>('morning')
+  const [cue, setCue] = useState<Cue | null>(null) // a timed line in the afternoon: no key needed
+  const [card, setCard] = useState(false) // the noon → afternoon card
+  const [black, setBlack] = useState<string | null>(null) // a fade to black, with an optional line
+  const [grey, setGrey] = useState(false)
+  const [photo, setPhoto] = useState(false)
+  const [gateLeft, setGateLeft] = useState(0)
+  const beat: Beat | null = beatId ? BEATS[beatId] : null
   const inDialogue = !!beat
+  const held = inDialogue || intro || card || !!black || photo || grey
   const guideRef = useRef(guide); guideRef.current = guide
-  const coachHeld = useRef(false); coachHeld.current = inDialogue || intro // the coaching clock stops while you're not walking
+  const coachHeld = useRef(false); coachHeld.current = held || stage !== 'morning' // the coaching clock stops while you're not walking
+  const go = useCallback((s: Stage) => { story.stage = s; story.t = 0; setStage(s) }, [])
+  const heldRef = useRef(held); heldRef.current = held
+  // every timer in the day's sequence is cleared if you leave mid-way (they write shared state)
+  const timers = useRef<number[]>([])
+  const later = useCallback((fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)) }, [])
+  useEffect(() => () => { for (const id of timers.current.splice(0)) clearTimeout(id) }, [])
+  /** Back into the street after a click or a key (both count as a gesture for pointer lock). */
+  const relock = useCallback(() => { (document.querySelector('.walk canvas') as HTMLCanvasElement | null)?.requestPointerLock?.() }, [])
 
   useEffect(() => {
-    useGame.getState().setPhase('morning'); resetScene(); nav.keys.clear()
+    useGame.getState().setPhase('morning'); resetScene(); resetStory(); nav.keys.clear()
     progress.current = { yaw: fp.yaw, pitch: fp.pitch, look: 0, from: fp.pos.clone(), since: 0 } // after the reset, not before
+    return () => stopAll()
   }, [])
   const shownAt = useRef(0) // each line stays at least 250 ms (review B6)
 
@@ -60,8 +86,11 @@ export default function WalkPage() {
       const d = Math.hypot(dx, dz)
       const ang = Math.atan2(-dx, -dz) - fp.yaw
       const facing = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 0.6
-      setNear(d < TALK_DIST && facing)
+      setNear(d < TALK_DIST && facing && story.stage === 'morning')
       setLocked(fp.locked)
+      setStage(story.stage) // Story.tsx moves the stage on by itself at the corner and at the gate
+      // Esc in the crowd: the afternoon waits for you (the timed lines, the gate)
+      story.paused = !fp.locked && !heldRef.current && (story.stage === 'afternoon' || story.stage === 'gate') && !params.has('nopause')
       if (fp.locked) setEntered(true)
       // coaching: each step completes when you've done it, counted only while you're actually in the street
       const g = progress.current
@@ -94,21 +123,98 @@ export default function WalkPage() {
   useEffect(() => { chen.talking = !!cur?.talk; shownAt.current = performance.now() }, [cur])
 
   const start = useCallback(() => { chen.state = 'talk'; setBeatId('hire'); setLine(0) }, [])
+
+  // ---- the day, stage by stage (story.ts)
+  const fadeThen = useCallback((ms: number, then: () => void, text: string | null = '') => {
+    setBlack(text ?? '')
+    later(() => { then(); later(() => setBlack(null), 350) }, ms)
+  }, [later])
+  const startPull = useCallback(() => fadeThen(900, () => {
+    fp.pos.set(4.5, 0, 2.6); fp.yaw = -Math.PI / 2; fp.pitch = -0.05 // on the road, facing east, Chen Liang behind you
+    chen.state = 'ride'; go('pull')
+  }), [fadeThen, go])
+  const startAfternoon = useCallback(() => {
+    unlockAudio(); relock()
+    setCard(false)
+    fp.pos.set(-1.5, 0, -2.2); fp.yaw = Math.PI / 2; fp.pitch = 0 // in the road, facing west toward the station
+    chen.state = 'speak'; go('afternoon')
+  }, [go, relock])
+  const toPhoto = useCallback(() => {
+    localStorage.setItem(STORY_KEY, JSON.stringify({ noon: story.noon, act: story.act }))
+    murmur(0, 2); go('photo'); setPhoto(true)
+  }, [go])
+  const finish = useCallback(() => { // carry / stay: the street greys out, then the photograph
+    setGrey(true)
+    later(() => fadeThen(1200, () => { setGrey(false); toPhoto() }), 3500)
+  }, [later, fadeThen, toPhoto])
+  const finishFlee = useCallback(() => { // pull out: you hear it from Chekiang Road
+    setBlack('From Chekiang Road, you hear the firing.')
+    murmur(0, 1)
+    later(() => volley({ distant: true }), 1600)
+    later(() => { toPhoto(); later(() => setBlack(null), 400) }, 13000)
+  }, [later, toPhoto])
+
   const advance = useCallback(() => {
-    if (!beat) return
+    if (!beat || !beatId) return
     if (line < beat.lines.length - 1) { setLine(line + 1); return }
     if (beat.choices) return
-    // end of the scene
-    setBeatId(null); setLine(0); chen.talking = false; chen.state = 'attend'; setDone(true)
-  }, [beat, line])
-  const choose = useCallback((next: string) => { setBeatId(next); setLine(0) }, [])
+    // end of a scene
+    setBeatId(null); setLine(0); chen.talking = false
+    if (beatId === 'take') { chen.state = 'attend'; startPull() }
+    else if (beatId.startsWith('noon.')) {
+      story.noon = beatId.slice(5) as Noon
+      fadeThen(900, () => { chen.state = 'gone'; setCard(true) }) // the card covers the street until you go on
+    } else if (beatId === 'after.flee') finishFlee()
+    else if (beatId.startsWith('after.')) finish()
+  }, [beat, beatId, line, startPull, fadeThen, go, finish, finishFlee])
+
+  const choose = useCallback((next: string) => {
+    const group = beatId?.startsWith('noon.') ? 'noon.' : beatId?.startsWith('after.') ? 'after.' : ''
+    unlockAudio()
+    if (beatId === 'gate') { // the warning: stay (and the volley comes) or pull out
+      setGateLeft(0)
+      story.act = next === 'flee' ? 'flee' : null
+      if (next === 'flee') { setBeatId('after.flee'); setLine(0) } else { setBeatId(null); setLine(0); go('volley'); relock() }
+      return
+    }
+    if (beatId === 'after.ask') story.act = next as GateAct
+    setBeatId(group + next); setLine(0)
+  }, [beatId, go, relock])
+
+  const onStory = useCallback((e: StoryEvent) => {
+    if (e.kind === 'checkpoint') { setStage('checkpoint'); setBeatId('noon.approach'); setLine(0) }
+    else if (e.kind === 'cue') setCue(e.cue)
+    else if (e.kind === 'gateChoice') { setCue(null); setBeatId('gate'); setLine(0); setGateLeft(GATE_CHOICE_SECONDS) }
+    else if (e.kind === 'after') { setBeatId('after.ask'); setLine(0) }
+  }, [])
+  useEffect(() => { // a timed line stays up a few seconds; his jaw moves while it's his
+    chen.talking = !!cue?.talk
+    if (!cue) return
+    const id = setTimeout(() => { setCue(null); chen.talking = false }, 5600)
+    return () => clearTimeout(id)
+  }, [cue])
+  useEffect(() => { // the crowd decides for you if you don't
+    if (gateLeft <= 0 || beatId !== 'gate') return
+    const id = setTimeout(() => { if (gateLeft <= 1) choose('stay'); else setGateLeft(gateLeft - 1) }, 1000)
+    return () => clearTimeout(id)
+  }, [gateLeft, beatId, choose])
+  useEffect(() => { // card: continue with a key
+    if (!card) return
+    const k = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); startAfternoon() } }
+    const id = setTimeout(() => window.addEventListener('keydown', k), 600)
+    return () => { clearTimeout(id); window.removeEventListener('keydown', k) }
+  }, [card, startAfternoon])
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    ;(window as unknown as Record<string, unknown>).__story = { story, startPull, startAfternoon, go, choose: (k: string) => choose(k), advance: () => advance(), beat: () => beatId, line: () => line }
+  }, [startPull, startAfternoon, go, choose, advance, beatId, line])
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.repeat || intro) return
       if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
         if (inDialogue && performance.now() - shownAt.current < 250) { e.preventDefault(); return }
-        if (!inDialogue && near && !done) start()
+        if (!inDialogue && near && story.stage === 'morning' && !heldRef.current) { unlockAudio(); start() }
         else if (inDialogue) advance()
         e.preventDefault()
       }
@@ -120,12 +226,12 @@ export default function WalkPage() {
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
-  }, [inDialogue, near, done, start, advance, choose, beat, line, intro])
+  }, [inDialogue, near, start, advance, choose, beat, line, intro])
 
   const showChoices = beat && line === beat.lines.length - 1 && beat.choices
 
   return (
-    <div className="walk">
+    <div className={`walk${grey ? ' is-grey' : ''}`}>
       <Canvas shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 58, near: 0.05, far: 600, position: [fp.pos.x, fp.eye, fp.pos.z] }}>
         <Atmosphere />
         <Suspense fallback={null}>
@@ -135,9 +241,10 @@ export default function WalkPage() {
           <ChenActor />
         </Suspense>
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
-        {params.get('people') !== '0' && <Suspense fallback={null}><Population /></Suspense>}
-        <FirstPerson paused={inDialogue || intro} />
-        <SignReader onLook={onLook} onRead={onRead} paused={inDialogue || intro} />
+        {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
+        <Suspense fallback={null}><Story onEvent={onStory} /></Suspense>
+        <FirstPerson paused={held} />
+        <SignReader onLook={onLook} onRead={onRead} paused={held} />
         {params.get('debug') !== 'nofx' && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.9} distanceFalloff={0.8} intensity={2.0} color="#2b1c12" quality="medium" />
@@ -153,26 +260,30 @@ export default function WalkPage() {
       <header className="walk__hud">
         <a href="#/" className="walk__home">Whose Shanghai?</a>
         <span>Zhou Desheng · rickshaw puller</span>
-        <span className="walk__time">30 May 1925 · Morning · Nanking Road</span>
+        <span className="walk__time">30 May 1925 · {HUD_TIME[stage]} · Nanking Road</span>
       </header>
 
       {intro && <Intro onDone={() => setIntro(false)} />}
 
-      {!intro && (
-        <aside className={`walk__obj${done ? ' is-done' : ''}`}>
-          <p className="walk__objk">{done ? 'Done for now' : 'What to do'}</p>
-          {!done ? <>
+      {!intro && !photo && ['morning', 'pull', 'checkpoint', 'afternoon', 'gate'].includes(stage) && (
+        <aside className="walk__obj">
+          <p className="walk__objk">What to do</p>
+          {stage === 'morning' && <>
             <b>Find a fare</b>
             <p>Your rickshaw’s rent is due tonight. Someone on the pavement ahead, on your left, is looking for a rickshaw. Walk up to him and press <kbd>E</kbd>.</p>
-          </> : <>
-            <b>Take your fare to Chekiang Road</b>
-            <p>This is as far as the street goes for now. The constable at Chekiang Road and the afternoon at Louza come next.</p>
-            <a className="walk__next" href="#/record">{locked ? 'Esc, then click: ' : ''}Read what was written about that afternoon →</a>
+          </>}
+          {(stage === 'pull' || stage === 'checkpoint') && <>
+            <b>Take him to the Chekiang Road corner</b>
+            <p>Pull him east along Nanking Road (<kbd>W</kbd>). Your passenger, and his bundle, are in the seat behind you.</p>
+          </>}
+          {(stage === 'afternoon' || stage === 'gate') && <>
+            <b>Outside Louza Police Station</b>
+            <p>Find Chen Liang in the crowd, and stay close to him.</p>
           </>}
         </aside>
       )}
 
-      {!intro && !locked && !inDialogue && (
+      {!held && !locked && (
         <div className={`walk__intro${entered ? ' is-paused' : ''}`}>
           <b>{entered ? 'Paused' : 'You see Nanking Road through Zhou Desheng’s eyes'}</b>
           <span className="walk__click">{entered ? 'Click to go back into the street' : 'Click anywhere to step into the street'}</span>
@@ -191,10 +302,10 @@ export default function WalkPage() {
           </dl>
         </aside>
       )}
-      {!intro && locked && !inDialogue && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
+      {!held && locked && stage === 'morning' && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
 
-      {near && !inDialogue && !done && <div className="walk__prompt"><kbd>E</kbd> Speak to him</div>}
-      {!(near && !done) && locked && !inDialogue && signLook && signLook !== signRead?.id && <div className="walk__prompt walk__prompt--sign">Click to read the sign</div>}
+      {near && !held && <div className="walk__prompt"><kbd>E</kbd> Speak to him</div>}
+      {!near && locked && !held && signLook && signLook !== signRead?.id && <div className="walk__prompt walk__prompt--sign">Click to read the sign</div>}
       {signRead && !inDialogue && (
         <div className="walk__sign" role="status">
           <p className="walk__signzh">{SIGN_TEXT[signRead.id].zh}</p>
@@ -207,13 +318,59 @@ export default function WalkPage() {
         <div className="walk__sub" onClick={advance}>
           {cur.who && <p className="walk__who">{cur.who}</p>}
           <p className={`walk__line${cur.who ? '' : ' is-narr'}`}>{cur.text}</p>
-          <div className="walk__meta">{!showChoices && <span>E / click to continue</span>}</div>
+          <div className="walk__meta">{!showChoices && <span>E / click to continue</span>}{beatId === 'gate' && gateLeft > 0 && <span>The crowd is still pushing… {gateLeft}</span>}</div>
           {showChoices && (
             <div className="walk__choices">
               {beat!.choices!.map((c) => <button key={c.key} onClick={(e) => { e.stopPropagation(); choose(c.next) }}><kbd>{c.key}</kbd> {c.label}</button>)}
             </div>
           )}
         </div>
+      )}
+      {!cur && cue && (
+        <div className="walk__sub is-cue" aria-live="polite">
+          {cue.who && <p className="walk__who">{cue.who}</p>}
+          <p className={`walk__line${cue.who ? '' : ' is-narr'}`}>{cue.text}</p>
+        </div>
+      )}
+
+      {card && (
+        <div className="walk__card" onClick={startAfternoon}>
+          <p className="intro__kicker">{AFTERNOON_CARD.kicker}</p>
+          <h2>{AFTERNOON_CARD.title}</h2>
+          {AFTERNOON_CARD.text.map((p, i) => <p key={i}>{p}</p>)}
+          <button className="intro__next">Continue →</button>
+        </div>
+      )}
+      <div className={`walk__black${black !== null ? ' is-on' : ''}`} aria-hidden={black === null}>{black && <p>{black}</p>}</div>
+      {photo && <Aftermath />}
+    </div>
+  )
+}
+
+/** After the firing: the photograph, then the real dead, named before any fictional record. */
+function Aftermath() {
+  const [step, setStep] = useState(0)
+  useEffect(() => { const id = setTimeout(() => setStep(1), 9000); return () => clearTimeout(id) }, [])
+  return (
+    <div className="walk__after">
+      {step === 0 && THE_DEAD.photo && (
+        <figure className="walk__photo" onClick={() => setStep(1)}>
+          <img src={THE_DEAD.photo.src} alt={THE_DEAD.photo.alt} />
+          <figcaption>{THE_DEAD.photo.caption}<span>{THE_DEAD.photo.credit}</span></figcaption>
+        </figure>
+      )}
+      {(step === 1 || !THE_DEAD.photo) && (
+        <section className="walk__dead">
+          <p className="intro__kicker">30 May 1925 · Louza Police Station</p>
+          {THE_DEAD.text.map((p, i) => <p key={i} className="walk__deadp" style={{ animationDelay: `${0.3 + i * 0.6}s` }}>{p}</p>)}
+          {THE_DEAD.names.length > 0 && (
+            <ul className="walk__names">{THE_DEAD.names.map((n) => <li key={n.en}><b>{n.zh}</b> {n.en}<span>{n.who}</span></li>)}</ul>
+          )}
+          <p className="walk__deadnote">{THE_DEAD.namesNote}</p>
+          <p className="walk__deadp walk__coda">{THE_DEAD.coda}</p>
+          <p className="walk__deadsrc">{THE_DEAD.source}</p>
+          <a className="intro__next walk__torecord" href="#/record">Read what was written about that afternoon →</a>
+        </section>
       )}
     </div>
   )

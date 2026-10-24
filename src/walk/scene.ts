@@ -15,7 +15,7 @@ export const fp = {
 export const chen = {
   pos: new Vector3(3, PAVE_Y, 5.9),
   yaw: -Math.PI / 2,
-  state: 'pace' as 'pace' | 'attend' | 'talk',
+  state: 'pace' as 'pace' | 'attend' | 'talk' | 'ride' | 'speak' | 'go' | 'down' | 'gone',
   talking: false, // a line of his is on screen: Talk clip + jaw
 }
 

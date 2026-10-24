@@ -6,6 +6,14 @@
  */
 
 export type Act = 'carry' | 'stay' | 'flee'
+export type Noon = 'hide' | 'hand' | 'lane'
+
+/** What you did at noon, as you remember it (only you know; only one record does, and only one way). */
+export const NOON_MEMORY: Record<Noon, string> = {
+  hide: 'At noon you hid his bundle from the constable at Chekiang Road, and the constable let you go.',
+  hand: 'At noon you handed his bundle to the constable at Chekiang Road. He wrote down your number.',
+  lane: 'At noon you threw his bundle into a lane before the constable could find it.',
+}
 export type Key = 'zhou' | 'chen' | 'bhag' | 'crowd' | 'dead' | 'fire'
 
 export const ACTS: { id: Act; label: string; you: string[] }[] = [
@@ -15,7 +23,7 @@ export const ACTS: { id: Act; label: string; you: string[] }[] = [
     you: [
       'The sound came first. Then the whole street was running, and you were running against it.',
       'Chen Liang was down by the gatepost, holding his shoulder. You lifted him into the seat where his bundle had been that morning, and you pulled.',
-      'Someone shouted at you in English. You did not stop. At the hospital a nurse took him from you. No one asked your name, and you did not give it.',
+      'Someone shouted at you in English. You did not stop. At the Shantung Road Hospital a nurse took him from you. No one asked your name, and you did not give it.',
     ],
   },
   {
@@ -44,14 +52,15 @@ export type Rec = {
   kind: string // what sort of record this is, for the card header
   author: string // who wrote it, and how it could be written at all
   masthead: string[]
-  body: (act: Act) => Para[]
+  body: (act: Act, noon?: Noon | null) => Para[]
   footer?: string
 }
 
-const police = (act: Act): Para[] => [
+const police = (act: Act, noon?: Noon | null): Para[] => [
   { text: 'Subject: Disturbance outside the Station; firing by Police.' },
+  ...(noon === 'hand' ? [{ text: '12.10 p.m., Chekiang Road. [[zhou|Ricsha licence No. 4127]] stopped; a bundle of seditious handbills surrendered by the coolie. [[chen|Passenger (student) released; name not taken.]]' }] : []),
   { text: 'At about 3.37 p.m. [[crowd|a crowd estimated at 2,000, incited by students,]] pressed upon the Station gate and attempted to enter. Warning was given in Chinese and in English. The crowd did not disperse and [[fire|the order to fire was given]]. The firing lasted some seconds.' },
-  { text: 'Casualties: [[dead|4 Chinese killed on the spot. Wounded removed by bystanders; number not known.]]' },
+  { text: 'Rounds expended: 44. Casualties: [[dead|4 Chinese killed on the spot. Wounded sent to Shantung Road Hospital.]]' },
   act === 'carry'
     ? { text: '[[zhou|Ricsha licence No. 4127]] was seen to remove [[chen|one wounded man]] from the scene. The coolie did not stop when called upon. Neither man was detained. [[chen|The wounded man has not been identified.]]' }
     : act === 'stay'

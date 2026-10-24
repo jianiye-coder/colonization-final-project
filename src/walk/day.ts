@@ -1,0 +1,147 @@
+import { Vector3 } from 'three'
+import type { Beat } from './scene'
+
+/**
+ * Zhou Desheng's day after the hire (design v2 §1 beats), as one state machine shared by the 3D side
+ * (Story.tsx, ChenActor, FirstPerson) and the page (WalkPage):
+ *
+ *   morning ─hire→ pull (you pull Chen Liang east) ─near the constable→ checkpoint (noon choice)
+ *   → afternoon (the crowd outside Louza, Chen Liang speaks, then goes to the gate)
+ *   → gate (warning; stay or pull out) → volley → after (carry him or not) → photo → record.
+ *
+ * Everything here is fiction set inside the documented frame, except lines tagged 'fact'.
+ */
+export type Stage = 'morning' | 'pull' | 'checkpoint' | 'afternoon' | 'gate' | 'volley' | 'after' | 'photo'
+export type Noon = 'hide' | 'hand' | 'lane'
+export type GateAct = 'carry' | 'stay' | 'flee'
+
+export const story = {
+  stage: 'morning' as Stage,
+  t: 0, // seconds since the stage began (Story.tsx advances it)
+  noon: null as Noon | null,
+  act: null as GateAct | null,
+  /** Things the player can't walk through that aren't in the crowd: the constable at the crossing. */
+  solids: [] as { x: number; z: number; r: number }[],
+  /** The cart you pull (pull / checkpoint): hitch at you, body trailing. Chen rides at its seat. */
+  cart: { on: false, pos: new Vector3(), yaw: 0, seat: new Vector3(), seatYaw: 0 },
+  shake: 0, // camera flinch, decays in FirstPerson
+  paused: false, // Esc in the afternoon: the clock waits for you (WalkPage sets it)
+}
+
+export const CHECKPOINT = { x: 24, z: -1.6 } // the Sikh constable at the Chekiang Road corner (compressed)
+export const GATE = { x: -16.5, z: -8.0 } // the Louza Station gate (between the piers at x −19.7 and −14.1)
+export const SPEAK = { x: -9.5, z: -6.6 } // where Chen Liang speaks, on the north pavement east of the gate
+export const GATEPOST = { x: -12.9, z: -7.0 } // where he is after the firing: the east pier, in front of Dong Chong (where the blood was, by the 1925 accounts)
+
+export const resetStory = () => {
+  story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
+  story.cart.on = false
+}
+
+/** Noon at Chekiang Road (design v2: "hide the bundle, hand it over, or throw it in a lane"). */
+export const NOON: Record<string, Beat> = {
+  approach: {
+    lines: [
+      { who: '', text: 'At the Chekiang Road corner a Sikh constable has stopped the rickshaw in front of yours. He lifts its seat cushion and looks underneath.', tag: 'fiction' },
+      { who: 'Chen Liang', text: '(quietly) He is searching them. What do we do?', tag: 'fiction', talk: true },
+    ],
+    choices: [
+      { key: '1', label: 'Push the bundle under the cushion and keep going', next: 'hide' },
+      { key: '2', label: 'Stop and hand the bundle to the constable', next: 'hand' },
+      { key: '3', label: 'Turn into the lane and throw the bundle away', next: 'lane' },
+    ],
+  },
+  hide: {
+    lines: [
+      { who: '', text: 'You push the bundle down behind Chen Liang’s back and pull up to the constable.', tag: 'fiction' },
+      { who: 'The constable', text: '(in Shanghainese, a few words learned for the job) Stop. Get down.', tag: 'fiction' },
+      { who: '', text: 'He lifts the corner of the cushion. Printed paper. He looks at it, then at Chen Liang, then across the road at his British sergeant, who is watching the traffic and not you.', tag: 'fiction' },
+      { who: '', text: 'He lets the cushion fall and waves you on.', tag: 'fiction' },
+      { who: '', text: 'You do not look back until the corner is behind you. Chen Liang pays the whole fare, and twenty coppers more.', tag: 'fiction' },
+    ],
+    end: true,
+  },
+  hand: {
+    lines: [
+      { who: '', text: 'You stop in front of the constable and hold the bundle out before he asks.', tag: 'fiction' },
+      { who: '', text: 'He opens one corner and does not read it. He writes your licence number in his notebook: 4127. Chen Liang is told to go.', tag: 'fiction' },
+      { who: '', text: 'Chen Liang puts the fare on the seat and walks off into the crowd without a word.', tag: 'fiction' },
+      { who: '', text: 'Your number is in a police notebook now. A fine, perhaps, or nothing. You will find out at the end of the month.', tag: 'fiction' },
+    ],
+    end: true,
+  },
+  lane: {
+    lines: [
+      { who: '', text: 'Before the corner you turn into the mouth of a lane and stop.', tag: 'fiction' },
+      { who: 'Chen Liang', text: 'What are you doing? We sat up two nights printing those.', tag: 'fiction', talk: true },
+      { who: '', text: 'You throw the bundle behind a stack of baskets. At the corner the constable lifts your cushion, finds nothing, and waves you on.', tag: 'fiction' },
+      { who: '', text: 'Chen Liang pays and gets down without a word. Behind you in the lane, a boy is already picking up the sheets and reading them.', tag: 'fiction' },
+    ],
+    end: true,
+  },
+}
+
+/** The card between noon and the afternoon. */
+export const AFTERNOON_CARD = {
+  kicker: '30 May 1925 · afternoon',
+  title: 'A little after three',
+  text: [
+    'Since two o’clock the police have been arresting student speakers on Nanking Road and taking them into Louza Police Station. By evening they will be holding about fifty.',
+    'A crowd has followed the arrested students to the station. You leave your rickshaw at the kerb and go to see.',
+  ],
+}
+
+/** Timed lines in the afternoon (seconds into the stage); they play out on their own while you move. */
+export type Cue = { at: number; who: string; text: string; talk?: boolean; stage?: Stage }
+export const AFTERNOON_CUES: Cue[] = [
+  { at: 2, who: '', text: 'The pavement outside the station is packed. Somewhere ahead, a voice you know.' },
+  { at: 7, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
+  { at: 14, who: 'Chen Liang', text: 'They have taken our classmates into that station. We are here to ask for them back.', talk: true },
+  { at: 21, who: '', text: 'The crowd takes up the shout. 打倒帝國主義: Down with imperialism. 收回租界: Take back the Settlement.' },
+  { at: 27, who: '', text: 'Chen Liang steps down and pushes toward the gate. The crowd moves with him, and you with it.' },
+]
+export const GATE_CUES: Cue[] = [
+  { at: 1, who: '', text: 'At the gate stands a line of about two dozen constables, Sikh and Chinese, with rifles. British officers are with them.' },
+]
+export const GATE_CHOICE_AT = 7 // seconds into the gate stage
+export const GATE_CHOICE: Beat = {
+  lines: [{ who: '', text: 'A British inspector shouts something. You catch 停, stop, and nothing else over the noise. Behind you, people are still pushing forward.', tag: 'fiction' }],
+  choices: [
+    { key: '1', label: 'Stay with the crowd at the gate', next: 'stay' },
+    { key: '2', label: 'Get back to your rickshaw and pull out', next: 'flee' },
+  ],
+}
+export const GATE_CHOICE_SECONDS = 9 // about ten seconds from the warning to the firing (Everson's own figure); if you don't choose, the crowd decides
+
+export const AFTER: Record<string, Beat> = {
+  ask: {
+    lines: [
+      { who: '', text: 'Then it is quiet. The crowd has run. On the road in front of the gate: hats, a shoe, the students’ leaflets.', tag: 'fiction' },
+      { who: '', text: 'Four people were killed here, on the spot. This game does not show them.', tag: 'fact' },
+      { who: '', text: 'Chen Liang is sitting against the gate pier, holding his shoulder.', tag: 'fiction' },
+    ],
+    choices: [
+      { key: '1', label: 'Run to him and lift him into your rickshaw', next: 'carry' },
+      { key: '2', label: 'Stay where you are', next: 'stay' },
+    ],
+  },
+  carry: {
+    lines: [
+      { who: '', text: 'You get him into the seat where his bundle was this morning, and you pull.', tag: 'fiction' },
+      { who: '', text: 'Someone shouts at you in English. You do not stop.', tag: 'fiction' },
+    ],
+    end: true,
+  },
+  stay: {
+    lines: [
+      { who: '', text: 'Constables come out through the gate. Someone pulls you back by the arm. When you look again, two students are carrying him away.', tag: 'fiction' },
+    ],
+    end: true,
+  },
+  flee: {
+    lines: [
+      { who: '', text: 'You push back through the crowd to the kerb, turn the shafts, and pull for Chekiang Road.', tag: 'fiction' },
+    ],
+    end: true,
+  },
+}

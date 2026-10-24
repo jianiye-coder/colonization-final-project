@@ -4,6 +4,7 @@ import { Euler, Vector3 } from 'three'
 import { nav, TRAM } from '../lib/nav'
 import { STREET, chen, crowd, fp, groundY } from './scene'
 import { POLES } from './LouzaSection'
+import { story } from './day'
 
 const WALK = 2.1, HURRY = 3.8 // a little brisker than life: the street is compressed, and a slow walk feels like wading
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -71,13 +72,13 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     const ox = TRAM.half + 0.35 - Math.abs(fp.pos.x - nav.tramX), oz = TRAM.width + 0.35 - Math.abs(fp.pos.z - TRAM.z)
     if (ox > 0 && oz > 0) { if (ox < oz) fp.pos.x += Math.sign(fp.pos.x - nav.tramX || 1) * ox; else fp.pos.z += Math.sign(fp.pos.z - TRAM.z || 1) * oz }
     const dx = fp.pos.x - chen.pos.x, dz = fp.pos.z - chen.pos.z, d = Math.hypot(dx, dz)
-    if (d < 0.75 && d > 1e-4) { fp.pos.x = chen.pos.x + (dx / d) * 0.75; fp.pos.z = chen.pos.z + (dz / d) * 0.75 }
+    if (chen.state !== 'ride' && d < 0.75 && d > 1e-4) { fp.pos.x = chen.pos.x + (dx / d) * 0.75; fp.pos.z = chen.pos.z + (dz / d) * 0.75 }
     for (const [px, pz] of POLES) { // telegraph poles are solid
       const ex = fp.pos.x - px, ez = fp.pos.z - pz, ed = Math.hypot(ex, ez)
       if (ed < 0.42 && ed > 1e-4) { fp.pos.x = px + (ex / ed) * 0.42; fp.pos.z = pz + (ez / ed) * 0.42 }
     }
     // the street's people (Population): pedestrians, Old Xu's load, sentries; rickshaws as oriented boxes
-    for (const c of crowd.circles) {
+    for (const list of [crowd.circles, story.solids]) for (const c of list) {
       const ex = fp.pos.x - c.x, ez = fp.pos.z - c.z, ed = Math.hypot(ex, ez), R = c.r + 0.3
       if (ed < R && ed > 1e-4) { fp.pos.x = c.x + (ex / ed) * R; fp.pos.z = c.z + (ez / ed) * R }
     }
@@ -100,7 +101,10 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     const bob = reduced ? 0 : Math.sin(stepPhase) * 0.02 * Math.min(1, fp.moving / WALK)
     fp.pos.y += (groundY(fp.pos.z) - fp.pos.y) * Math.min(1, dt * 12) // step up onto / down off the kerb
     camera.position.set(fp.pos.x, fp.pos.y + fp.eye + bob, fp.pos.z)
-    e.set(fp.pitch, fp.yaw, 0)
+    // the flinch when the police fire: a short kick and shake, decaying (off with reduced motion)
+    const sh = reduced ? 0 : story.shake
+    story.shake = Math.max(0, story.shake - dt * 0.9)
+    e.set(fp.pitch + sh * sh * (0.06 + 0.02 * Math.sin(performance.now() * 0.09)), fp.yaw + sh * sh * 0.015 * Math.sin(performance.now() * 0.13), 0)
     camera.quaternion.setFromEuler(e)
   })
   return null

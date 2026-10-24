@@ -1,5 +1,15 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { ACTS, KEYS, REAL, RECORDS, type Act, type Key, type Para } from '../record/records'
+import { ACTS, KEYS, NOON_MEMORY, REAL, RECORDS, type Act, type Key, type Noon, type Para } from '../record/records'
+
+/** What you did in the street (#/walk saves it when the day ends). */
+function played(): { noon: Noon | null; act: Act | null } {
+  try {
+    const s = JSON.parse(localStorage.getItem('ws-story') ?? 'null')
+    const act = ACTS.some((a) => a.id === s?.act) ? (s.act as Act) : null
+    const noon = s?.noon && s.noon in NOON_MEMORY ? (s.noon as Noon) : null
+    return { noon, act }
+  } catch { return { noon: null, act: null } }
+}
 import Tag from '../ui/Tag'
 
 const MARK = /\[\[(\w+)\|(.+?)\]\]/g
@@ -27,10 +37,11 @@ function spans(paras: Para[], key: Key, field: 'text' | 'gloss') {
  * of it, and three records written by people who were not standing there.
  */
 export default function Record() {
-  const [act, setAct] = useState<Act>('carry')
+  const [mine] = useState(played)
+  const [act, setAct] = useState<Act>(mine.act ?? 'carry')
   const [on, setOn] = useState<Key | null>('zhou')
   const you = ACTS.find((a) => a.id === act)!
-  const bodies = RECORDS.map((r) => r.body(act))
+  const bodies = RECORDS.map((r) => r.body(act, mine.noon))
   const k = KEYS.find((x) => x.id === on)
 
   return (
@@ -45,10 +56,11 @@ export default function Record() {
           <button key={a.id} role="radio" aria-checked={act === a.id} className={act === a.id ? 'is-on' : ''} onClick={() => setAct(a.id)}>{a.label}</button>
         ))}
       </div>
-      <p className="rec__note">The afternoon at Louza is not playable yet. In the full game this is decided by what you do there.</p>
+      <p className="rec__note">{mine.act ? <>You chose “{ACTS.find((a) => a.id === mine.act)!.label}”. Try the others: see what changes in the records, and what doesn’t.</> : 'Play the day on Nanking Road to see your own record, or choose here.'}</p>
 
       <section className="rec__you">
         <div className="rec__head"><b>What you remember</b><Tag kind="fiction" /></div>
+        {mine.noon && <p>{NOON_MEMORY[mine.noon]}</p>}
         {you.you.map((p, i) => <p key={act + i}>{p}</p>)}
         <p className="rec__none">Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</p>
       </section>
