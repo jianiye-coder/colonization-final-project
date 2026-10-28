@@ -130,7 +130,8 @@ export default function WalkPage() {
     later(() => { then(); later(() => setBlack(null), 350) }, ms)
   }, [later])
   const startPull = useCallback(() => fadeThen(900, () => {
-    fp.pos.set(4.5, 0, 2.6); fp.yaw = -Math.PI / 2; fp.pitch = -0.05 // on the road, facing east, Chen Liang behind you
+    // on the road, facing east, Chen Liang behind you: traffic kept left, so eastbound is the north side (clear of the tram)
+    fp.pos.set(4.5, 0, -3.1); fp.yaw = -Math.PI / 2; fp.pitch = -0.05
     chen.state = 'ride'; go('pull')
   }), [fadeThen, go])
   const startAfternoon = useCallback(() => {

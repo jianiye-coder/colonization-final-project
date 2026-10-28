@@ -105,7 +105,7 @@ const PALETTE = [
   ['#2f3a48', '#1f2022'], ['#7d7f7b', '#2c2a27'], ['#5f6f7c', '#26282b'], ['#3e3a34', '#24221f'], ['#a7a196', '#2a2827'],
 ]
 
-type Agent = Rig & { x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone'; speed: number; walkV: number; tx: number; tz: number; drifted: boolean }
+type Agent = Rig & { x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone'; speed: number; walkV: number; runV?: number; tx: number; tz: number; drifted: boolean }
 
 /**
  * The 3D half of Zhou Desheng's day after the hire: the rickshaw you pull (and later leave at the kerb),
@@ -154,7 +154,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       const m = R.pick(CROWD_MODELS)
       const pal = R.pick(PALETTE)
       const r = makeRig(by[m], [pal[0], pal[1]], pal.join())
-      const a: Agent = { ...r, x, z, yaw: 0, mode: 'stand', speed: 0, walkV: Number(r.data.walk_speed) || 1.1, tx: x, tz: z, drifted: false }
+      const walks = (() => { try { return JSON.parse(String(r.data.walks ?? '{}')) as Record<string, { v?: number }> } catch { return {} } })()
+      const a: Agent = { ...r, x, z, yaw: 0, mode: 'stand', speed: 0, walkV: Number(r.data.walk_speed) || 1.1, runV: r.actions.Run ? walks.Run?.v || 3.2 : undefined, tx: x, tz: z, drifted: false }
       play(a, R.next() < 0.3 ? 'IdleB' : 'Idle', 0, 0.9 + R.next() * 0.2, true)
       agents.push(a)
     }
@@ -280,7 +281,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         f.volley = true
         volley({ shots: 44, spread: 10 }) // 44 by the police count; how long it lasted is not known
         story.shake = 1
-        for (const a of sim.agents) { a.mode = 'run'; a.speed = 3 + Math.random() * 1.4 } // the crowd breaks and runs past you
+        for (const a of sim.agents) { a.mode = 'run'; a.speed = (a.runV ?? a.walkV * 1.45) * (1 + Math.random() * 0.12) } // the crowd breaks and runs past you (a captured Run if the model has one; else a hurried walk)
         crowd.circles = LINE.map((l) => ({ x: l.x, z: l.z, r: 0.3 }))
       }
       if (f.volley && chen.state !== 'down' && t > 6) { chen.state = 'down'; chen.pos.set(GATEPOST.x, 0.12, GATEPOST.z) } // found when the crowd has run past
@@ -303,7 +304,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       if (a.mode === 'stand' || a.mode === 'drift') {
         if (a.mode === 'drift') {
           const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz)
-          if (d > 0.05) { const s = Math.min(d, 0.7 * dt); a.x += (dx / d) * s; a.z += (dz / d) * s; play(a, 'Walk', 0.3, 0.7 / a.walkV) } else { a.mode = 'stand'; play(a, 'Idle', 0.4, 1, true) }
+          if (d > 0.05) { const s = Math.min(d, a.walkV * dt); a.x += (dx / d) * s; a.z += (dz / d) * s; play(a, 'Walk', 0.3, 1) } // the captured walk at its own pace (slowed, its long strides read as lunges) else { a.mode = 'stand'; play(a, 'Idle', 0.4, 1, true) }
         }
         const fx = st === 'afternoon' && t < 27 ? SPEAK.x : GATE.x, fz = st === 'afternoon' && t < 27 ? SPEAK.z : GATE.z
         const want = Math.atan2(fx - a.x, fz - a.z)
@@ -312,7 +313,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         const want = Math.atan2(1, (0.5 - a.z) * 0.15) // east, drifting toward the middle of the road
         a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * 4)
         a.x += Math.sin(a.yaw) * a.speed * dt; a.z += Math.cos(a.yaw) * a.speed * dt
-        play(a, 'Walk', 0.15, Math.min(2.6, a.speed / a.walkV))
+        if (a.runV) play(a, 'Run', 0.2, a.speed / a.runV); else play(a, 'Walk', 0.15, a.speed / a.walkV)
         if (a.x > 36) a.mode = 'gone'
       }
       a.root.position.set(a.x, Math.abs(a.z) > 5 ? 0.12 : 0, a.z)
