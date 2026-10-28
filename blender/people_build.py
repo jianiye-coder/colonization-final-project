@@ -23,8 +23,8 @@ import people_anim as A  # noqa: E402
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 WHICH = argv[0].split(",") if argv else ["jacket_a"]
 SHEETS = "--sheets" in argv
-OUT = os.path.join(L.ROOT, "public", "models", "people")
-PREV = os.path.join(L.ROOT, "assets-src", "people_tmp", "prev")  # raw previews + measurements (untracked)
+OUT = os.environ.get("PEOPLE_OUT") or os.path.join(L.ROOT, "public", "models", "people")  # PEOPLE_OUT: trial builds
+PREV = os.environ.get("PEOPLE_PREV") or os.path.join(L.ROOT, "assets-src", "people_tmp", "prev")  # raw previews + measurements (untracked)
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(PREV, exist_ok=True)
 MH = L.MH
@@ -52,6 +52,39 @@ GAIT = {
     "skirt": dict(v=0.84, T=1.02, stance=0.64, lift=0.035, arm=0.35, yaw=3.0, heel=6.0, toe=-22.0, ux=0.16),
     "stroll": dict(v=1.0, T=1.12, stance=0.63, lift=0.05, arm=0.4),
 }
+# captured walks (CMU mocap, blender/people_mocap.py) per variant: clip name -> people_anim.clip_mocap arguments.
+# The speed each clip must be played at comes out of the retarget (actor's speed x leg-length ratio x stride x cadence).
+# --gait=proc builds the old procedural Walk instead (for comparisons).
+MOCAP = {
+    # carter: a brisk working walk; WalkB (for the tinted twin) a different actor
+    "jacket_a": {"Walk": dict(src="07_01", lean=4.0, arm=0.8, abduct=12.0, cadence=0.95),
+                 "WalkB": dict(src="39_01", lean=3.0, arm=0.75, abduct=12.0, cadence=0.9, step=0.11)},
+    "jacket_b": {"Walk": dict(src="16_15", lean=3.0, arm=1.0, abduct=12.0),
+                 "WalkB": dict(src="35_01", lean=4.0, arm=0.8, abduct=12.0, stride=0.85, cadence=0.92)},
+    "western_a": {"Walk": dict(src="35_01", lean=2.0, arm=1.0, abduct=10.0, cadence=0.93)},
+    "western_b": {"Walk": dict(src="82_09", lean=1.0, arm=0.9, abduct=11.0, step=0.10)},
+    # long gowns: short, low steps, restrained hips; the cloth hangs from skirt panels (people_lib.skirt(panels=))
+    "gown_a": {"Walk": dict(src="82_11", stride=0.7, lift=0.6, abduct=13.0, step=0.10, lean=1.0, trunk=0.7)},
+    "gown_b": {"Walk": dict(src="82_11", stride=0.7, lift=0.6, abduct=13.0, step=0.10, lean=1.0, trunk=0.7),
+               "WalkB": dict(src="142_13", stride=0.72, lift=0.6, abduct=13.0, step=0.10, lean=2.0, trunk=0.7, cadence=1.2)},
+    "woman_a": {"Walk": dict(src="142_13", stride=0.8, lift=0.6, step=0.07, cadence=1.25, lean=1.0, arm=0.8, abduct=12.0)},
+    "woman_b": {"Walk": dict(src="82_11", stride=0.9, step=0.08, lean=2.0, arm=0.85, abduct=12.0)},
+}
+# Tempo (Jenny, 28 Oct: the street felt slow): everyone a little brisker, re-baked so the planted feet still move with
+# the ground. A faster walk is longer steps *and* quicker ones (v = stride x cadence), so split the increase between
+# them: walkers x1.20, the long gowns and the girl's skirt x1.16 (still the slowest on the street).
+TEMPO = {"walk": (1.09, 1.10), "robe": (1.07, 1.085)}  # (stride, cadence)
+# and per person, so that everyone ends up brisker than the street Jenny saw (whose clips were also playing at
+# 80% speed): walkers >= +15% over their old speeds, the gowns and the girl's skirt about +10-15%
+TEMPO_EXTRA = {"jacket_b": 1.10, "western_b": 1.15, "woman_b": 1.20, "gown_a": 1.12, "gown_b": 1.12, "woman_a": 1.09}
+for _name, _clips in MOCAP.items():
+    _st, _ca = TEMPO["robe" if _name.startswith("gown") or _name == "woman_a" else "walk"]
+    _x = math.sqrt(TEMPO_EXTRA.get(_name, 1.0))
+    _st, _ca = _st * _x, _ca * _x
+    for _kw in _clips.values():
+        _kw["stride"] = round(_kw.get("stride", 1.0) * _st, 4)
+        _kw["cadence"] = round(_kw.get("cadence", 1.0) * _ca, 4)
+PROC = "--gait=proc" in argv
 
 
 # ------------------------------------------------------------------------------------------------ variants
@@ -118,7 +151,9 @@ def v_gown(name, skin, age, ident, gown, hat=None, hair=CROP, vest=None, seed=0,
     cloth(P, "trousers", "#2a2a2e", 2)
     g = L.jacket(P, "gown", hem=-0.06, sleeve=1.0, puff=0.016, flare=0.03, ring=True)
     L.dajin(P, g, "binding", 1)
-    L.skirt(P, "gown", slot=1, top=-0.035, hem_z=hem, flare_front=float(os.environ.get("GFF", "0.13")), flare_side=0.08, thigh_follow=float(os.environ.get("GF", "0.55")))
+    # the panels swing the cloth clear of the legs, so the gown no longer needs the old wide rest flare (0.13 / 0.08)
+    L.skirt(P, "gown", slot=1, top=-0.035, hem_z=hem, flare_front=float(os.environ.get("GFF", "0.07")), flare_side=float(os.environ.get("GFS", "0.05")),
+            thigh_follow=float(os.environ.get("GF", "0.55")), panels=8, leg_pad=float(os.environ.get("GLP", "0.02")))
     L.trousers(P, "trousers", hem=0.04, puff=0.012, top_z=P.knee_z)  # only the shins show under the hem
     if vest:
         cloth(P, "vest", vest, 4, noise=0.05)
@@ -179,6 +214,7 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
     mid-calf skirt (the students' 文明新装), or over trousers (袄裤) when skirt_hem is None."""
     P = L.Person(name)
     P.meta["cloth_smooth"] = 16
+    P.meta["drape"] = True
     L.build_human(P, dict(gender=0.0, age=age, muscle=0.4, weight=weight, proportions=0.6, height=height, cupsize=0.35, firmness=0.5), ASIAN, ident,
                   skin=dict(path=SKIN[skin], sat=0.86), eyebrows="eyebrow009", hair_mhclo="hair/bob02/bob02.mhclo" if hair == "bob" else None)
     L.remember_feet(P)
@@ -189,7 +225,7 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
     j = L.jacket(P, "top", hem=-0.1 if skirt_hem else -0.16, sleeve=sleeve, puff=0.014, flare=0.03, hem_curve=0.05)
     L.dajin(P, j, "binding", 1)
     if skirt_hem:
-        L.skirt(P, "bottom", slot=2, top=0.0, hem_z=skirt_hem, flare_front=0.075, flare_side=0.05, thigh_follow=0.5)
+        L.skirt(P, "bottom", slot=2, top=0.0, hem_z=skirt_hem, flare_front=0.06, flare_side=0.04, thigh_follow=0.5, panels=8, leg_pad=0.022)
         cloth(P, "stocking", "#3a3634", 0, noise=0.04, size=64)
         L.trousers(P, "stocking", slot=0, hem=0.02, puff=0.003, ankle_tight=0.0, name="Stockings", top_z=P.knee_z + 0.06)
     else:
@@ -212,8 +248,10 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
 # ------------------------------------------------------------------------------------------------ rickshaw
 AXLE_Y, AXLE_Z, WHEEL_R, TRACK = 1.58, 0.55, 0.55, 0.52
 SEAT_ROOT = (0.0, 1.50, 0.45)        # passenger root (feet on the footboard), MPFB axes
-PULL = dict(v=2.0, T=0.70, stance=0.40, lift=0.11, heel=4.0, toe=-32.0, compress=0.03, y_center=0.07)
-PULL_WALK = dict(v=1.25, T=0.92, stance=0.6, lift=0.07, heel=8.0, toe=-28.0, y_center=0.03)
+# width: feet in from the MPFB rest stance (ankles ±0.178 m: a 36 cm straddle) to ≈ 12 cm between the ankle lines
+# tempo (28 Oct): Pull 2.0 -> 2.4 m/s (stride x1.08, cadence x1.11), PullWalk 1.25 -> 1.5 m/s (x1.09, x1.10)
+PULL = dict(v=2.4, T=0.63, stance=0.40, lift=0.11, heel=4.0, toe=-32.0, compress=0.03, y_center=0.07, width=0.115)
+PULL_WALK = dict(v=1.5, T=0.84, stance=0.6, lift=0.07, heel=8.0, toe=-28.0, y_center=0.03, width=0.115)
 
 
 def v_puller(name, skin, age, ident, coat, trousers_c, hat=None, towel=False, tan="#a87a58", body="#2b211b"):
@@ -586,7 +624,7 @@ def build_puller(P, name):
     clips.append((act2, N2))
     d2 = A.foot_drift(Z, act2, N2, PULL_WALK["v"])
     c2 = A.hand_contact(Z, act2, N2, shafts)
-    act3, N3, e3 = A.clip_pull_idle(Z, "PullIdle", shafts, wrists)
+    act3, N3, e3 = A.clip_pull_idle(Z, "PullIdle", shafts, wrists, width=PULL["width"])
     clips.append((act3, N3))
     c3 = A.hand_contact(Z, act3, N3, shafts)
     print(f"DRIFT {name} pull v={PULL['v']} max={d1[0] * 1000:.1f}mm {d1[1]} | pullwalk v={PULL_WALK['v']} max={d2[0] * 1000:.1f}mm")
@@ -599,6 +637,10 @@ def build_puller(P, name):
 
 def build(name):
     P = CAST[name]()
+    # the glTF exporter turns frames into seconds at the scene's rate: the factory scene is 24 fps, the clips are
+    # keyed at 30, so without this every clip played at 80% speed in the game (planted feet skated forward)
+    bpy.context.scene.render.fps = A.FPS
+    bpy.context.scene.render.fps_base = 1.0
     kind = P.meta.get("kind", "walker")
     if kind == "puller":
         clips = build_puller(P, name)
@@ -637,24 +679,51 @@ def build(name):
         print(f"LEGS {name} {legs:.3f} -> v {gait['v']}")
         clips.append(A.clip_idle(Z, "Idle", 4, "plain"))
         clips.append(A.clip_idle(Z, "IdleB", 5, P.meta.get("idle_b", "behind"), amp=0.8))
-        act, N, frames = A.clip_walk(Z, "Walk", **gait)
-        clips.append((act, N))
-        drift = A.foot_drift(Z, act, N, gait["v"])
-        if P.meta.get("skirt"):
-            pen = skirt_penetration(P, act, N)
-            P.meta["gown_pen_mm"] = None if pen != pen else round(pen, 1)
-            print(f"GOWN {name} max leg outside skirt = {pen:.1f} mm over {P.meta.get('gown_tested')} vertex-frames, worst at {P.meta.get('gown_worst')} hem={P.meta.get('hem')}")
+        spec = None if PROC else MOCAP.get(name)
+        # trying settings: MOCAP_OVERRIDE='{"src": "82_11", ...}' (dev only: replaces Walk's arguments as given,
+        # after TEMPO has scaled the table, and drops WalkB)
+        if spec and os.environ.get("MOCAP_OVERRIDE"):
+            spec = {"Walk": {**spec["Walk"], **json.loads(os.environ["MOCAP_OVERRIDE"])}}
+        walks = {}
+        if spec:
+            for cn, kw in spec.items():
+                act, N, info = A.clip_mocap(Z, cn, **kw)
+                clips.append((act, N))
+                d = A.foot_drift(Z, act, N, info["v"])
+                pen = None
+                if P.meta.get("skirt"):
+                    pen = skirt_penetration(P, act, N)
+                    print(f"GOWN {name} {cn} max leg outside skirt = {pen:.1f} mm over {P.meta.get('gown_tested')} vertex-frames, worst at {P.meta.get('gown_worst')} hem={P.meta.get('hem')}")
+                walks[cn] = dict(v=info["v"], T=info["T"], src=info["src"], contact=info["contact"], drift_mm=round(d[0] * 1000, 1),
+                                 pen_mm=None if pen is None or pen != pen else round(pen, 1))
+                print(f"DRIFT {name} {cn} ({info['src']}) v={info['v']} T={info['T']} max={d[0] * 1000:.1f}mm per={ {k: round(x * 1000, 1) for k, x in d[1].items()} }")
+            gait["v"] = walks["Walk"]["v"]
+            drift = (max(w["drift_mm"] for w in walks.values()) / 1000, {})
+            P.meta["gown_pen_mm"] = walks["Walk"]["pen_mm"]
+        else:
+            act, N, frames = A.clip_walk(Z, "Walk", **gait)
+            clips.append((act, N))
+            drift = A.foot_drift(Z, act, N, gait["v"])
+            print(f"DRIFT {name} walk v={gait['v']} T={gait['T']} max={drift[0] * 1000:.1f}mm per={ {k: round(v * 1000, 1) for k, v in drift[1].items()} }")
+            if P.meta.get("skirt"):
+                pen = skirt_penetration(P, act, N)
+                P.meta["gown_pen_mm"] = None if pen != pen else round(pen, 1)
+                print(f"GOWN {name} max leg outside skirt = {pen:.1f} mm over {P.meta.get('gown_tested')} vertex-frames, worst at {P.meta.get('gown_worst')} hem={P.meta.get('hem')}")
         clips.append(A.clip_sit(Z, "Sit"))
         P.meta["walk_speed"] = gait["v"]
-        print(f"DRIFT {name} walk v={gait['v']} T={gait['T']} max={drift[0] * 1000:.1f}mm per={ {k: round(v * 1000, 1) for k, v in drift[1].items()} }")
+        P.meta["walks"] = walks
     A.push(Z, clips)
     L.finalize(P)
     extras = {"walk_speed": P.meta.get("walk_speed", 0.0), "variant": name}
+    if P.meta.get("walks"):
+        # per walk clip: speed (timeScale = speed / v) and per-frame planted flags for the game's foot lock
+        extras["walks"] = json.dumps({k: {"v": w["v"], "contact": w["contact"]} for k, w in P.meta["walks"].items()})
     path, n = L.export(P, OUT, extras)
     render_previews(P, name, clips)
     with open(os.path.join(PREV, f"{name}.json"), "w") as f:
         json.dump({"tris": n, "kb": os.path.getsize(path) // 1024, "drift_mm": None if drift is None else round(drift[0] * 1000, 1),
-                   "walk_speed": P.meta.get("walk_speed"), "gown_pen_mm": P.meta.get("gown_pen_mm"), "drift_per_mm": None if drift is None else {k: round(v * 1000, 1) for k, v in drift[1].items()}}, f)
+                   "walk_speed": P.meta.get("walk_speed"), "gown_pen_mm": P.meta.get("gown_pen_mm"), "drift_per_mm": None if drift is None else {k: round(v * 1000, 1) for k, v in drift[1].items()},
+                   "walks": {k: {kk: vv for kk, vv in w.items() if kk != "contact"} for k, w in (P.meta.get("walks") or {}).items()}}, f)
 
 
 # ------------------------------------------------------------------------------------------------ previews

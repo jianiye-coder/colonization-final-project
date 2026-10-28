@@ -43,17 +43,22 @@ verified against a primary source; private carts are dark lacquer.
     colours in the GLB extras let `Population.tsx` recolour one model into several people;
   - garments are relaxed (smoothed) and then pushed back out to their intended distance from the body, so
     cloth reads as cloth (no muscle relief) and never sinks into the skin or the garment beneath;
-  - lofted skirts for 长衫 and women's skirts (support function of the legs' cross-section + ease); below the
-    knee the hem follows the calves, so it moves with the shins instead of letting them through;
+  - lofted skirts for 长衫 and women's skirts (support function of the legs' cross-section + ease). The long
+    gowns and woman_a's skirt hang from **8 two-segment panel bones** (`skirt_k` waist→knee, `skirt_k_lo`
+    knee→hem, children of the pelvis), swung each frame just far enough to clear the legs and lagged by a
+    damped spring for follow-through (`Poser.skirt_alpha` / `lag_panels`): the front drapes over the leading
+    knee instead of creasing between the legs. Short jacket hems still follow the thighs;
   - hats built on the head's own rim (skullcap, felt hat, panama, boater, peaked cap, conical straw hat,
     dastar), hand-modelled beard as a shell with a strand texture, puttees, belts, buttons, straw sandals;
   - **LOD1** (≈20% triangles) in the same GLB, used beyond 15 m.
-- `blender/people_anim.py`: analytic two-bone IK. Each planted foot sits on a pivot (heel, then ball) that
-  moves back at exactly the clip speed; the swing foot leaves and meets the ground with the ground's speed
-  (Hermite tangents); pelvis height comes from leg reach. Clips: Idle, IdleB (hands behind / clasped), Walk,
-  Sit (walkers); Pull, PullWalk, PullIdle (pullers: hands IK'd onto the shafts with a grip-centre correction
-  loop, trunk 15° forward measured pelvis→neck); Idle / IdleB / Serve (Xu); AtEase / Watch (sentries).
-  Stride scales with leg length (shorter legs walk slower, so nobody crouches).
+- `blender/people_anim.py`: analytic two-bone IK. Walkers' Walk / WalkB are **captured walks** (CMU mocap,
+  retargeted, see "Walking" below); the rest is hand-keyed: each planted foot sits on a pivot (heel, then ball)
+  that moves back at exactly the clip speed; the swing foot leaves and meets the ground with the ground's speed
+  (Hermite tangents); pelvis height comes from leg reach. Clips: Idle, IdleB (hands behind / clasped), Walk
+  (+ WalkB on jacket_a / jacket_b / gown_b), Sit (walkers); Pull, PullWalk, PullIdle (pullers: hands IK'd
+  onto the shafts with a grip-centre correction loop, trunk 15° forward measured pelvis→neck); Idle / IdleB /
+  Serve (Xu); AtEase / Watch (sentries). Clips are keyed at 30 fps and exported at 30 fps (`build()` sets the
+  scene rate; before 28 Oct the exporter used Blender's default 24, so every clip played at 80% speed).
 - `blender/people_build.py`: the cast. Run
   `blender --background --factory-startup --python blender/people_build.py -- <variant>[,…] [--sheets]`,
   then `sh scripts/compress-models.sh` (now also compresses `public/models/people/`).
@@ -70,7 +75,7 @@ verified against a primary source; private carts are dark lacquer.
 - Culling: hidden beyond 44 m or outside the view frustum (own sphere test; skinned bounds are unreliable);
   mixers update every frame inside 16 m, every 2nd frame to 28 m, every 3rd beyond; shadows only inside
   20 m; LOD1 beyond 15 m (back to LOD0 inside 13 m).
-- Walkers: lane by pavement and direction; every obstacle within 2.6 m ahead (you, Chen Liang, people
+- Walkers: lane by pavement and direction; every obstacle within 3.4 m ahead (you, Chen Liang, people
   coming the other way, much slower people ahead, poles, Xu's load, standing people) blocks a z-interval,
   and the walker steers to the free z nearest its lane inside the pavement band. They stop if you step
   right in front (hysteresis 0.6 s) and edge round sideways after 1.5 s if there is room; never move closer
@@ -80,32 +85,137 @@ verified against a primary source; private carts are dark lacquer.
   you talk to Chen the strip between you and him is blocked, so nobody walks through the conversation.
 - Rickshaws: fixed lanes, run −48…46 and come back in at the far end only when both the exit and the
   entry point are out of view (or beyond the draw distance) and the entry is clear; Pull ↔ PullWalk
-  switches carry the stride phase across; modes pull (2.0 m/s) → walk (1.25 m/s) at 5.5 m → stop at 2.4 m from you or the cart ahead,
-  back to walk at 3.6 m and pull at 8 m (hysteresis); wheels turn by distance / 0.55 m about the axle.
+  switches carry the stride phase across; modes pull (2.4 m/s) → walk (1.5 m/s) at 7 m → stop at 2.8 m from you or the cart ahead,
+  back to walk at 4 m and pull at 9.5 m (hysteresis); wheels turn by distance / 0.55 m about the axle.
 - Collisions: `scene.crowd` holds circles (people 0.3 m, Xu's baskets) and oriented boxes (rickshaws,
   2.7 × 1.24 m) filled every frame; `FirstPerson` pushes the player out of them.
 - Sentries / Xu: head turn ≤ 46° toward you, eased, applied on top of the freshly sampled pose each update.
-- `?people=0` turns the crowd off (for comparisons). Dev: `window.__pop.agents()`, `__pop.place(id, x, z, dir)`.
+- `?people=0` turns the crowd off (for comparisons). Dev: `window.__pop.agents()`, `__pop.place(id, x, z, dir)`,
+  `__pop.footLock(false)` (compare without the foot lock), `__pop.probe(id)` (ankles / balls in world, contact flags).
+
+## Walking (gait v2, 28 Oct 2026)
+
+Jenny: "the people on the street walk strangely". What was wrong, measured with `blender/people_gaitlab.py`
+on the exported GLBs (side / ¾ / front cycle strips + joint-angle curves) and in the game itself:
+
+1. **Every clip played at 80% speed in the game.** The clips are keyed at 30 fps but the glTF exporter used
+   Blender's default 24 fps scene, so a 1.07 s Walk lasted 1.33 s while the root moved at full speed: planted
+   feet skated forward **10–16 cm per step** (≈ 0.2 m/s), pullers 11–15 cm. Blender-side checks re-imported at
+   the same wrong rate, so nothing caught it. Fixed in `build()`; the gait lab now imports at 30 fps.
+2. **A 35 cm straddle.** The procedural gait planted each foot on the MPFB rest-pose ankle line (±0.18 m), so
+   everyone walked bow-legged; real step width is ≈ 8–12 cm.
+3. **Knees never straightened** (17° minimum) and the pelvis bobbed 7–9 cm (real: ≈ 4–5 cm).
+4. **No pelvic obliquity at all, trunk counter-rotation 2°, elbows locked at 14–22°, head pitch frozen**,
+   arm swing a stiff ±13°: the mannequin look. Every walker had the same synthetic clip, so twins moved in step.
+5. Gowns and skirt: the hem creased between the legs (cloth skinned to both thighs) and legs poked through.
+6. In the game: walkers rotated on the spot at 2.4 rad/s while the clip played (feet swept round), starts began
+   with the legs scissored apart, and stops slid the feet into the stand.
+
+What well-made games do and what we took (references: motion matching on captured locomotion, Ubisoft's
+For Honor, GDC 2016, and The Last of Us Part II; Unreal Engine's Lyra sample: distance matching, stride
+warping, orientation warping, foot placement; the per-person variety of crowds in games like Red Dead
+Redemption 2). Motion matching itself needs hours of capture and a runtime search; at 23 people on a straight
+street, a captured cycle per person plus the warping / locking tricks gets most of the way:
+- **Captured locomotion, not synthesised.** CMU Graphics Lab mocap (cgspeed's BVH release via
+  github.com/una-dinosauria/cmu-mocap; "free for use in research and commercial projects worldwide"; files in
+  `assets-src/mocap/cmu/`, `python3 blender/people_mocap.py fetch` re-downloads them). One actor per person:
+  07_01 (brisk, carter), 39_01, 16_15, 35_01, 82_09 (confident, older merchant), 82_11 (gowns, woman_b), 142_13
+  ("relaxed", the girl student, and the second gown walk). No NC/ND data, nothing behind a login.
+- **Retarget + foot-plant correction** (`people_anim.clip_mocap`): one strike-to-strike cycle from the steadiest
+  stretch, resampled to 30 fps, looped (end residual ramped out) and put on a constant-velocity root, scaled by
+  leg length. Pelvis / spine / neck / head take the actor's rotations (delta from the T-pose): pelvic rotation
+  and obliquity, thoracic counter-rotation and head bob are a real person's. Trunk lean and head pitch are
+  re-centred per costume, and the head is stabilised (only 35% of the actor's nod is kept). Arms aim along the
+  captured bone directions with a per-costume swing amount and minimum abduction (sleeves clear the body).
+  Legs are two-bone IK: the planted foot is pinned on a heel / ball pivot moving back at exactly the clip speed
+  (the old procedural foot-plant, now a correction pass, with the foot's whole orientation set so the pivots are
+  exact), the swing foot follows the captured path plus a blended correction, and a trailing leg that can't
+  reach rolls further onto the ball instead of dragging the pelvis down.
+- **Stride warping and step width** (per costume): `stride` shortens / lengthens the step about the hips, and
+  the pelvis keeps the actor's own leg extension, so a short gown step doesn't crouch; `step` moves each leg's
+  line to a target step width; `lift` lowers the swing for gowns and skirts; `trunk` restrains the hips.
+- **Speed-matched playback**, as before (timeScale = speed / clip speed), with per-clip speeds and per-frame
+  planted flags exported in the GLB extras (`walks`).
+- **Foot locking in the game** (`src/walk/PopulationFeet.tsx`, walkers within 16 m): while the clip plants a
+  foot it is held in the body frame it landed in, carried back by the clip's own ground motion (so the heel
+  rocker and toe roll stay as captured), and a two-bone IK keeps it there; at lift-off the offset fades over
+  0.16 s; a pin that strays > 14 cm (turning on the spot, settling into a stand) releases and the foot steps,
+  one foot at a time. Straight walking: the lock changes nothing (the clip already plants the feet).
+- **Variation**: a second actor (`WalkB`) for the look-alike twins (w2, w4, w6), each person ±4% in size
+  (stride with it), a random phase, and starts that begin on a passing step (one foot under the body).
+- **Turns**: walkers turn on an arc (1.6 rad/s, 2.4 when edging round someone) and lean into it (tan θ = vω/g,
+  ≤ 7°).
+- **Tempo** (Jenny, 28 Oct, "too slow"): walkers 1.07–1.57 m/s (+15–35% over the old street), gowns and the
+  girl's skirt ≈ 0.74 m/s (still the slowest), Pull 2.0 → 2.4 m/s, PullWalk 1.25 → 1.5 m/s; re-baked as longer
+  *and* quicker steps (`TEMPO`, `TEMPO_EXTRA`, `PULL` in `people_build.py`), so the feet still match the ground.
+- Pullers keep their hand-keyed Pull / PullWalk (no rickshaw mocap exists), with the step width brought in
+  to ≈ 13 cm, a pelvic list, exact foot orientation and the stand's feet matching the gait's.
+
+Not done: no start / stop / turn-in-place clips (the foot lock and the passing-step start stand in for them);
+no cloth simulation (the panels approximate it: the skirt reads as a full A-line skirt); Chen Liang
+(`blender/chen.py`) keeps his hand-keyed Walk (his role may change; the same retarget would apply in a day).
+
+Evidence (`docs/screens/v2/people/gait/`, not in git):
+- `cycle-<model>-<clip>-{before,after}.png`: side, ¾ and front, 8 frames each, the root moving at the clip's own
+  speed over a 25 cm checker (planted feet stay on their square); header: speed, knee range, pelvis / thorax
+  rotation, arm swing, step width.
+- `chart-<model>-Walk.png`: knee, thigh, pelvis rotation / obliquity, thorax, arm, elbow, head pitch and head
+  height over the gait cycle, before vs after, with the normal ranges from the gait literature.
+- `seq-<who>.png`: in the game at eye level, before (top) and after (bottom), the camera turning to follow.
+- `street-<view>-{before,after}.png`: the same eye-level views of the street, before and after.
+- `metrics.md`: the table below.
 
 ## Numbers
 
-### Foot drift (planted heel or ball, world space with the root moving at the clip speed; contact = < 5 mm above ground)
+### Walking, before → after (gait v2; `docs/screens/v2/people/gait/metrics.md`)
+
+Measured on the exported GLBs at the game's clock (`people_gaitlab.py`, imported at 30 fps; left leg; "slide" =
+how far the ankle / ball joint travels while within 4 mm of its lowest, so it includes a little heel-and-toe
+roll). Healthy adults: knee ≈ 5° at contact to 60–65° in swing, pelvis rise 4–5 cm, obliquity ≈ 8°, arm swing
+30–40°, step width 8–12 cm.
+
+| clip | speed m/s | knee | pelvis rise | obliquity | thorax | arm swing | elbow | step | slide |
+|---|---|---|---|---|---|---|---|---|---|
+| jacket_a Walk, before → after | 1.12 → 1.50 | 17–59° → 9–72° | 8.7 → 4.5 cm | 0 → 14° | 2 → 11° | 26 → 42° | 14–22° → 6–45° | 35 → 9 cm | 162 → 6 mm |
+| jacket_b Walk | 1.09 → 1.31 | 17–60° → 9–66° | 8.0 → 2.9 | 0 → 10° | 2 → 11° | 26 → 15° | → 22–36° | 34 → 10 | 157 → 5 |
+| western_a Walk | 1.15 → 1.57 | → 9–72° | 7.0 → 4.1 | 0 → 11° | 2 → 10° | 26 → 15° | → 23–34° | 41 → 13 | 166 → 7 |
+| western_b Walk | 1.15 → 1.30 | → 9–68° | 7.3 → 2.9 | 0 → 11° | 2 → 17° | 26 → 41° | → 2–37° | 38 → 10 | 166 → 6 |
+| gown_a / gown_b Walk | 0.64 → 0.74 / 0.75 | 16–47° → 13–56° | 3.0 → 2.7 | 0 → 6° | 1 → 19° | 10 → 29° | → 8–42° | 35 → 10 | 112 → 5 |
+| woman_a Walk (skirt) | 0.61 → 0.71 | 16–52° → 10–59° | 2.2 → 1.5 | 0 → 9° | 1 → 14° | 11 → 9° | → 15–37° | 29 → 7 | 107 → 13 |
+| woman_b Walk | 0.70 → 0.83 | 16–60° → 9–65° | 3.9 → 2.2 | 0 → 8° | 2 → 19° | 13 → 25° | → 8–38° | 31 → 8 | 115 → 10 |
+| puller_a Pull | 2.0 → 2.4 | 16–79° → 16–82° | 2.1 → 1.9 | 0 → 7° | | | | 36 → 13 | 124 → 5 |
+| puller_a PullWalk | 1.25 → 1.5 | | 5.6 → 7.1 | 0 → 7° | | | | 36 → 13 | 154 → 6 |
+
+WalkB (twins): jacket_a 1.56 m/s, jacket_b 1.17, gown_b 0.78. The "before" slide is the 24 fps export bug.
+
+### Foot drift at build time (planted heel / ball pivot, world space with the root moving at the clip speed)
 
 | clip | speed | max drift |
 |---|---|---|
-| Walk: jacket_a / jacket_b | 1.12 / 1.09 m/s | 8.1 / 7.4 mm |
-| Walk: western_a / western_b | 1.15 m/s | 7.7 / 6.7 mm |
-| Walk (gown gait): gown_a / gown_b | 0.64 m/s | 6.2 / 6.5 mm |
-| Walk (skirt gait): woman_a | 0.61 m/s | 8.8 mm |
-| Walk (stroll): woman_b | 0.70 m/s | 5.6 mm |
-| Pull (jog): puller_a / puller_b | 2.0 m/s | 6.1 / 6.3 mm |
-| PullWalk: puller_a / puller_b | 1.25 m/s | 6.9 / 7.1 mm |
+| Walk / WalkB: jacket_a | 1.50 / 1.56 m/s | 0.0 / 0.2 mm |
+| Walk / WalkB: jacket_b | 1.31 / 1.17 m/s | 0.1 / 0.2 mm |
+| Walk: western_a / western_b | 1.57 / 1.30 m/s | 0.1 / 0.3 mm |
+| Walk: gown_a / gown_b (WalkB) | 0.74 / 0.75 (0.78) m/s | 1.2 / 1.4 (1.1) mm |
+| Walk: woman_a / woman_b | 0.71 / 0.83 m/s | 0.3 / 0.1 mm |
+| Pull / PullWalk: puller_a, puller_b | 2.4 / 1.5 m/s | 0.0 / 0.1 mm |
 
-The remaining drift is at heel strike and toe-off (pivot hand-overs), not mid-stance (≈ 1–3 mm).
-Grip centre to the shaft (segment, every frame of the baked clip): Pull 0.0 mm, PullWalk ≤ 0.7 mm,
-PullIdle ≤ 8.3 mm (target ≤ 15 mm). Trunk lean in Pull: 15.2° (pelvis → neck, measured).
-Legs (trousers, stockings, shoes) outside the gown / skirt over the whole walk cycle, ray test at each
-vertex's own height: gown_a 0.0 mm (7 176 vertex-frames tested), gown_b 0.0 mm (6 128), woman_a 0.0 mm (7 644).
+(Before: 6–9 mm, and in the game 10–16 cm because of the frame-rate bug.) Grip centre to the shaft, every frame:
+Pull ≤ 0.1 mm, PullWalk ≤ 0.6 mm, PullIdle ≤ 3.8 mm. Legs outside the gown / skirt over the walk cycle (ray test
+at each vertex's own height): gown_a 0.0 mm (7 681 vertex-frames), gown_b 0.0 mm (6 553; WalkB 6 404), woman_a
+0.0 mm (8 363).
+
+### In the game: planted feet, foot lock off / on (`gait/foot-lock-slide.json`, `__pop.probe`, 30 fps steps)
+
+| case | lock off | lock on |
+|---|---|---|
+| straight, w8 (western_b), steering slightly | 16 mm | 5 mm |
+| straight, w3 (jacket_b) | 7 mm | 7 mm (heel roll; ball 2 mm) |
+| U-turn at the east end, w1 (jacket_a), 3.5 rad | 73 mm | ball 0.5 mm; the heel swings 21 mm round it (the pivot) |
+| U-turn at the west end, w5 (gown_b), 3.1 rad | 45 mm | 3 mm |
+
+(Max travel of the ankle / ball joint while the clip plants that foot and the joint is within 4 mm of its
+lowest; includes a few mm of heel-and-toe roll. The held heading is capped at 25°, then the foot pivots on
+its ball, so on a U-turn the heel visibly swings round while the ball stays put.)
 
 ### Budgets (`__walk.drawCalls(20)`, 1280×800, measured back to back with `?people=0` and with people)
 
@@ -117,12 +227,15 @@ vertex's own height: gown_a 0.0 mm (7 176 vertex-frames tested), gown_b 0.0 mm (
 | south pavement, four walkers close | 104 / 254k | 125 / 568k |
 | road looking east, 3 rickshaws | 102 / 255k | 129 / 546k |
 | **busiest** (road, 4 rickshaws + 10 walkers placed in view) | 102 / 250k | **137 / 764k** |
+| gait v2, 28 Oct (street since rebuilt by others): start | | 122 / 404k (HEAD: 126 / 425k) |
+| gait v2, 28 Oct: busiest, all 10 walkers + 4 rickshaws in view | | **141 / 812k** (HEAD: 141 / 752k) |
 
 Limits: ≤ 180 calls, ≤ 900k triangles: met. Frame time in headless Chrome (software-throttled, 120 frames):
 36.2 ms without people, 33.3 ms with (no measurable cost; real-GPU feel is Jenny's call).
 The brief's "before" (107 / 207k) was taken before the street section's latest rebuild by the other session.
 
-GLBs (meshopt): 374–502 kB each (limit 1.2 MB); 13 files ≈ 5.9 MB, fetched only when #/walk mounts the
+GLBs (meshopt): 374–502 kB each (limit 1.2 MB); after gait v2 (and the people session's faces) 381–561 kB;
+13 files ≈ 6.4 MB, fetched only when #/walk mounts the
 crowd (own Suspense, after the street). Triangles per person: 23–27k (LOD0), 4.7–5.4k (LOD1); pullers with
 carts 30–31k / 6.1k.
 
@@ -141,9 +254,15 @@ carts 30–31k / 6.1k.
 
 ## Known issues
 
-- Walk drift is 6–9 mm at heel strike / toe-off, visible only in slow motion.
-- Turning (U-turns at the ends, side steps) slides the feet slightly: walkers rotate while the clip plays.
-- No cloth simulation: gowns and jackets are rigidly skinned; the skirt hem stretches between the legs.
+- No start / stop / turn-in-place clips: starts begin on a passing step and the foot lock steps the feet when a
+  walker settles or turns on the spot; close up, a stop still reads as the clip slowing into the stand.
+- The foot lock runs only within 16 m (mixers are throttled beyond); far walkers still turn with the clip playing.
+- No cloth simulation: gowns and the skirt hang from panel bones (rigid segments, a damped lag); the skirt
+  reads as a full A-line skirt, a little bell-like from the side. Jackets are rigidly skinned.
+- Captured walks carry their actors: 82_11 (the gowns, woman_b) walks with the head a little forward; 82_09
+  (western_b) crosses its feet less after the step-width fix but keeps a confident sway.
+- The knees land with ≈ 9–15° of flexion (CMU marker joint centres), not the textbook 5°.
+- Chen Liang (`chen.py`) keeps his own hand-keyed Walk.
 - Hands are posed by bone aiming; IdleB "hands behind the back" can sink a few mm into the back.
 - Faces share one MakeHuman topology; at close range the same face can repeat on a tinted twin (w1/w2,
   w3/w4, w5/w6). More variants are cheap to add in `CAST` (one config line each).
@@ -186,3 +305,25 @@ Not changed:
 - **Textures:** 13 separate 2048×1024 atlases, about 110 MB of VRAM with mips. They could be shared per skin, or
   halved for LOD1.
 - **Sikh beard:** it is still a shell. It reads as a beard at 1.5 m, but not in close-up.
+
+## Review, gait v2
+
+An independent reviewer agent read the change twice (code, not my conclusions). Fixed:
+- **Foot lock, high:** the eased step after a release and the lift-off fade were no-ops: `reach()` reused the
+  caller's scratch vector as its target. It now copies its target first.
+- **Foot lock:** the pin frame was a frame old (the root had moved since the last render); walkers out of view
+  kept stale pins and stretched a leg when seen again; a stale fade could survive a release step. All fixed.
+- **Foot lock, medium (second pass):** holding the landing heading while the knee follows the body twisted
+  the foot against the shin on turns (up to ~40° on a gown's long stance). The hold is capped at 25°, past
+  which the foot pivots on its ball.
+- **Pullers:** the stand (PullIdle) kept the old wide feet, so every stop slid them 13 cm sideways; then 3.5 cm;
+  now on the gait's own lines.
+- **Build-time guards:** a foot with no stance (or no swing) after contact clean-up raises instead of looping
+  forever; a yawed BVH T-pose is reported.
+- Not changed: `MOCAP_OVERRIDE` (trial builds) replaces Walk's arguments after the tempo scaling and drops
+  WalkB; documented as dev-only.
+
+Found by me while measuring: the 24 fps clip export (the biggest single cause), the step-width warp scaling
+about the swaying hips (it dragged planted feet sideways and threw the swing foot out), the gown panels'
+first solve (rigid single panels, billowing like a dance dress), and the skirt panels' hinge band.
+

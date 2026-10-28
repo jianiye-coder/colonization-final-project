@@ -25,6 +25,7 @@ from collections import Counter
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 import numpy as np
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -38,6 +39,8 @@ from bl_ext.user_default.mpfb.services.humanservice import HumanService as HS  #
 from bl_ext.user_default.mpfb.services.targetservice import TargetService as TS  # noqa: E402
 
 TROOT = os.path.join(os.path.dirname(os.path.dirname(sys.modules[HS.__module__].__file__)), "data", "targets")
+sys.path.insert(0, HERE)
+import people_face as PF  # noqa: E402
 FPS = 30
 FEET = {"foot_l", "foot_r", "ball_l", "ball_r"}
 LEGS = {"pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r"}
@@ -187,8 +190,22 @@ def build_human(P, macros, race, identity=(), skin=None, eyebrows="eyebrow001", 
     d.update(macros)
     d["race"] = race
     human = HS.create_human(macro_detail_dict=d, feet_on_ground=True, scale=0.1)
-    for rel, w in identity:
-        TS.load_target(human, os.path.join(TROOT, rel + ".target.gz"), weight=w)
+    # the cast's own targets, then a face of this person's own (seeded by name): ~20 targets, asymmetry,
+    # and a resting expression (relaxed lids)
+    P.seed = zlib.crc32(P.name.encode()) & 0xFFFF
+    rkey = "asian" if race.get("asian", 0) >= 0.5 else "caucasian"
+    gen = PF.identity(P.seed, rkey, macros.get("age", 0.5), macros.get("weight", 0.5), exclude=P.meta.get("face_exclude", ()))
+    # the body under the clothes is culled and never seen: a flat chest lets cloth hang like cloth (a
+    # muscular MakeHuman chest otherwise shows through any garment that keeps its clearance)
+    if macros.get("gender", 1.0) > 0.5:
+        gen = gen + [("torso/torso-muscle-pectoral-decr", 1.0)]
+    else:
+        gen = gen + [("breast/breast-point-decr", 0.7)]
+    for rel, w in list(identity) + gen:
+        path = os.path.join(TROOT, rel + ".target.gz")
+        if os.path.exists(path):
+            TS.load_target(human, path, weight=w)
+    P.identity = list(identity) + gen
     TS.bake_targets(human)
     if human.data.shape_keys:
         activate(human)
@@ -214,19 +231,32 @@ def build_human(P, macros, race, identity=(), skin=None, eyebrows="eyebrow001", 
     P.knee_z = (group_center(human, "joint-l-knee").z + group_center(human, "joint-r-knee").z) / 2
     P.collar_top = P.neck_base + 0.028
     P.mouth = group_center(human, "joint-mouth")
+    ng = human.vertex_groups.get("nipple")
+    P.nipples = []
+    if ng:
+        mwh = human.matrix_world
+        for sgn in (1, -1):
+            pts = [mwh @ v.co for v in human.data.vertices if (mwh @ v.co).x * sgn > 0 and any(x.group == ng.index and x.weight > 0.3 for x in v.groups)]
+            if pts:
+                P.nipples.append(sum(pts, Vector()) / len(pts))
     gi = human.vertex_groups["body"].index
     delete_verts(human, lambda v: any(g.group == gi and g.weight > 0.5 for g in v.groups))  # drop helpers
     P.bones = {b.name for b in rig.data.bones}
     P.dom = dominant_groups(human, P.bones)
     eye_bones(P)
     # skin tile from a MakeHuman texture with an optional tone change
-    P.tile("skin", kind="image", path=skin["path"], size=1024, tone=skin.get("tone"), sat=skin.get("sat", 0.86))
-    P.tile("eyes", kind="image", path=os.path.join(PROC, "eye_darkbrown.png") if skin.get("eye") is None else skin["eye"], size=256)
-    P.tile("brows", kind="image", path=os.path.join(MH, f"eyebrows/{eyebrows}/{eyebrows}.png"), size=256, tone=skin.get("brow_tone", "#141110"), recolor=True)
+    male = macros.get("gender", 1.0) > 0.5
+    P.face = dict(seed=P.seed, age=macros.get("age", 0.5), stubble=skin.get("stubble", 0.55 if male and macros.get("age", 0.5) > 0.45 else 0.0),
+                  iris=skin.get("iris", (0.17, 0.10, 0.065)))
+    P.tile("skin", kind="image", path=skin["path"], size=1024, tone=skin.get("tone"), sat=skin.get("sat", 0.95))
+    P.tile("eyes", kind="image", path=os.path.join(MH, "eyes/materials/brown_eye.png") if skin.get("eye") is None else skin["eye"], size=256, rough=0.06)
+    P.tile("brows", kind="image", path=os.path.join(MH, f"eyebrows/{eyebrows}/{eyebrows}.png"), size=256, tone=skin.get("brow_tone", "#211a15"), brows=True, rough=0.6)
     P.tile("lashes", kind="image", path=os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.png"), size=128, tone="#0d0b0a", recolor=True)
     P.add(eyes, "eyes", bind=False)
     P.add(brows, "brows", bind=False)
-    P.add(lashes, "lashes", bind=False)
+    # no lash cards: at street distance they read as black wire; the lash line is painted into the skin
+    bpy.data.objects.remove(lashes)
+    P.tiles.pop("lashes", None)
     return P
 
 
@@ -288,6 +318,7 @@ def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), 
     mw = g.matrix_world
     delete_verts(g, lambda v: keep(dom[v.index], mw @ v.co, v.index))
     gdom = dominant_groups(g, P.bones)
+    chest_rigid(g, P)
     for v in g.data.vertices:
         v.co += v.normal * offset(mw @ v.co, gdom[v.index])
     if flatten:
@@ -295,23 +326,38 @@ def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), 
     if iron_groups:
         iron(g, groups=iron_groups)
     if smooth:  # cloth doesn't follow muscle relief: relax the shape...
-        smooth_all(g, iterations=smooth, factor=0.5)
-        # ...then push anything that sank back out to its intended distance from the body, so a garment
-        # never shrinks into the skin or into the garment under it
+        # ...then push anything that sank back out to its intended distance from the (smoothed) body, so a
+        # garment never shrinks into the skin or the garment under it. Two rounds: a muscular chest needs it.
         bvh = body_bvh(P)
-        for v in g.data.vertices:
-            p = mw @ v.co
-            loc, nrm, _, d = bvh.find_nearest(p)
-            if loc is None:
-                continue
-            want = offset(p, gdom[v.index])
-            out = p - loc
-            if out.dot(nrm) < 0:
-                out = -out
-            if d < want:
-                v.co = mw.inverted() @ (loc + (out.normalized() if out.length > 1e-6 else nrm) * want)
+        for it, (n_it, fac) in enumerate(((smooth, 0.5), (max(4, smooth // 2), 0.4))):
+            if it:
+                iron(g, rings=6, iterations=20)
+            smooth_all(g, iterations=n_it, factor=fac)
+            for v in g.data.vertices:
+                p = mw @ v.co
+                loc, nrm, _, d = bvh.find_nearest(p)
+                if loc is None:
+                    continue
+                want = offset(p, gdom[v.index])
+                out = p - loc
+                if out.dot(nrm) < 0:
+                    out = -out
+                if d < want:
+                    v.co = mw.inverted() @ (loc + (out.normalized() if out.length > 1e-6 else nrm) * want)
     if drape:
-        drape_front(g, *drape)
+        moved = drape_front(g, *drape)
+        if moved:  # a soft fall, not columns: relax the draped verts front-to-back only
+            bm = bmesh.new()
+            bm.from_mesh(g.data)
+            bm.verts.ensure_lookup_table()
+            sel = [bm.verts[i] for i in moved if not bm.verts[i].is_boundary]
+            sel = list({e.other_vert(v) for v in sel for e in v.link_edges} | set(sel))
+            for _ in range(25):
+                bmesh.ops.smooth_vert(bm, verts=sel, factor=0.6, use_axis_x=False, use_axis_y=True, use_axis_z=False)
+            bm.to_mesh(g.data)
+            bm.free()
+    if iron_groups:
+        membrane(g, getattr(P, "nipples", []))
     if decimate and decimate < 1:
         m = g.modifiers.new("D", "DECIMATE")
         m.ratio = decimate
@@ -325,6 +371,45 @@ def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), 
     return g
 
 
+def membrane(g, centres, r=0.065, iterations=90):
+    """Replace a disc of cloth round each nipple with a smooth membrane pinned at its rim: ironing alone
+    leaves a crater with a raised ring, which reads as a mound under the sun."""
+    if not centres:
+        return
+    mw = g.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(g.data)
+    sel = [v for v in bm.verts if not v.is_boundary and any(((mw @ v.co) - c).length < r for c in centres)]
+    for _ in range(iterations):
+        bmesh.ops.smooth_vert(bm, verts=sel, factor=0.75, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(g.data)
+    bm.free()
+
+
+def chest_rigid(g, P):
+    """Cloth over the chest follows the spine, not the arms: the skin's clavicle / upper-arm weights there
+    make the cloth balloon into two mounds when the arms go back (hands behind the back) or swing."""
+    names = {x.index: x.name for x in g.vertex_groups}
+    arm = {i for i, n in names.items() if n.startswith(("clavicle_", "upperarm_"))}
+    mw = g.matrix_world
+    nb = P.neck_base
+    for v in g.data.vertices:
+        p = mw @ v.co
+        if p.y > -0.02 or abs(p.x) > 0.14 or not (P.pelvis_top < p.z < nb - 0.04):
+            continue
+        k = min(1.0, max(0.0, (0.14 - abs(p.x)) / 0.05))  # fade toward the armpits
+        ws = {x.group: x.weight for x in v.groups}
+        a = sum(w for gi, w in ws.items() if gi in arm)
+        if a <= 0:
+            continue
+        rest = sum(w for gi, w in ws.items() if gi not in arm and names[gi] in P.bones)
+        for gi in arm:
+            if gi in ws:
+                g.vertex_groups[names[gi]].add([v.index], ws[gi] * (1 - k), "REPLACE")
+        sp = g.vertex_groups.get("spine_03") or g.vertex_groups.new(name="spine_03")
+        sp.add([v.index], ws.get(sp.index, 0.0) + a * k, "REPLACE")
+
+
 _BVH = {}
 
 
@@ -333,8 +418,8 @@ def body_bvh(P):
     against, so the cloth keeps its ease without being pushed back out over nipples, navel or muscle."""
     if P.name not in _BVH:
         g = copy_body(P, "BodyProxy")
-        iron(g, rings=8, iterations=40)
-        smooth_all(g, iterations=20, factor=0.6, keep_boundary=False)
+        iron(g, rings=10, iterations=60)
+        smooth_all(g, iterations=60, factor=0.7, keep_boundary=False)  # only for clearance: shrinking is harmless
         me = g.data
         _BVH[P.name] = BVHTree.FromPolygons([g.matrix_world @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
         bpy.data.objects.remove(g)
@@ -346,6 +431,7 @@ def drape_front(g, z_top, z_bottom, bin_w=0.02):
     no vertex sits further back than the lowest point of the cloth above it in its column."""
     mw = g.matrix_world
     cols = {}
+    moved = []
     for v in g.data.vertices:
         p = mw @ v.co
         if z_bottom < p.z < z_top + 0.1 and v.normal.y < -0.25 and abs(p.x) < 0.16:
@@ -357,7 +443,9 @@ def drape_front(g, z_top, z_bottom, bin_w=0.02):
             p = mw @ v.co
             if front is not None and p.z < z_top and p.y > front:
                 v.co = mw.inverted() @ Vector((p.x, front, p.z))
+                moved.append(v.index)
             front = p.y if front is None else min(front, p.y)
+    return moved
 
 
 def flatten_boundary(z_of, below=True, margin=0.03):
@@ -378,7 +466,7 @@ def flatten_boundary(z_of, below=True, margin=0.03):
     return f
 
 
-def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, collar=True, name="Jacket", vneck=None, hem_curve=0.0, ring=False):
+def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, collar=True, name="Jacket", vneck=None, hem_curve=0.0, ring=False, decimate=None):
     """Upper garment cut from the body. hem: metres relative to the pelvis joint; sleeve: fraction of the
     forearm covered (1 = to the wrist); vneck: (depth below neck base, half width) opens a V at the front."""
     pt, nb, ct = P.pelvis_top, P.neck_base, P.collar_top
@@ -426,7 +514,9 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
             bm.to_mesh(g.data)
             bm.free()
         fl = fl2
-    g = cut(P, name, keep, off, tile, slot, flatten=fl, smooth=P.meta.get("cloth_smooth", 8), drape=(nb - 0.08, pt - 0.1))
+    # sleeveless garments keep full resolution: decimating them leaves ragged armholes
+    dec = decimate if decimate is not None else (1.0 if sleeve < 0 else 0.55)
+    g = cut(P, name, keep, off, tile, slot, flatten=fl, smooth=P.meta.get("cloth_smooth", 8), drape=(nb - 0.08, pt - 0.1) if P.meta.get("drape") else None, decimate=dec)
     if ring:
         stand_collar(P, g, tile, slot)
     return g
@@ -439,8 +529,9 @@ def stand_collar(P, garment, tile, slot, height=0.032):
     neckline = max(p.z for p in pts)
     mw = P.human.matrix_world
     z = neckline + 0.02
-    band = [mw @ v.co for v in P.human.data.vertices if abs((mw @ v.co).z - z) < 0.006 and abs((mw @ v.co).x) < 0.075]
-    if not band:
+    # the neck itself (not the jaw or the trapezius): only neck-dominant skin at that height
+    band = [mw @ v.co for v in P.human.data.vertices if P.dom[v.index] == "neck_01" and abs((mw @ v.co).z - z) < 0.008]
+    if len(band) < 6:
         return None
     xs, ys = [p.x for p in band], [p.y for p in band]
     cy = (min(ys) + max(ys)) / 2
@@ -561,11 +652,17 @@ def trousers(P, tile, slot=2, hem=0.04, puff=0.026, ankle_tight=0.008, name="Tro
     return g
 
 
-def skirt(P, tile, slot=2, top=-0.02, hem_z=0.3, flare_front=0.09, flare_side=0.05, thigh_follow=0.45, name="Skirt", segs=40, rows=9, measure=True):
+def skirt(P, tile, slot=2, top=-0.02, hem_z=0.3, flare_front=0.09, flare_side=0.05, thigh_follow=0.45, name="Skirt", segs=40, rows=9, measure=True,
+          panels=0, leg_pad=0.03):
     """A lofted skirt (gown lower half or a woman's skirt) from just under the hip to hem_z. Its radius per
     angle is the support function of the body's cross-section (both legs) plus clearance, never narrowing
     downward. Lower rows follow the thighs partly so the hem moves with the legs instead of letting them
-    pass through it."""
+    pass through it.
+
+    panels=K (long gowns, skirts): instead of following the thighs, the cloth hangs from K panel bones round
+    the waist (skirt_0.., children of the pelvis) that people_anim swings out each frame just enough to clear
+    the legs (with a lag, for follow-through): the way games rig long coats and skirts without cloth simulation.
+    The front then drapes over the leading knee instead of creasing between the legs."""
     mw = P.human.matrix_world
     body = [(mw @ v.co, P.dom[v.index]) for v in P.human.data.vertices]
     z0 = P.pelvis_top + top
@@ -610,6 +707,14 @@ def skirt(P, tile, slot=2, top=-0.02, hem_z=0.3, flare_front=0.09, flare_side=0.
     # weights: pelvis at the top; lower rows follow the leg on their side (thigh above the knee, calf
     # below it, so the hem moves with the shins), centre front/back split between both legs
     gp = o.vertex_groups.new(name="pelvis")
+    if panels:
+        _skirt_panels(P, o, gp, panels, cx, cy, z0, hem_z, ring_pts, segs, dirs, leg_pad)
+        activate(o)
+        bpy.ops.object.shade_smooth()
+        P.add(o, tile, uv="cyl", slot=slot)
+        if measure:
+            P.meta["skirt"] = o.name
+        return o
     G = {n: o.vertex_groups.new(name=n) for n in ("thigh_l", "thigh_r", "calf_l", "calf_r")}
     kz = P.knee_z
     for v in o.data.vertices:
@@ -629,6 +734,78 @@ def skirt(P, tile, slot=2, top=-0.02, hem_z=0.3, flare_front=0.09, flare_side=0.
     if measure:
         P.meta["skirt"] = o.name
     return o
+
+
+def _skirt_panels(P, o, gp, K, cx, cy, z0, hem_z, ring_pts, segs, dirs, leg_pad):
+    """Panel bones + weights for skirt(panels=K), and what people_anim needs to swing them (P.meta).
+    Each panel is two segments: skirt_k from the waist (pivot on the skirt's axis) to knee height on the cloth,
+    and skirt_k_lo from there to the hem, so the cloth can be pushed out by the thigh and still hang from the
+    knee instead of flaring like a cone."""
+    step = segs // K
+    rings = [(z, [rr[(k * step) % segs] for k in range(K)]) for z, rr in ring_pts]
+
+    def ring_r(k, z):
+        zz = max(min(z, rings[0][0]), rings[-1][0])
+        for (za, ra), (zb, rb) in zip(rings, rings[1:]):
+            if zb <= zz <= za:
+                w = (za - zz) / max(za - zb, 1e-6)
+                return ra[k] * (1 - w) + rb[k] * w
+        return rings[-1][1][k]
+    zk = min(P.knee_z + 0.03, hem_z + 0.6 * (z0 - hem_z))
+    band = min(0.06, 0.4 * (zk - hem_z))
+    bones = []
+    for k in range(K):
+        a = 2 * math.pi * k / K
+        d = Vector((math.cos(a), math.sin(a), 0))
+        rh, rm = ring_r(k, zk), ring_r(k, hem_z)
+        hinge = (cx + d.x * rh, cy + d.y * rh, zk)
+        bones.append((f"skirt_{k}", (cx, cy, z0), hinge, "pelvis"))
+        bones.append((f"skirt_{k}_lo", hinge, (cx + d.x * rm, cy + d.y * rm, hem_z), f"skirt_{k}"))
+    add_bones(P, bones)
+    GU = [o.vertex_groups.new(name=f"skirt_{k}") for k in range(K)]
+    GL = [o.vertex_groups.new(name=f"skirt_{k}_lo") for k in range(K)]
+    for v in o.data.vertices:
+        z = v.co.z
+        if z >= zk + band:
+            up = smoothstep((z0 - z) / (z0 - zk - band) * 2.0)
+            lo = 0.0
+        else:
+            b = smoothstep((zk + band - z) / (2 * band))
+            up, lo = 1.0 - b, b
+        pel = 1.0 - up - lo
+        ang = math.atan2(v.co.y - cy, v.co.x - cx) % (2 * math.pi)
+        u = ang / (2 * math.pi) * K
+        k0 = int(math.floor(u)) % K
+        w1 = u - math.floor(u)
+        w1 = w1 * w1 * (3 - 2 * w1)
+        if pel > 1e-4:
+            gp.add([v.index], pel, "REPLACE")
+        for G, w in ((GU, up), (GL, lo)):
+            if w * (1 - w1) > 1e-4:
+                G[k0].add([v.index], w * (1 - w1), "REPLACE")
+            if w * w1 > 1e-4:
+                G[(k0 + 1) % K].add([v.index], w * w1, "REPLACE")
+    # legs as capsules: samples along thigh / calf / foot with the leg's radius there (body + trousers + leg_pad)
+    rig = P.rig
+    mw = P.human.matrix_world
+    body = [(mw @ v.co, P.dom[v.index]) for v in P.human.data.vertices]
+    legs = {}
+    for s_ in "lr":
+        out = []
+        for bn in (f"thigh_{s_}", f"calf_{s_}", f"foot_{s_}"):
+            b = rig.data.bones[bn]
+            h, tl = b.head_local, b.tail_local
+            ax = tl - h
+            L2 = ax.length_squared
+            vs = [p for p, g in body if g == bn]
+            n = 6 if bn != f"foot_{s_}" else 3
+            for i in range(n + 1):
+                t = i / n
+                ds = sorted(((p - h) - ax * ((p - h).dot(ax) / L2)).length for p in vs if abs((p - h).dot(ax) / L2 - t) < 0.6 / n)
+                rad = ds[int(len(ds) * 0.9)] if ds else 0.05
+                out.append((bn, t, rad + leg_pad))
+        legs[s_] = out
+    P.meta["skirt_panels"] = dict(K=K, cx=cx, cy=cy, z0=z0, zk=zk, band=band, hem_z=hem_z, rings=rings, legs=legs)
 
 
 def cull_body(P, keep_groups=(), keep_fn=None):
@@ -1017,7 +1194,7 @@ def hair_shell(P, keys, color, tile_key, thick=0.0045, N=512, under_hat=None):
         d = p.z - hairline(ang_of(p))
         alpha[v.index] = smoothstep((d + 0.014) / 0.02)
     clear_custom_normals(h)
-    P.tile(tile_key, kind="raster", obj=h.name, alpha=alpha, color=color, size=N, noise=0.15)
+    P.tile(tile_key, kind="raster", obj=h.name, alpha=alpha, color=color, size=N, noise=0.15, strands=True, rough=0.5)
     P.add(h, tile_key)
     return h
 
@@ -1142,6 +1319,30 @@ def _tone_skin(a, tone, sat):
     return a
 
 
+ROUGH = {"brass": (0.35, 0.9), "leather": (0.45, 0.0), "visor": (0.35, 0.0), "shoe": (0.5, 0.0), "toecap": (0.45, 0.0), "pot": (0.5, 0.2),
+         "tie": (0.6, 0.0), "iron": (0.45, 0.6), "lacquer": (0.45, 0.0), "tire": (0.8, 0.0)}
+
+
+def tile_maps(P, key, spec, seed):
+    """(albedo n×n×4, roughness n×n, metal float, height n×n) for one tile."""
+    a = build_tile(P, key, spec, seed)
+    n = a.shape[0]
+    if key == "skin":
+        a, height, rough = PF.paint_skin(P, a, P.face)
+        return a, rough, 0.0, height
+    if key == "eyes":
+        a = PF.paint_eyes(P, a, P.face["iris"])
+    r, metal = ROUGH.get(key, (spec.get("rough", 0.6 if spec["kind"] != "color" else 0.88), 0.0))
+    rough = np.full((n, n), r, np.float32)
+    height = np.zeros((n, n), np.float32)
+    if spec["kind"] == "color":  # weave / straw: a little relief from the tile's own luminance
+        lum = a[..., :3].mean(-1)
+        height = (lum - PF.blur(lum, 2)) * 1.5
+    elif spec["kind"] == "raster" or spec.get("brows"):
+        height = (a[..., :3].mean(-1) - 0.2) * 0.3
+    return a, rough, metal, height
+
+
 def build_tile(P, key, spec, seed):
     n = spec["size"]
     kind = spec["kind"]
@@ -1150,7 +1351,9 @@ def build_tile(P, key, spec, seed):
         if a.shape[0] != n or a.shape[1] != n:
             a = np.ascontiguousarray(a[:n, :n])
         if key == "skin":
-            a = _tone_skin(a.copy(), spec.get("tone"), spec.get("sat", 0.86))
+            a = _tone_skin(a.copy(), spec.get("tone"), spec.get("sat", 0.95))
+        elif spec.get("brows"):
+            a = PF.paint_brows(a.copy(), srgb(spec["tone"]))
         elif spec.get("recolor"):
             c = srgb(spec["tone"])
             if spec.get("keep_luma"):
@@ -1230,21 +1433,41 @@ def pack(P, W=2048, H=1024):
     return rects
 
 
+def _save(name, arr, W, H, color=True):
+    img = bpy.data.images.new(name, W, H, alpha=True)
+    img.pixels.foreach_set(np.ascontiguousarray(arr, np.float32).ravel())
+    img.filepath_raw = os.path.join(TMP, f"{name}.png")
+    img.file_format = "PNG"
+    img.save()
+    if not color:
+        img.colorspace_settings.name = "Non-Color"
+    return img
+
+
 def build_atlas(P, W=2048, H=1024):
+    """Albedo (alpha-tested) at full size; roughness/metal and detail normal at half size."""
     rects = pack(P, W, H)
     A = np.zeros((H, W, 4), np.float32)
     A[..., :3] = 0.5
     A[..., 3] = 1.0
+    Rg = np.full((H, W), 0.85, np.float32)
+    Mt = np.zeros((H, W), np.float32)
+    Ht = np.zeros((H, W), np.float32)
     for i, (k, (x, y, w, h)) in enumerate(rects.items()):
-        t = build_tile(P, k, P.tiles[k], seed=1925 + i)
+        t, r, m, ht = tile_maps(P, k, P.tiles[k], seed=1925 + i)
         A[y:y + h, x:x + w] = t[:h, :w]
-    img = bpy.data.images.new(f"atlas_{P.name}", W, H, alpha=True)
-    img.pixels.foreach_set(A.ravel())
-    img.filepath_raw = os.path.join(TMP, f"atlas_{P.name}.png")
-    img.file_format = "PNG"
-    img.save()
-    P.atlas, P.rects, P.W, P.H = img, rects, W, H
-    return img
+        Rg[y:y + h, x:x + w] = r[:h, :w]
+        Mt[y:y + h, x:x + w] = m
+        Ht[y:y + h, x:x + w] = ht[:h, :w]
+    nrm = PF.height_to_normal(Ht, strength=5.0)
+    half = lambda a: a.reshape(H // 2, 2, W // 2, 2, *a.shape[2:]).mean((1, 3))
+    N = np.concatenate([half(nrm), np.ones((H // 2, W // 2, 1), np.float32)], -1)
+    MR = np.stack([np.zeros((H // 2, W // 2), np.float32), half(Rg), half(Mt), np.ones((H // 2, W // 2), np.float32)], -1)
+    P.atlas = _save(f"atlas_{P.name}", A, W, H)
+    P.atlas_n = _save(f"atlasn_{P.name}", N, W // 2, H // 2, color=False)
+    P.atlas_mr = _save(f"atlasmr_{P.name}", MR, W // 2, H // 2, color=False)
+    P.rects, P.W, P.H = rects, W, H
+    return P.atlas
 
 
 def remap_uvs(P, o, tiles, mode):
@@ -1293,6 +1516,19 @@ def finalize(P, rough=0.72):
     gt.inputs[1].default_value = 0.5
     nt.links.new(t.outputs["Alpha"], gt.inputs[0])
     nt.links.new(gt.outputs[0], b.inputs["Alpha"])
+    # roughness (G) / metal (B) and the detail normal: skin, lips, eyes and cloth each get their own sheen
+    tm = nt.nodes.new("ShaderNodeTexImage")
+    tm.image = P.atlas_mr
+    sp = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(tm.outputs["Color"], sp.inputs["Color"])
+    nt.links.new(sp.outputs["Green"], b.inputs["Roughness"])
+    nt.links.new(sp.outputs["Blue"], b.inputs["Metallic"])
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = P.atlas_n
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = 1.0
+    nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     m.surface_render_method = "DITHERED"
     objs = []
     P.slot_colors = {}

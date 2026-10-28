@@ -6,10 +6,11 @@
  * Game axes: x east, z south (north pavement z −5…−8.6, south pavement z 5…8.6, kerb at |z| = 5).
  * Tints recolour a model's garment slots (1 upper, 2 lower, 3 hat, 4 accent / cart body).
  */
-export const PEOPLE_V = 1 // bump when GLB clips or structure change (cache-busting)
+export const PEOPLE_V = 2 // bump when GLB clips or structure change (cache-busting)
 
 export type Tints = Partial<Record<1 | 2 | 3 | 4, string>>
-export type Walker = { kind: 'walker'; id: string; model: string; side: 'n' | 's'; dir: 1 | -1; x: number; pace?: number; tint?: Tints; who: string }
+/** walk: which captured walk clip (default 'Walk'; 'WalkB' = a second actor, given to look-alike twins). */
+export type Walker = { kind: 'walker'; id: string; model: string; side: 'n' | 's'; dir: 1 | -1; x: number; pace?: number; walk?: string; tint?: Tints; who: string }
 export type Stander = { kind: 'stand'; id: string; model: string; x: number; z: number; yaw: number; clip?: string; tint?: Tints; who: string; look?: number }
 export type Rickshaw = { kind: 'rickshaw'; id: string; model: string; dir: 1 | -1; x: number; passenger?: { model: string; tint?: Tints }; tint?: Tints; who: string }
 export type CastMember = Walker | Stander | Rickshaw
@@ -28,11 +29,11 @@ const deg = Math.PI / 180
 export const CAST: CastMember[] = [
   // --- walkers, both pavements, both ways
   { kind: 'walker', id: 'w1', model: 'jacket_a', side: 'n', dir: 1, x: -24, who: 'A carter in an indigo short jacket (短打), head shaved close.' },
-  { kind: 'walker', id: 'w2', model: 'jacket_a', side: 's', dir: -1, x: 14, pace: 0.96, tint: { 1: '#5d6470', 2: '#222428' }, who: 'A labourer in a faded grey-blue jacket.' },
+  { kind: 'walker', id: 'w2', model: 'jacket_a', side: 's', dir: -1, x: 14, pace: 0.96, walk: 'WalkB', tint: { 1: '#5d6470', 2: '#222428' }, who: 'A labourer in a faded grey-blue jacket.' },
   { kind: 'walker', id: 'w3', model: 'jacket_b', side: 's', dir: 1, x: -16, who: 'A shop hand in unbleached cotton and a black skullcap (瓜皮帽).' },
-  { kind: 'walker', id: 'w4', model: 'jacket_b', side: 'n', dir: -1, x: 20, pace: 1.03, tint: { 1: '#3e3a34', 2: '#2a2622' }, who: 'An older man in a dark cotton jacket.' },
+  { kind: 'walker', id: 'w4', model: 'jacket_b', side: 'n', dir: -1, x: 20, pace: 1.03, walk: 'WalkB', tint: { 1: '#3e3a34', 2: '#2a2622' }, who: 'An older man in a dark cotton jacket.' },
   { kind: 'walker', id: 'w5', model: 'gown_b', side: 'n', dir: -1, x: -6, who: 'A student in a blue cotton long gown (长衫) and felt hat.' },
-  { kind: 'walker', id: 'w6', model: 'gown_b', side: 's', dir: 1, x: 22, pace: 0.95, tint: { 1: '#7d7f7b', 3: '#2c2a27' }, who: 'A clerk in a grey gown.' },
+  { kind: 'walker', id: 'w6', model: 'gown_b', side: 's', dir: 1, x: 22, pace: 0.95, walk: 'WalkB', tint: { 1: '#7d7f7b', 3: '#2c2a27' }, who: 'A clerk in a grey gown.' },
   { kind: 'walker', id: 'w7', model: 'western_a', side: 's', dir: -1, x: -8, who: 'A young British resident in a linen suit and straw boater.' },
   { kind: 'walker', id: 'w8', model: 'western_b', side: 'n', dir: 1, x: 8.5, pace: 0.97, who: 'An older Western merchant in a tussore suit and panama.' },
   { kind: 'walker', id: 'w9', model: 'woman_a', side: 'n', dir: 1, x: -14, who: 'A girl student in a pale-blue jacket and black skirt (文明新装), bobbed hair.' },

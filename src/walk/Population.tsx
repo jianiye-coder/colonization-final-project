@@ -10,6 +10,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAST, LANES, MODELS, PAVE_BAND, RICKSHAW_LANE, RICKSHAW_SPAN, TURN, modelUrl, type CastMember, type Rickshaw, type Stander, type Tints, type Walker } from './PopulationCast'
 import { chen, crowd, fp, groundY } from './scene'
 import { POLES } from './LouzaSection'
+import { lockFeet, makeFeet, resetFeet, restoreFeet, type Feet } from './PopulationFeet'
 
 /**
  * The street's population (design v2): pedestrians on both pavements, rickshaws in the road lanes,
@@ -19,15 +20,19 @@ import { POLES } from './LouzaSection'
  * section ends; rickshaws keep their lane and slow / stop for the player. The player collides with all.
  *
  * Feet: a walk clip is played at timeScale = speed / clip speed, so the stride always matches the ground
- * (the clips are IK-built with planted feet moving at exactly the clip speed; docs/people-notes.md).
+ * (the clips are captured walks, retargeted with planted feet moving at exactly the clip speed;
+ * docs/people-notes.md). Near walkers also lock their planted feet in the world (PopulationFeet), so turning,
+ * slowing and stopping don't skate; they lean into turns, start on a passing step, and each person has their
+ * own size (stride) and, for look-alike twins, a second captured walk.
  */
 
 type Rig = { root: Group; model: Object3D; meshes: SkinnedMesh[]; lod0: SkinnedMesh[]; lod1: SkinnedMesh[]; lod: 0 | 1; mixer: AnimationMixer; actions: Record<string, AnimationAction>; cur: string; acc: number; tick: number; shadow: boolean; data: Record<string, unknown> }
-type WalkerA = Rig & { c: Walker; x: number; z: number; yaw: number; dir: 1 | -1; speed: number; v: number; wait: number; clear: number; stuck: number }
+type WalkerA = Rig & { c: Walker; x: number; z: number; yaw: number; dir: 1 | -1; speed: number; v: number; wait: number; clear: number; stuck: number
+  clip: string; contact?: { l: string; r: string }; feet: Feet | null; bank: number }
 type StandA = Rig & { c: Stander; x: number; z: number; yaw: number; head?: Bone; headBase: Quaternion; look: number; attend: boolean }
 type RickA = Rig & { c: Rickshaw; x: number; dir: 1 | -1; speed: number; mode: 'pull' | 'walk' | 'stop'; wheels: { bone: Bone; rest: Quaternion; axis: Vector3 }[]; angle: number; vPull: number; vWalk: number; wheelR: number; passenger?: Rig }
 
-const SHOW_DIST = 44, SHADOW_ON = 20, SHADOW_OFF = 23, BODY_R = 0.3, LOD_FAR = 15, LOD_NEAR = 13
+const SHOW_DIST = 44, SHADOW_ON = 20, SHADOW_OFF = 23, BODY_R = 0.3, LOD_FAR = 15, LOD_NEAR = 13, FEET_NEAR = 16
 const tmpQ = new Quaternion(), tmpQ2 = new Quaternion(), tmpV = new Vector3(), up = new Vector3(0, 1, 0)
 const frustum = new Frustum(), pv = new Matrix4(), sphere = new Sphere()
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -102,7 +107,7 @@ function setLod(r: Rig, d: number) {
   for (const m of r.lod1) m.visible = want === 1
 }
 
-function play(r: Rig, name: string, fade = 0.25, timeScale = 1, randomStart = false, syncPhase = false) {
+function play(r: Rig, name: string, fade = 0.25, timeScale = 1, randomStart = false, syncPhase = false, startAt?: number) {
   const next = r.actions[name]
   if (!next) return
   next.timeScale = timeScale
@@ -110,11 +115,31 @@ function play(r: Rig, name: string, fade = 0.25, timeScale = 1, randomStart = fa
   const prev = r.actions[r.cur]
   next.reset().setEffectiveWeight(1)
   if (randomStart) next.time = Math.random() * next.getClip().duration
+  else if (startAt !== undefined) next.time = startAt * next.getClip().duration
   // gait to gait (Pull <-> PullWalk): carry the stride phase across so the legs don't scissor in the fade
   else if (syncPhase && prev) next.time = (prev.time / prev.getClip().duration) * next.getClip().duration
   if (prev && fade > 0) { next.fadeIn(fade); prev.fadeOut(fade) } else prev?.stop()
   next.play()
   r.cur = name
+}
+
+const dev = { footLock: true }
+
+/** GLB extras `walks` (people_build.py): {clip: {v, contact: {l, r}}}, contact = one "0"/"1" per frame. */
+function parseWalks(raw: unknown): Record<string, { v: number; contact?: { l: string; r: string } }> {
+  if (typeof raw !== 'string') return {}
+  try { return JSON.parse(raw) } catch { return {} }
+}
+const hash01 = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10007) / 10007 }
+
+/** Which feet the walker's current pose plants: the walk clip's own flags, or both when standing / settling. */
+function contactsOf(a: WalkerA): [boolean, boolean] {
+  const w = a.actions[a.clip]
+  // walking, or still mostly walking while fading into the stand: the clip's flags; standing: both feet
+  if (!a.contact || !w || !w.isRunning() || w.getEffectiveWeight() < 0.5) return [true, true]
+  const n = a.contact.l.length
+  const f = Math.floor((w.time / w.getClip().duration) * n) % n
+  return [a.contact.l[f] === '1', a.contact.r[f] === '1']
 }
 
 /** Static obstacles walkers steer round (poles, Old Xu's load, standing people). */
@@ -132,9 +157,16 @@ export default function Population() {
     for (const c of CAST as CastMember[]) {
       if (c.kind === 'walker') {
         const r = makeRig(byModel[c.model], c.tint)
-        const v = Number(r.data.walk_speed) || 1.0
-        const a: WalkerA = { ...r, c, x: c.x, z: LANES[c.side][c.dir], yaw: c.dir === 1 ? Math.PI / 2 : -Math.PI / 2, dir: c.dir, speed: v * (c.pace ?? 1), v, wait: 0, clear: 0, stuck: 0 }
-        play(a, 'Walk', 0, c.pace ?? 1, true)
+        // which captured walk (look-alike twins take the model's second one), its speed and planted frames
+        const walks = parseWalks(r.data.walks)
+        const clip = c.walk && r.actions[c.walk] ? c.walk : 'Walk'
+        // each person their own size (±4%, from the id): a taller person's stride is longer at the same cadence
+        const size = 0.96 + 0.08 * hash01(c.id)
+        r.root.scale.setScalar(size)
+        const v = (walks[clip]?.v ?? (Number(r.data.walk_speed) || 1.0)) * size
+        const a: WalkerA = { ...r, c, x: c.x, z: LANES[c.side][c.dir], yaw: c.dir === 1 ? Math.PI / 2 : -Math.PI / 2, dir: c.dir, speed: v * (c.pace ?? 1), v, wait: 0, clear: 0, stuck: 0,
+          clip, contact: walks[clip]?.contact, feet: makeFeet(r.model), bank: 0 }
+        play(a, clip, 0, c.pace ?? 1, true)
         walkers.push(a)
       } else if (c.kind === 'stand') {
         const r = makeRig(byModel[c.model], c.tint)
@@ -192,8 +224,17 @@ export default function Population() {
         agents: () => [...sim.walkers.map((a) => ({ id: a.c.id, model: a.c.model, x: +a.x.toFixed(2), z: +a.z.toFixed(2), speed: +a.speed.toFixed(2), clip: a.cur, vis: a.root.visible })),
           ...sim.ricks.map((a) => ({ id: a.c.id, model: a.c.model, x: +a.x.toFixed(2), z: RICKSHAW_LANE[a.dir], speed: +a.speed.toFixed(2), clip: a.cur, mode: a.mode, vis: a.root.visible })),
           ...sim.standers.map((a) => ({ id: a.c.id, model: a.c.model, x: a.x, z: a.z, clip: a.cur, look: +a.look.toFixed(2), vis: a.root.visible }))],
+        // foot lock on/off (comparisons) and a probe of a walker's ankles (world) and the clip's planted flags
+        footLock: (on: boolean) => { dev.footLock = on; for (const w of sim.walkers) if (w.feet) resetFeet(w.feet) },
+        probe: (id: string) => {
+          const w = sim.walkers.find((a) => a.c.id === id)
+          if (!w?.feet) return null
+          const p = w.feet.legs.map((l) => l.foot.getWorldPosition(new Vector3()).toArray().map((v) => +v.toFixed(4)))
+          const b = w.feet.legs.map((l) => (l.foot.children[0] ?? l.foot).getWorldPosition(new Vector3()).toArray().map((v) => +v.toFixed(4)))
+          return { clip: w.cur, x: +w.x.toFixed(3), z: +w.z.toFixed(3), yaw: +w.yaw.toFixed(3), speed: +w.speed.toFixed(3), bank: +w.bank.toFixed(3), contact: contactsOf(w), feet: p, balls: b }
+        },
         place: (id: string, x: number, z?: number, dir?: 1 | -1) => {
-          const w = sim.walkers.find((a) => a.c.id === id); if (w) { w.x = x; if (z !== undefined) w.z = z; if (dir) { w.dir = dir; w.yaw = dir === 1 ? Math.PI / 2 : -Math.PI / 2 } }
+          const w = sim.walkers.find((a) => a.c.id === id); if (w) { if (w.feet) resetFeet(w.feet); w.x = x; if (z !== undefined) w.z = z; if (dir) { w.dir = dir; w.yaw = dir === 1 ? Math.PI / 2 : -Math.PI / 2 } }
           const r = sim.ricks.find((a) => a.c.id === id); if (r) { r.x = x; if (dir) r.dir = dir }
         },
       }
@@ -238,19 +279,33 @@ export default function Population() {
       sphere.radius = (isR ? 2.6 : 1.4) + (d < SHADOW_OFF ? 1.6 : 0)
       const vis = d < SHOW_DIST && frustum.intersectsSphere(sphere)
       a.root.visible = vis
-      if (!vis) { a.acc += dt; continue }
+      if (!vis) {
+        a.acc += dt
+        // out of view the clip isn't sampled: forget the pins, they re-plant when the walker is seen again
+        if ('feet' in a && (a as WalkerA).feet?.active) resetFeet((a as WalkerA).feet!)
+        continue
+      }
       setLod(a, d)
       if ('passenger' in a && a.passenger) setLod(a.passenger, d)
-      const every = d < 16 ? 1 : d < 28 ? 2 : 3
+      const every = d < FEET_NEAR ? 1 : d < 28 ? 2 : 3
       a.acc += dt
+      const feet = 'feet' in a ? (a as WalkerA).feet : null
+      if (feet && feet.active && d >= FEET_NEAR) resetFeet(feet)
       if ((sim.frame + a.tick) % every === 0) {
-        // the mixer may skip writing an unchanged value, so restore the head before sampling, keep the
-        // sampled pose, and put the look on top of it (never compounding)
+        // the mixer may skip writing an unchanged value, so restore the head (and the IK'd legs) before
+        // sampling, keep the sampled pose, and put the look / foot lock on top of it (never compounding)
         const st = 'headBase' in a ? (a as StandA) : null
         if (st?.head) st.head.quaternion.copy(st.headBase)
+        if (feet) restoreFeet(feet)
         a.mixer.update(a.acc)
         if (st?.head) st.headBase.copy(st.head.quaternion)
         if ('passenger' in a && a.passenger) a.passenger.mixer.update(a.acc)
+        // planted feet stay where they landed while the walker turns, slows or stops
+        if (feet && d < FEET_NEAR && dev.footLock) {
+          const w = a as WalkerA, act = w.actions[w.clip]
+          const ground = act && act.isRunning() ? (w.v / w.root.scale.x) * act.timeScale * act.getEffectiveWeight() : 0
+          lockFeet(feet, w.model, contactsOf(w), a.acc, ground)
+        }
         a.acc = 0
         // the head turn goes on top of the freshly sampled pose (never accumulated across frames)
         if ('head' in a && a.head && a.look > 0.01) lookAt(a, camera.position)
@@ -273,7 +328,7 @@ export default function Population() {
 }
 
 // ------------------------------------------------------------------------------------------------ walkers
-const LOOK = 2.6 // how far ahead a walker plans
+const LOOK = 3.4 // how far ahead a walker plans (the player walks at 2.1 m/s, so closing speeds reach ~3.5 m/s)
 const IV: { lo: number; hi: number; ahead: number }[] = [] // blocked z-intervals ahead (reused every call)
 let ivN = 0
 function block(a: WalkerA, x0: number, x1: number, lo: number, hi: number) {
@@ -350,7 +405,9 @@ function stepWalker(a: WalkerA, dt: number, all: WalkerA[], statics: Circle[], p
   const dz = Math.max(-k, Math.min(k, (target - a.z) * (edging ? 4 : 1.6)))
   const wantYaw = a.speed > 0 || want > 0 ? Math.atan2(a.dir, dz) : a.yaw
   const dy = wrapAngle(wantYaw - a.yaw)
-  a.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 2.4 * dt)
+  // turn rate: a walking person turns on an arc (≈0.75 m radius at 1.2 m/s), not on the spot; edging round
+  // someone turns faster
+  a.yaw += Math.sign(dy) * Math.min(Math.abs(dy), (edging ? 2.4 : 1.6) * dt)
   if (a.speed > 0) {
     const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt
     // never walk into the player or another walker; moving sideways away from them is always allowed
@@ -364,8 +421,15 @@ function stepWalker(a: WalkerA, dt: number, all: WalkerA[], statics: Circle[], p
     }
     if (ok) { a.x = nx; a.z = nz } else a.speed = 0
   }
-  if (a.speed > 0) play(a, 'Walk', 0.22, a.speed / a.v)
+  // starting from a stand: begin on a passing step (one foot under the body, the other swinging through), not
+  // with the legs scissored apart
+  if (a.speed > 0) play(a, a.clip, 0.22, a.speed / a.v, false, false, a.cur === a.clip ? undefined : (Math.random() < 0.5 ? 0.22 : 0.72) + Math.random() * 0.06)
   else play(a, 'Idle', 0.3)
+  // lean into the turn (centripetal: tan θ = v ω / g), eased
+  const yawRate = dt > 0 ? wrapAngle(a.yaw - a.root.rotation.y) / dt : 0
+  const bankWant = Math.max(-0.12, Math.min(0.12, -(a.speed * yawRate) / 9.8))
+  a.bank += (bankWant - a.bank) * Math.min(1, dt * 6)
+  a.model.rotation.z = a.bank
   a.z = Math.max(zMin, Math.min(zMax, a.z))
   a.root.position.set(a.x, groundY(a.z), a.z)
   a.root.rotation.y = a.yaw
@@ -383,14 +447,15 @@ function stepRickshaw(a: RickA, dt: number, all: RickA[], px: number, pz: number
     if (t > -1) d = Math.min(d, Math.max(0, t))
   }
   // hysteresis on the mode so a player hovering at a threshold doesn't make him stutter
-  if (a.mode === 'pull') { if (d < 5.5) a.mode = 'walk'; if (d < 2.4) a.mode = 'stop' }
-  else if (a.mode === 'walk') { if (d < 2.4) a.mode = 'stop'; else if (d > 8) a.mode = 'pull' }
-  else if (d > 3.6) a.mode = 'walk'
+  // (distances sized for the brisker pulls, 2.4 / 1.5 m/s, braking at 1.6 m/s²)
+  if (a.mode === 'pull') { if (d < 7) a.mode = 'walk'; if (d < 2.8) a.mode = 'stop' }
+  else if (a.mode === 'walk') { if (d < 2.8) a.mode = 'stop'; else if (d > 9.5) a.mode = 'pull' }
+  else if (d > 4) a.mode = 'walk'
   const want = a.mode === 'pull' ? a.vPull : a.mode === 'walk' ? a.vWalk : 0
   a.speed += Math.sign(want - a.speed) * Math.min(Math.abs(want - a.speed), 1.6 * dt)
   if (a.speed < 0.3 && want === 0) a.speed = 0
   if (a.speed === 0) play(a, 'PullIdle', 0.3)
-  else if (a.cur === 'Pull' ? a.speed > 1.55 : a.speed > 1.75) play(a, 'Pull', 0.25, a.speed / a.vPull, false, true)
+  else if (a.speed > (a.vPull + a.vWalk) / 2 + (a.cur === 'Pull' ? -0.1 : 0.1)) play(a, 'Pull', 0.25, a.speed / a.vPull, false, true)
   else play(a, 'PullWalk', 0.25, a.speed / a.vWalk, false, true)
   a.x += a.dir * a.speed * dt
   a.angle += (a.speed * dt) / a.wheelR
