@@ -148,6 +148,15 @@ street, a captured cycle per person plus the warping / locking tricks gets most 
 - **Tempo** (Jenny, 28 Oct, "too slow"): walkers 1.07–1.57 m/s (+15–35% over the old street), gowns and the
   girl's skirt ≈ 0.74 m/s (still the slowest), Pull 2.0 → 2.4 m/s, PullWalk 1.25 → 1.5 m/s; re-baked as longer
   *and* quicker steps (`TEMPO`, `TEMPO_EXTRA`, `PULL` in `people_build.py`), so the feet still match the ground.
+- **Run** (for `Story.tsx`: the crowd fleeing the volley): a captured frightened jog on the six crowd models,
+  exported like Walk (`walks.Run = {v, contact}`), played at its captured pace (no TEMPO): jacket_a 02_03
+  (alarmed, arms working) 2.5 m/s, jacket_b and woman_b 16_35 (hers with a shorter stride), the gowns and the
+  girl's skirt 16_36 with a short, low stride (≈ 1.5–1.7 m/s, the cloth limits them); trunk leaning 7–9°
+  forward. The panel solver also samples the shoe's heel (a running foot kicks it up into the back of a gown).
+  Measured: jacket_a 2.51 m/s, jacket_b 2.54, woman_b 1.78, gown_a 1.67, gown_b 1.70, woman_a 1.49; knee 9–110°,
+  planted-foot drift ≤ 1.1 mm; legs through the cloth 0.0 mm, except gown_b's run: 7 mm of trouser at the back
+  hem on one frame of the kick. (Runs have ~56% flight: the pelvis height averages only the frames with a foot
+  down, and runs pass `min_cycle=0.5`; walks keep the 0.75 s cycle floor.)
 - Pullers keep their hand-keyed Pull / PullWalk (no rickshaw mocap exists), with the step width brought in
   to ≈ 13 cm, a pelvic list, exact foot orientation and the stand's feet matching the gait's.
 

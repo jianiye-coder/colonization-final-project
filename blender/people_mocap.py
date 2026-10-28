@@ -20,7 +20,7 @@ ROOT = os.path.dirname(HERE)
 DIR = os.path.join(ROOT, "assets-src", "mocap", "cmu")
 URL = "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/{s:03d}/{c}.bvh"
 # the clips the crowd uses (people_build.MOCAP), committed in assets-src/mocap/cmu/
-USED = ("07_01", "39_01", "16_15", "35_01", "82_09", "82_11", "142_13")
+USED = ("07_01", "39_01", "16_15", "35_01", "82_09", "82_11", "142_13", "02_03", "16_35", "16_36")
 # candidates looked at for the crowd (CMU index descriptions); `fetch all` downloads them for `info`
 CLIPS = {
     "35_01": "walk", "35_02": "walk", "07_01": "walk", "07_04": "slow walk", "07_12": "brisk walk", "08_01": "walk",
@@ -28,6 +28,9 @@ CLIPS = {
     "82_11": "normal walk forward", "82_14": "walk forward and slow down", "91_10": "SlowWalk", "91_29": "NormalWalk",
     "137_24": "Graceful Lady Walk", "137_29": "Normal Walk", "137_33": "Old Man Walk", "142_13": "Relaxed",
     "142_07": "Elderlyman", "142_19": "Shy", "39_01": "walk", "120_19": "Walk slow", "120_20": "Walk",
+    # runs (Story.tsx: the crowd fleeing the volley)
+    "35_17": "run/jog", "35_18": "run/jog", "35_22": "run/jog", "16_35": "run/jog", "16_36": "run/jog", "16_45": "run/jog",
+    "02_03": "run/jog", "09_01": "run", "113_07": "Run", "127_03": "Run", "127_06": "Run",
 }
 B2M = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)  # bvh -> mpfb axes (a rotation, det +1)
 
@@ -174,7 +177,7 @@ def strikes(b, foot):
     return on
 
 
-def cycle_window(b, margin=0.18):
+def cycle_window(b, margin=0.18, min_cycle=0.75):
     """Choose one left-foot gait cycle (strike to strike) in the steadiest part of the walk, preferring windows
     whose start and end poses match. Returns (f0, f1)."""
     s = strikes(b, "Left")
@@ -182,7 +185,7 @@ def cycle_window(b, margin=0.18):
     fps = 1 / b.dt
     best, cand = None, []
     for a, c in zip(s, s[1:]):
-        if c - a < 0.75 * fps or c - a > 1.6 * fps:
+        if c - a < min_cycle * fps or c - a > 1.6 * fps:  # walks 0.75-1.6 s; runs (~0.6-0.8 s) pass min_cycle=0.5
             continue
         if a < 2:
             continue

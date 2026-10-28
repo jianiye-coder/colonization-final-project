@@ -58,17 +58,24 @@ GAIT = {
 MOCAP = {
     # carter: a brisk working walk; WalkB (for the tinted twin) a different actor
     "jacket_a": {"Walk": dict(src="07_01", lean=4.0, arm=0.8, abduct=12.0, cadence=0.95),
-                 "WalkB": dict(src="39_01", lean=3.0, arm=0.75, abduct=12.0, cadence=0.9, step=0.11)},
+                 "WalkB": dict(src="39_01", lean=3.0, arm=0.75, abduct=12.0, cadence=0.9, step=0.11),
+                 # Run (Story.tsx: the crowd fleeing the volley): a frightened jog, arms working, leaning in
+                 "Run": dict(min_cycle=0.5, src="02_03", lean=9.0, head=-1.0, arm=0.95, abduct=14.0, step=0.11)},
     "jacket_b": {"Walk": dict(src="16_15", lean=3.0, arm=1.0, abduct=12.0),
-                 "WalkB": dict(src="35_01", lean=4.0, arm=0.8, abduct=12.0, stride=0.85, cadence=0.92)},
+                 "WalkB": dict(src="35_01", lean=4.0, arm=0.8, abduct=12.0, stride=0.85, cadence=0.92),
+                 "Run": dict(min_cycle=0.5, src="16_35", lean=9.0, head=-1.0, arm=1.0, abduct=14.0, step=0.11)},
     "western_a": {"Walk": dict(src="35_01", lean=2.0, arm=1.0, abduct=10.0, cadence=0.93)},
     "western_b": {"Walk": dict(src="82_09", lean=1.0, arm=0.9, abduct=11.0, step=0.10)},
     # long gowns: short, low steps, restrained hips; the cloth hangs from skirt panels (people_lib.skirt(panels=))
-    "gown_a": {"Walk": dict(src="82_11", stride=0.7, lift=0.6, abduct=13.0, step=0.10, lean=1.0, trunk=0.7)},
+    "gown_a": {"Walk": dict(src="82_11", stride=0.7, lift=0.6, abduct=13.0, step=0.10, lean=1.0, trunk=0.7),
+               "Run": dict(min_cycle=0.5, src="16_36", stride=0.66, lift=0.62, abduct=15.0, step=0.11, lean=8.0, head=-1.0, trunk=0.8)},
     "gown_b": {"Walk": dict(src="82_11", stride=0.7, lift=0.6, abduct=13.0, step=0.10, lean=1.0, trunk=0.7),
-               "WalkB": dict(src="142_13", stride=0.72, lift=0.6, abduct=13.0, step=0.10, lean=2.0, trunk=0.7, cadence=1.2)},
-    "woman_a": {"Walk": dict(src="142_13", stride=0.8, lift=0.6, step=0.07, cadence=1.25, lean=1.0, arm=0.8, abduct=12.0)},
-    "woman_b": {"Walk": dict(src="82_11", stride=0.9, step=0.08, lean=2.0, arm=0.85, abduct=12.0)},
+               "WalkB": dict(src="142_13", stride=0.72, lift=0.6, abduct=13.0, step=0.10, lean=2.0, trunk=0.7, cadence=1.2),
+               "Run": dict(min_cycle=0.5, src="16_36", stride=0.66, lift=0.62, abduct=15.0, step=0.11, lean=8.0, head=-1.0, trunk=0.8)},
+    "woman_a": {"Walk": dict(src="142_13", stride=0.8, lift=0.6, step=0.07, cadence=1.25, lean=1.0, arm=0.8, abduct=12.0),
+                "Run": dict(min_cycle=0.5, src="16_36", stride=0.72, lift=0.8, step=0.08, lean=7.0, head=-1.0, arm=0.85, abduct=13.0, trunk=0.85)},
+    "woman_b": {"Walk": dict(src="82_11", stride=0.9, step=0.08, lean=2.0, arm=0.85, abduct=12.0),
+                "Run": dict(min_cycle=0.5, src="16_35", stride=0.85, step=0.09, lean=8.0, head=-1.0, arm=0.9, abduct=13.0)},
 }
 # Tempo (Jenny, 28 Oct: the street felt slow): everyone a little brisker, re-baked so the planted feet still move with
 # the ground. A faster walk is longer steps *and* quicker ones (v = stride x cadence), so split the increase between
@@ -81,7 +88,9 @@ for _name, _clips in MOCAP.items():
     _st, _ca = TEMPO["robe" if _name.startswith("gown") or _name == "woman_a" else "walk"]
     _x = math.sqrt(TEMPO_EXTRA.get(_name, 1.0))
     _st, _ca = _st * _x, _ca * _x
-    for _kw in _clips.values():
+    for _cn, _kw in _clips.items():
+        if _cn == "Run":
+            continue  # runs play at their captured pace
         _kw["stride"] = round(_kw.get("stride", 1.0) * _st, 4)
         _kw["cadence"] = round(_kw.get("cadence", 1.0) * _ca, 4)
 PROC = "--gait=proc" in argv

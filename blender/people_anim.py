@@ -182,6 +182,12 @@ class Poser:
                 p = self.head(bn).lerp(self.tail(bn), t)
                 p0 = B[bn].head_local.lerp(B[bn].tail_local, t)  # the same sample in the rest pose
                 pts.append((T @ p, rad, p0))
+            # the heel of the shoe sticks out behind the ankle (the foot bone runs ankle -> ball): it is what pokes
+            # through the back of a gown when a running foot kicks up
+            fb = f"foot_{s}"
+            ph = self.head(fb) + (self.head(fb) - self.tail(fb)) * 0.6
+            ph0 = B[fb].head_local + (B[fb].head_local - B[fb].tail_local) * 0.6
+            pts.append((T @ ph, 0.05, ph0))
         hk = z0 - zk
         out = []
         for k, (d, ax) in enumerate(self.panel_axes):
@@ -228,7 +234,7 @@ class Poser:
                 if need <= dl:
                     continue
                 bl = max(bl, math.asin(min(1.0, need / A)) - math.atan2(dl, Lz))
-            out.append((min(au, math.radians(35)), min(bl, math.radians(40))))
+            out.append((min(au, math.radians(35)), min(bl, math.radians(50))))
         return out
 
     def _ring_r(self, k, z):
@@ -802,13 +808,13 @@ def _pitch_fwd(v):
     return math.degrees(math.atan2(-v[1], v[2]))
 
 
-def mocap_cycle(Z, src, f0=None, f1=None, stride=1.0, cadence=1.0, width=1.0, step=None):
+def mocap_cycle(Z, src, f0=None, f1=None, stride=1.0, cadence=1.0, width=1.0, step=None, min_cycle=0.75):
     """Resample, straighten, loop and scale one captured gait cycle. Returns a dict of per-frame arrays."""
     import numpy as np
     import people_mocap as MC
     b = MC.BVH(MC.path(src))
     if f0 is None:
-        f0, f1 = MC.cycle_window(b)
+        f0, f1 = MC.cycle_window(b, min_cycle=min_cycle)
     dt = b.dt
     T_src = (f1 - f0) * dt
     T = T_src / cadence
@@ -952,11 +958,11 @@ def one_stance(c, gap=5):
 
 
 def clip_mocap(Z, name, src, f0=None, f1=None, stride=1.0, cadence=1.0, width=1.0, step=None, lift=1.0, lean=3.0, head=-3.0, head_keep=0.35, arm=1.0,
-               abduct=11.0, toe_out=5.0, trunk=1.0, heel_max=18.0, toe_min=-40.0, ext_max=0.997, elbow=0.0, curl=16, key_fn=None):
+               abduct=11.0, toe_out=5.0, trunk=1.0, min_cycle=0.75, heel_max=18.0, toe_min=-40.0, ext_max=0.997, elbow=0.0, curl=16, key_fn=None):
     """Bake a retargeted, foot-planted walk cycle into an action. Returns (action, N, info)."""
     import numpy as np
     rig = Z.rig
-    C = mocap_cycle(Z, src, f0, f1, stride, cadence, width, step)
+    C = mocap_cycle(Z, src, f0, f1, stride, cadence, width, step, min_cycle)
     N, v, P = C["N"], C["v"], C["pts"]
     if trunk != 1.0:
         # restrained hips and trunk (gowns): scale each rotation's swing about its cycle mean
@@ -1080,8 +1086,10 @@ def clip_mocap(Z, name, src, f0=None, f1=None, stride=1.0, cadence=1.0, width=1.
     for f in range(N):
         w, hips = H[f]
         st = [zroom(hips[s], feet[s]["ank"][f], min(ext[s][f], ext_max), sum(Z.L[s])) for s in "lr" if feet[s]["pins"][f]]
-        es.append(min(st) if st else 0.0)
-    shift = sum(es) / N
+        if st:
+            es.append(min(st))
+    # (averaged over the frames with a foot down: a run spends half its cycle in the air)
+    shift = sum(es) / max(1, len(es))
     # a stance leg that can't reach at that height rolls further onto the ball (trailing foot) or lifts its toes
     # (leading heel) before the pelvis is lowered: the pivot stays pinned, so the foot never slides
     for f in range(N):
