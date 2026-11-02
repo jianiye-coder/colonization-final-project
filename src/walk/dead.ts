@@ -7,7 +7,6 @@ export const THE_DEAD: {
   text: string[]
   names: { zh: string; en: string; who: string }[]
   namesNote: string
-  coda: string
   source: string
 } = {
   photo: {
@@ -37,6 +36,5 @@ export const THE_DEAD: {
     { zh: '徐落逢', en: 'Xu Luofeng', who: 'trader in foreign goods' },
   ],
   namesNote: 'Names as in the later standard list. The 1925 student union list has eleven of them, with some spelled differently.',
-  coda: 'Chen Liang and Zhou Desheng are invented. These people were not.',
   source: 'C. W. Rigby, The May 30 Movement (ANU Press, 1980); 東方雜誌 五卅事件臨時增刊 (July 1925); 上海青年志.',
 }

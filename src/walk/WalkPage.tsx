@@ -24,7 +24,7 @@ const params = new URLSearchParams(location.search)
 /** Whose day (?as=bhag: Bhag Singh, the constable; otherwise Zhou Desheng, the puller). Set before anything renders. */
 const AS = params.get('as') === 'bhag' ? 'bhag' : 'zhou'
 story.as = AS
-const WHO = AS === 'bhag' ? { name: 'Bhag Singh', role: 'constable 63, Shanghai Municipal Police' } : { name: 'Zhou Desheng', role: 'rickshaw puller' }
+const WHO = AS === 'bhag' ? { name: 'Bhag Singh', role: 'constable 263, Shanghai Municipal Police' } : { name: 'Zhou Desheng', role: 'rickshaw puller' }
 const GUIDE_KEY = 'ws-walk-guide-done'
 export const STORY_KEY = 'ws-story' // what you did, for the record page: { as, noon, act, bhag }
 
@@ -73,6 +73,7 @@ export default function WalkPage() {
   const coachHeld = useRef(false); coachHeld.current = held || stage !== 'morning' // the coaching clock stops while you're not walking
   const go = useCallback((s: Stage) => { story.stage = s; story.t = 0; setStage(s) }, [])
   const heldRef = useRef(held); heldRef.current = held
+  const introRef = useRef(intro); introRef.current = intro
   // every timer in the day's sequence is cleared if you leave mid-way (they write shared state)
   const timers = useRef<number[]>([])
   const later = useCallback((fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)) }, [])
@@ -102,7 +103,8 @@ export default function WalkPage() {
       setLocked(fp.locked)
       setStage(story.stage) // Story.tsx moves the stage on by itself at the corner and at the gate
       // Esc in the crowd: the afternoon waits for you (the timed lines, the gate)
-      story.paused = !fp.locked && !heldRef.current && (story.stage === 'afternoon' || story.stage === 'gate') && !params.has('nopause')
+      // and Bhag Singh's morning waits until you are actually at your post (past the opening, the pointer locked)
+      story.paused = !params.has('nopause') && ((!fp.locked && !heldRef.current && (story.stage === 'afternoon' || story.stage === 'gate')) || (story.stage === 'post' && (introRef.current || !fp.locked)))
       if (fp.locked) setEntered(true)
       // coaching: each step completes when you've done it, counted only while you're actually in the street
       const g = progress.current
@@ -179,13 +181,13 @@ export default function WalkPage() {
       story.bhag.noon = beatId.slice(5) as BhagNoon
       fadeThen(900, () => { chen.state = 'gone'; setCard(true) })
     } else if (beatId === 'bhag.after') fadeThen(1400, () => { setBeatId('bhag.statement'); setLine(0) }, 'Evening.')
-    else if (beatId.startsWith('signed.')) finish()
+    else if (beatId.startsWith('signed.')) fadeThen(1200, toPhoto) // from the charge room straight to the photograph (no grey street in between)
     else if (beatId.startsWith('noon.')) {
       story.noon = beatId.slice(5) as Noon
       fadeThen(900, () => { chen.state = 'gone'; setCard(true) }) // the card covers the street until you go on
     } else if (beatId === 'after.flee') finishFlee()
     else if (beatId.startsWith('after.')) finish()
-  }, [beat, beatId, line, startPull, fadeThen, finish, finishFlee])
+  }, [beat, beatId, line, startPull, fadeThen, finish, finishFlee, toPhoto])
 
   const choose = useCallback((next: string) => {
     const group = beatId?.startsWith('noon.') ? 'noon.' : beatId?.startsWith('after.') ? 'after.' : beatId?.startsWith('bhag.') ? 'bhag.' : ''
@@ -264,7 +266,7 @@ export default function WalkPage() {
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
         <Suspense fallback={null}><Story onEvent={onStory} /></Suspense>
-        <FirstPerson paused={held} lockMove={AS === 'bhag' && ['afternoon', 'gate', 'volley', 'after'].includes(stage)} />
+        <FirstPerson paused={held} lockMove={AS === 'bhag' && ['post', 'afternoon', 'gate', 'volley', 'after'].includes(stage)} />
         <SignReader onLook={onLook} onRead={onRead} paused={held} />
         {params.get('debug') !== 'nofx' && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
@@ -331,7 +333,7 @@ export default function WalkPage() {
           </dl>
         </aside>
       )}
-      {!held && locked && (stage === 'morning' || stage === 'post') && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
+      {!held && locked && stage === 'morning' && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
 
       {near && !held && <div className="walk__prompt"><kbd>E</kbd> Speak to him</div>}
       {!near && locked && !held && signLook && signLook !== signRead?.id && <div className="walk__prompt walk__prompt--sign">Click to read the sign</div>}
@@ -348,7 +350,7 @@ export default function WalkPage() {
           {(beatId !== 'bhag.statement' || line >= 2) && (
             <div className="walk__paper">
               <p>{STATEMENT_TEXT}</p>
-              <p className="walk__sigline">{beatId === 'signed.sign' ? <><span className="walk__gurmukhi">ਭਾਗ ਸਿੰਘ</span> BHAG SINGH</> : beatId === 'signed.refuse' ? <i>Declined to sign. To be charged with neglect of duty. J.R.</i> : 'Signed: ____________________'}</p>
+              <p className="walk__sigline">{beatId === 'signed.sign' ? <><span className="walk__gurmukhi">ਭਾਗ ਸਿੰਘ</span> BHAG SINGH</> : beatId === 'signed.refuse' ? <i>Declined to sign. To be charged with disobedience of orders. J.R.</i> : 'Signed: ____________________'}</p>
             </div>
           )}
         </div>
@@ -406,7 +408,7 @@ function Aftermath() {
             <ul className="walk__names">{THE_DEAD.names.map((n) => <li key={n.en}><b>{n.zh}</b> {n.en}<span>{n.who}</span></li>)}</ul>
           )}
           <p className="walk__deadnote">{THE_DEAD.namesNote}</p>
-          <p className="walk__deadp walk__coda">{WHO.name} and Chen Liang are invented. These people were not.</p>
+          <p className="walk__deadp walk__coda">{AS === 'bhag' ? 'Bhag Singh, Sergeant Rowe and Chen Liang are invented.' : 'Zhou Desheng and Chen Liang are invented.'} These people were not.</p>
           <p className="walk__deadsrc">{THE_DEAD.source}</p>
           <a className="intro__next walk__torecord" href="#/record">Read what was written about that afternoon →</a>
         </section>

@@ -10,8 +10,8 @@ export default function Select() {
   // first person for the lives that have it (Zhou Desheng, Bhag Singh); the merchant still opens the older diorama
   const enter = (id: CharId) => {
     start(id)
-    if (id === 'C3') location.href = '/?as=bhag#/walk' // a full load: whose day it is is read from the URL once
-    else location.href = id === 'C2' ? '/#/walk' : '/#/diorama'
+    if (id === 'C3') location.href = '?as=bhag#/walk' // a full load: whose day it is is read from the URL once
+    else location.href = location.pathname + (id === 'C2' ? '#/walk' : '#/diorama')
   }
   const n = Object.keys(completed).length
 

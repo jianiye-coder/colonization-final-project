@@ -16,15 +16,15 @@ export const BHAG_INTRO = {
   title: 'You are Bhag Singh',
   credit: 'Nanking Road looking west, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
   body: [
-    { text: 'You are a constable of the Shanghai Municipal Police, number 63. You came from a village near Amritsar four years ago, after the army. Most of your pay goes home to the Punjab.', tag: 'fiction' as const },
-    { text: 'The Settlement police had recruited Sikh constables from the Punjab since 1884. They were paid more than Chinese constables and less than European ones, and they did not command European officers.', tag: 'fact' as const },
+    { text: 'You are a constable of the Shanghai Municipal Police, number 263. You came from a village near Amritsar four years ago, after the army. Most of your pay goes home to the Punjab.', tag: 'fiction' as const },
+    { text: 'The Settlement police had employed Sikh constables since 1884, most of them recruited directly from the Punjab. They were paid more than Chinese constables and less than European ones, and no Indian, whatever his rank, gave orders to a European.', tag: 'fact' as const },
     { text: 'Later today you will live this same afternoon again as two other people on this street. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' as const },
   ],
 }
 
 /** Morning at the corner (timed lines; the sergeant shouts from across the road). */
 export const POST_CUES: Cue[] = [
-  { at: 1.5, who: 'Sergeant Rowe', text: '(from across the road) Sixty-three! Every ricsha that comes past, look under the seat. Handbills. Anything printed.' },
+  { at: 1.5, who: 'Sergeant Rowe', text: '(from across the road) Two-six-three! Every ricsha that comes past, look under the seat. Handbills. Anything printed.' },
   { at: 8, who: '', text: 'Your Shanghainese is twenty words long: stop, get down, where to, go. It is enough for this.' },
   { at: 15, who: '', text: 'An old woman with a basket of eggs. Under her cushion, a towel. You wave her on. Across the road the sergeant nods.' },
 ]
@@ -84,11 +84,11 @@ export const LINE_CUES: Cue[] = [
   { at: 2, who: '', text: 'From the gateway the street is a wall of faces. The students are at the front.' },
   { at: 8, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
   { at: 15, who: '', text: 'It is the student from the rickshaw. He sees you in the line. He does not stop speaking.' },
-  { at: 21, who: '', text: 'Someone near the front shouts 紅頭阿三 at you: “red-headed number three,” what Shanghai calls the Indian constables. It is not the first time today.' },
+  { at: 21, who: '', text: 'Someone near the front shouts 紅頭阿三 at you: “red-head Ah San,” red for the turban. It is what Shanghai calls the Indian constables, and not kindly. It is not the first time today.' },
   { at: 27, who: '', text: 'The crowd presses toward the gate.' },
 ]
 export const LINE_GATE_CUES: Cue[] = [
-  { at: 1, who: '', text: 'The inspector beside you shouts, in English and then in Shanghainese. Afterwards he will testify that it was: “Stop! If you do not stop I will shoot!”' },
+  { at: 1, who: '', text: 'The inspector beside you shouts. You catch 停, stop. Afterwards he will testify that he shouted, in Shanghainese: “Stop! If you do not stop, I will shoot!”' },
 ]
 export const ORDER: Beat = {
   lines: [{ who: '', text: 'Seconds later, he gives the order to fire.', tag: 'fact' }],
@@ -111,11 +111,11 @@ export const BHAG_AFTER = (fire: BhagFire): Beat => ({
 })
 
 /** The statement (evening, the charge room): typed in English by the sergeant; the same words whatever you did. */
-export const STATEMENT_TEXT = 'STATEMENT OF P.C. 63 BHAG SINGH (SIKH). I was in the line at the gate at about 3.37 p.m. The mob attempted to rush the station. When the order was given I fired one round.'
+export const STATEMENT_TEXT = 'STATEMENT OF P.C. 263 BHAG SINGH (SIKH). I was in the line at the gate at about 3.37 p.m. The mob attempted to rush the station. When the order was given I fired one round.'
 export const BHAG_STATEMENT = (fire: BhagFire): Beat => ({
   lines: [
     { who: '', text: 'Evening, in the charge room. Sergeant Rowe puts a typed sheet in front of you, and a pen beside it.', tag: 'fiction' },
-    { who: 'Sergeant Rowe', text: 'Your statement, Sixty-three. Sign at the bottom.', tag: 'fiction' },
+    { who: 'Sergeant Rowe', text: 'Your statement, Two-six-three. Sign at the bottom.', tag: 'fiction' },
     { who: 'The statement', text: STATEMENT_TEXT, tag: 'fiction' },
     fire === 'fire'
       ? { who: '', text: 'You did not see anyone rush the gate. You saw a student speaking. You read English slowly, but you can read “mob.”', tag: 'fiction' }
@@ -136,7 +136,7 @@ export const BHAG_SIGNED: Record<BhagSign, Beat> = {
   },
   refuse: {
     lines: [
-      { who: '', text: 'Rowe looks at you for a long time. Then he writes across the bottom of the sheet: Declined to sign. To be charged with neglect of duty.', tag: 'fiction' },
+      { who: '', text: 'Rowe looks at you for a long time. Then he writes across the bottom of the sheet: Declined to sign. To be charged with disobedience of orders.', tag: 'fiction' },
       { who: '', text: 'The statement goes into the file anyway.', tag: 'fiction' },
     ],
     end: true,

@@ -17,11 +17,11 @@ export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { 
 const CROWD_MODELS = ['jacket_a', 'jacket_b', 'gown_b', 'woman_a', 'woman_b'] as const
 const MODELS = ['puller_a', 'sikh', 'constable', ...CROWD_MODELS]
 const CROWD_N = 26
-/** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
 /** Bhag Singh's place in the line (?as=bhag): the fourth Sikh constable from the west is you. */
 export const BHAG_SPOT = 3
 const NPC_CART = { from: 3, to: 21.2, z: -3.1 } // Bhag's morning: Zhou's rickshaw comes up the eastbound lane to the corner
 const ROWE = { x: 19.5, z: 6.4 } // the sergeant, across the road and a little west, where you can see him
+/** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
 const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i < 4 ? 'sikh' : 'constable' }))
 const PARK = { x: 1.0, z: -4.25, yaw: Math.PI / 2 } // your rickshaw at the kerb in the afternoon, facing east
 const TRAIL = 1.7 // hitch (you) to axle, m
@@ -182,8 +182,9 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const g = group.current!
     g.add(sim.cart.root, sim.cop.root, sim.rowe.root, ...sim.line.map((r) => r.root))
     // the rifle in your own hands (Bhag Singh): a child of the camera, so it moves with your look
+    const rifle = fpRifle.current // the ref is detached by the time the cleanup runs
     scene.add(camera)
-    if (fpRifle.current) camera.add(fpRifle.current)
+    if (rifle) camera.add(rifle)
     // rifles (one instanced draw call): butt by the right foot, muzzle at the shoulder
     if (rifles.current) {
       const m = new Matrix4()
@@ -203,7 +204,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     for (const a of sim.agents) g.add(a.root)
     return () => {
       g.clear(); crowd.circles = []; crowd.boxes = []; story.solids = []
-      if (fpRifle.current) camera.remove(fpRifle.current)
+      if (rifle) camera.remove(rifle)
+      scene.remove(camera)
       for (const r of [sim.cart, sim.cop, sim.rowe, ...sim.line, ...sim.agents]) {
         r.mixer.stopAllAction()
         r.model.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose() }) // bone textures
@@ -211,7 +213,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
   }, [sim])
 
-  const fired = useRef({ stage: '', cues: 0, choice: false, after: false, volley: false, crowdOn: false, pulling: false, npcAt: false, wheel: 0 })
+  const fired = useRef({ stage: '', cues: 0, choice: false, after: false, volley: false, crowdOn: false, pulling: false, npcAt: false, npcGo: false, pose: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), q: new Quaternion() }), [])
 
   useFrame((_, rawDt) => {
@@ -252,7 +254,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       cart.root.rotation.y = Math.PI / 2
       const moving = x < NPC_CART.to
       play(cart, moving ? 'PullWalk' : 'PullIdle', 0.3, 1)
-      if (chen.state === 'gone') chen.state = 'ride'
+      if (!f.npcGo) { f.npcGo = true; chen.state = 'ride' } // once: after the noon beat he gets down
       if (!moving && !f.npcAt) { f.npcAt = true; ev.current({ kind: 'checkpoint' }) }
     } else if (parked) {
       cart.root.position.set(PARK.x, 0, PARK.z)
@@ -262,7 +264,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
     if (cart.root.visible) {
       cart.mixer.update(dt)
-      if (sim.pelvis) sim.pelvis.scale.setScalar(pulling ? 1e-4 : 1) // fold the puller away when you are the puller
+      if (sim.pelvis) sim.pelvis.scale.setScalar(npc ? 1 : 1e-4) // the puller shows only when it's someone else (Bhag's morning); folded when you pull or have left the cart
       for (const w of sim.wheels) w.bone.quaternion.copy(w.rest).multiply(tmp.q.setFromAxisAngle(w.axis, sim.angle))
       cart.root.updateMatrixWorld(true)
       story.cart.seat.copy(sim.seat).applyMatrix4(cart.root.matrixWorld)
@@ -327,20 +329,21 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       const g = fpRifle.current
       g.visible = bhag && afternoon
       if (g.visible) {
-        const down = st === 'after' || (st === 'volley' && story.bhag.fire === 'lower') ? 1 : 0
+        const down = st === 'volley' && (story.bhag.fire === 'lower' || t >= 9) ? 1 : 0 // lowered, or grounded once it is over
         const aim = st === 'volley' && story.bhag.fire === 'fire' && t > 1.2 && t < 9 ? 1 : 0
-        f.wheel += ((aim ? 1 : -down) - f.wheel) * Math.min(1, dt * 3)
+        f.pose += ((aim ? 1 : -down) - f.pose) * Math.min(1, dt * 3)
         const kick = st === 'volley' && story.bhag.fire === 'fire' ? Math.max(0, 1 - Math.abs(t - 2.05) * 8) : 0
-        const up = Math.max(0, f.wheel), dn = Math.max(0, -f.wheel)
+        const up = Math.max(0, f.pose), dn = Math.max(0, -f.pose)
         g.position.set(0.36 - 0.24 * up, -0.6 + 0.3 * up - 0.35 * dn, -0.95 + 0.25 * up + 0.06 * kick)
         g.rotation.set(1.15 - 1.15 * up + 0.45 * dn + 0.18 * kick, 0.25 - 0.22 * up, 0.8 - 0.78 * up)
       }
     }
 
     // ---------- the line at the gate
-    for (const [i, r] of sim.line.entries()) {
+    for (let i = 0; i < sim.line.length; i++) {
+      const r = sim.line[i]
       r.root.visible = afternoon && !(bhag && i === BHAG_SPOT)
-      if (!afternoon) continue
+      if (!r.root.visible) continue
       r.mixer.update(dt)
       lod(r, r.root.position.distanceTo(camera.position))
     }

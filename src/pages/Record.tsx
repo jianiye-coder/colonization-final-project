@@ -7,12 +7,12 @@ function played(): Played {
   try {
     const s = JSON.parse(localStorage.getItem('ws-story') ?? 'null')
     const act = ACTS.some((a) => a.id === s?.act) ? (s.act as Act) : null
-    const noon = s?.noon && s.noon in NOON_MEMORY ? (s.noon as Noon) : null
+    const noon = typeof s?.noon === 'string' && Object.hasOwn(NOON_MEMORY, s.noon) ? (s.noon as Noon) : null
     const b = s?.bhag
     const bhag: BhagDay | null = s?.as === 'bhag' && b ? {
-      noon: b.noon in BHAG_MEMORY.noon ? b.noon : null,
+      noon: typeof b.noon === 'string' && Object.hasOwn(BHAG_MEMORY.noon, b.noon) ? b.noon : null,
       fire: b.fire === 'fire' || b.fire === 'lower' ? b.fire : null,
-      sign: b.sign in BHAG_MEMORY.sign ? b.sign : null,
+      sign: typeof b.sign === 'string' && Object.hasOwn(BHAG_MEMORY.sign, b.sign) ? b.sign : null,
     } : null
     return { as: bhag ? 'bhag' : 'zhou', noon, act, bhag }
   } catch { return { as: 'zhou', noon: null, act: null, bhag: null } }
@@ -152,8 +152,9 @@ export default function Record() {
         <p className="rec__last">This game is a record too. It was written in English, a century later, by people who were not there. Read it the way you have just read the other three.</p>
         <div className="ending__links">
           {isBhag
-            ? <a className="btn btn--ink" href="/#/walk">Live the same afternoon as Zhou Desheng, the puller →</a>
-            : <a className="btn btn--ink" href="/?as=bhag#/walk">Live the same afternoon as Bhag Singh, the constable →</a>}
+            ? <a className="btn btn--ink" href={location.pathname + '#/walk'}>Live the same afternoon as Zhou Desheng, the puller →</a>
+            : <a className="btn btn--ink" href="?as=bhag#/walk">Live the same afternoon as Bhag Singh, the constable →</a>}
+          <a className="btn" href={isBhag ? '?as=bhag#/walk' : location.pathname + '#/walk'}>Play this day again</a>
           <a className="btn" href="#/sources">Sources</a>
         </div>
       </section>

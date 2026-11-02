@@ -76,8 +76,8 @@ export type Rec = {
 
 const police = (act: Act, noon?: Noon | null, bhag?: BhagDay | null): Para[] => [
   { text: 'Subject: Disturbance outside the Station; firing by Police.' },
-  ...(bhag?.noon === 'search' ? [{ text: '12.10 p.m., Chekiang Road. Seditious handbills found under the seat of [[zhou|ricsha licence No. 4127]] by [[bhag|P.C. 63 (Sikh)]]; confiscated by Sergt. Rowe. [[chen|Passenger (student) sent home; name not taken.]]' }] : []),
-  ...(bhag?.noon === 'name' ? [{ text: '12.10 p.m., Chekiang Road. [[zhou|Ricsha licence No. 4127]] stopped by [[bhag|P.C. 63 (Sikh)]]. [[chen|Passenger: Chen Liang, student, Shanghai University (in the constable’s notebook).]]' }] : []),
+  ...(bhag?.noon === 'search' ? [{ text: '12.10 p.m., Chekiang Road. Seditious handbills found under the seat of [[zhou|ricsha licence No. 4127]] by [[bhag|P.C. 263 (Sikh)]]; confiscated by Sergt. Rowe. [[chen|Passenger (student) sent home; name not taken.]]' }] : []),
+  ...(bhag?.noon === 'name' ? [{ text: '12.10 p.m., Chekiang Road. [[zhou|Ricsha licence No. 4127]] stopped by [[bhag|P.C. 263 (Sikh)]]. [[chen|Passenger: Chen Liang, student, Shanghai University (in the constable’s notebook).]]' }] : []),
   ...(noon === 'hand' ? [{ text: '12.10 p.m., Chekiang Road. [[zhou|Ricsha licence No. 4127]] stopped; a bundle of seditious handbills surrendered by the coolie. [[chen|Passenger (student) released; name not taken.]]' }] : []),
   { text: 'At about 3.37 p.m. [[crowd|a crowd estimated at 2,000, incited by students,]] pressed upon the Station gate and attempted to enter. Warning was given in Chinese and in English. The crowd did not disperse and [[fire|the order to fire was given]]. The firing lasted some seconds.' },
   { text: 'Rounds expended: 44. Casualties: [[dead|4 Chinese killed on the spot. Wounded sent to Shantung Road Hospital.]]' },
@@ -87,8 +87,8 @@ const police = (act: Act, noon?: Noon | null, bhag?: BhagDay | null): Para[] => 
       ? { text: 'Coolies and loafers formed a large part of the crowd. [[zhou|Ricsha licence No. 4127 found overturned at the kerb; licence to be checked.]] [[chen|Wounded: not identified.]]' }
       : { text: 'Ricsha traffic had been cleared from the road before the firing. [[chen|Wounded: not identified.]]' },
   bhag?.sign === 'refuse'
-    ? { text: 'Statements attached: P.C. 1182 (Chinese): “I fired when the order was given.” [[bhag|P.C. 63 (Sikh) declined to sign his statement; to be charged with neglect of duty.]] Statements taken in English by Sergt. Rowe.' }
-    : { text: 'Statements attached: [[bhag|P.C. 63 (Sikh)]], P.C. 1182 (Chinese): “I fired when the order was given.” Statements taken in English by Sergt. Rowe.' },
+    ? { text: 'Statements attached: P.C. 1182 (Chinese): “I fired when the order was given.” [[bhag|P.C. 263 (Sikh) declined to sign his statement; to be charged with disobedience of orders.]] Statements taken in English by Sergt. Rowe.' }
+    : { text: 'Statements attached: [[bhag|P.C. 263 (Sikh)]], P.C. 1182 (Chinese): “I fired when the order was given.” Statements taken in English by Sergt. Rowe.' },
 ]
 
 const foreign = (act: Act): Para[] => [
