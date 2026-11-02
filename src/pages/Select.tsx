@@ -7,7 +7,12 @@ export default function Select() {
   const current = useGame((s) => s.charId)
   const start = useGame((s) => s.start)
   // Zhou's day is first person (#/walk); the other two lives still run in the older top-down version
-  const enter = (id: CharId) => { start(id); location.hash = id === 'C2' ? '#/walk' : '#/diorama' }
+  // first person for the lives that have it (Zhou Desheng, Bhag Singh); the merchant still opens the older diorama
+  const enter = (id: CharId) => {
+    start(id)
+    if (id === 'C3') location.href = '/?as=bhag#/walk' // a full load: whose day it is is read from the URL once
+    else location.href = id === 'C2' ? '/#/walk' : '/#/diorama'
+  }
   const n = Object.keys(completed).length
 
   return (

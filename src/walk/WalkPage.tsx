@@ -16,17 +16,25 @@ import Story, { type StoryEvent } from './Story'
 import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage } from './day'
 import { murmur, stopAll, unlockAudio, volley } from './sound'
 import { THE_DEAD } from './dead'
+import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BHAG_STATEMENT, ORDER, STATEMENT_TEXT, type BhagFire, type BhagNoon, type BhagSign } from './bhag'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
 
 const params = new URLSearchParams(location.search)
+/** Whose day (?as=bhag: Bhag Singh, the constable; otherwise Zhou Desheng, the puller). Set before anything renders. */
+const AS = params.get('as') === 'bhag' ? 'bhag' : 'zhou'
+story.as = AS
+const WHO = AS === 'bhag' ? { name: 'Bhag Singh', role: 'constable 63, Shanghai Municipal Police' } : { name: 'Zhou Desheng', role: 'rickshaw puller' }
 const GUIDE_KEY = 'ws-walk-guide-done'
-export const STORY_KEY = 'ws-story' // what Zhou did, for the record page: { noon, act }
+export const STORY_KEY = 'ws-story' // what you did, for the record page: { as, noon, act, bhag }
 
 const prefixed = (p: string, beats: Record<string, Beat>) => Object.fromEntries(Object.entries(beats).map(([k, b]) => [p + k, b]))
-const BEATS: Record<string, Beat> = { ...SCRIPT, ...prefixed('noon.', NOON), ...prefixed('after.', AFTER), gate: GATE_CHOICE }
-const STREET_LIFE: Stage[] = ['morning', 'pull', 'checkpoint'] // the ordinary street; in the afternoon the crowd replaces it
-const HUD_TIME: Record<Stage, string> = { morning: 'Morning', pull: 'Late morning', checkpoint: 'Noon', afternoon: 'Afternoon, 3.15 p.m.', gate: 'Afternoon, 3.35 p.m.', volley: 'Afternoon, 3.37 p.m.', after: 'Afternoon', photo: 'Afternoon' }
+const BEATS: Record<string, Beat> = { ...SCRIPT, ...prefixed('noon.', NOON), ...prefixed('after.', AFTER), gate: GATE_CHOICE, ...prefixed('bhag.', BHAG_NOON), order: ORDER, ...prefixed('signed.', BHAG_SIGNED) }
+/** Beats whose words depend on what you did earlier (Bhag Singh: whether you fired). */
+const beatOf = (id: string): Beat | undefined =>
+  id === 'bhag.after' ? BHAG_AFTER(story.bhag.fire ?? 'fire') : id === 'bhag.statement' ? BHAG_STATEMENT(story.bhag.fire ?? 'fire') : BEATS[id]
+const STREET_LIFE: Stage[] = ['morning', 'pull', 'checkpoint', 'post'] // the ordinary street; in the afternoon the crowd replaces it
+const HUD_TIME: Record<Stage, string> = { post: 'Morning, Chekiang Road corner', morning: 'Morning', pull: 'Late morning', checkpoint: 'Noon', afternoon: 'Afternoon, 3.15 p.m.', gate: 'Afternoon, 3.35 p.m.', volley: 'Afternoon, 3.37 p.m.', after: 'Afternoon', photo: 'Afternoon' }
 
 /** First-visit coaching, one step at a time: look, walk, read a sign; then only the objective stays. */
 type Guide = 'look' | 'walk' | 'read' | 'done'
@@ -58,7 +66,7 @@ export default function WalkPage() {
   const [grey, setGrey] = useState(false)
   const [photo, setPhoto] = useState(false)
   const [gateLeft, setGateLeft] = useState(0)
-  const beat: Beat | null = beatId ? BEATS[beatId] : null
+  const beat: Beat | null = beatId ? beatOf(beatId) ?? null : null
   const inDialogue = !!beat
   const held = inDialogue || intro || card || !!black || photo || grey
   const guideRef = useRef(guide); guideRef.current = guide
@@ -74,6 +82,10 @@ export default function WalkPage() {
 
   useEffect(() => {
     useGame.getState().setPhase('morning'); resetScene(); resetStory(); nav.keys.clear()
+    if (AS === 'bhag') { // on traffic duty at the corner, facing west down Nanking Road
+      fp.pos.set(24, 0, -1.6); fp.yaw = Math.PI / 2; fp.pitch = -0.03
+      chen.state = 'gone'; story.stage = 'post'; setStage('post')
+    }
     progress.current = { yaw: fp.yaw, pitch: fp.pitch, look: 0, from: fp.pos.clone(), since: 0 } // after the reset, not before
     return () => stopAll()
   }, [])
@@ -137,11 +149,12 @@ export default function WalkPage() {
   const startAfternoon = useCallback(() => {
     unlockAudio(); relock()
     setCard(false)
-    fp.pos.set(-1.5, 0, -2.2); fp.yaw = Math.PI / 2; fp.pitch = 0 // in the road, facing west toward the station
+    if (AS === 'bhag') { fp.pos.set(-17.2, 0, -8.0); fp.yaw = Math.PI; fp.pitch = -0.04 } // in the line across the gateway, facing the street
+    else { fp.pos.set(-1.5, 0, -2.2); fp.yaw = Math.PI / 2; fp.pitch = 0 } // in the road, facing west toward the station
     chen.state = 'speak'; go('afternoon')
   }, [go, relock])
   const toPhoto = useCallback(() => {
-    localStorage.setItem(STORY_KEY, JSON.stringify({ noon: story.noon, act: story.act }))
+    localStorage.setItem(STORY_KEY, JSON.stringify({ as: AS, noon: story.noon, act: story.act, bhag: story.bhag }))
     murmur(0, 2); go('photo'); setPhoto(true)
   }, [go])
   const finish = useCallback(() => { // carry / stay: the street greys out, then the photograph
@@ -162,16 +175,23 @@ export default function WalkPage() {
     // end of a scene
     setBeatId(null); setLine(0); chen.talking = false
     if (beatId === 'take') { chen.state = 'attend'; startPull() }
+    else if (beatId === 'bhag.search' || beatId === 'bhag.wave' || beatId === 'bhag.name') {
+      story.bhag.noon = beatId.slice(5) as BhagNoon
+      fadeThen(900, () => { chen.state = 'gone'; setCard(true) })
+    } else if (beatId === 'bhag.after') fadeThen(1400, () => { setBeatId('bhag.statement'); setLine(0) }, 'Evening.')
+    else if (beatId.startsWith('signed.')) finish()
     else if (beatId.startsWith('noon.')) {
       story.noon = beatId.slice(5) as Noon
       fadeThen(900, () => { chen.state = 'gone'; setCard(true) }) // the card covers the street until you go on
     } else if (beatId === 'after.flee') finishFlee()
     else if (beatId.startsWith('after.')) finish()
-  }, [beat, beatId, line, startPull, fadeThen, go, finish, finishFlee])
+  }, [beat, beatId, line, startPull, fadeThen, finish, finishFlee])
 
   const choose = useCallback((next: string) => {
-    const group = beatId?.startsWith('noon.') ? 'noon.' : beatId?.startsWith('after.') ? 'after.' : ''
+    const group = beatId?.startsWith('noon.') ? 'noon.' : beatId?.startsWith('after.') ? 'after.' : beatId?.startsWith('bhag.') ? 'bhag.' : ''
     unlockAudio()
+    if (beatId === 'order') { story.bhag.fire = next as BhagFire; setBeatId(null); setLine(0); go('volley'); relock(); return }
+    if (beatId === 'bhag.statement') { story.bhag.sign = next as BhagSign; setBeatId('signed.' + next); setLine(0); return }
     if (beatId === 'gate') { // the warning: stay (and the volley comes) or pull out
       setGateLeft(0)
       story.act = next === 'flee' ? 'flee' : null
@@ -183,10 +203,10 @@ export default function WalkPage() {
   }, [beatId, go, relock])
 
   const onStory = useCallback((e: StoryEvent) => {
-    if (e.kind === 'checkpoint') { setStage('checkpoint'); setBeatId('noon.approach'); setLine(0) }
+    if (e.kind === 'checkpoint') { if (AS === 'bhag') setBeatId('bhag.stop'); else { setStage('checkpoint'); setBeatId('noon.approach') } setLine(0) }
     else if (e.kind === 'cue') setCue(e.cue)
-    else if (e.kind === 'gateChoice') { setCue(null); setBeatId('gate'); setLine(0); setGateLeft(GATE_CHOICE_SECONDS) }
-    else if (e.kind === 'after') { setBeatId('after.ask'); setLine(0) }
+    else if (e.kind === 'gateChoice') { setCue(null); setLine(0); if (AS === 'bhag') setBeatId('order'); else { setBeatId('gate'); setGateLeft(GATE_CHOICE_SECONDS) } } // no clock on the order to fire
+    else if (e.kind === 'after') { setBeatId(AS === 'bhag' ? 'bhag.after' : 'after.ask'); setLine(0) }
   }, [])
   useEffect(() => { // a timed line stays up a few seconds; his jaw moves while it's his
     chen.talking = !!cue?.talk
@@ -244,7 +264,7 @@ export default function WalkPage() {
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
         <Suspense fallback={null}><Story onEvent={onStory} /></Suspense>
-        <FirstPerson paused={held} />
+        <FirstPerson paused={held} lockMove={AS === 'bhag' && ['afternoon', 'gate', 'volley', 'after'].includes(stage)} />
         <SignReader onLook={onLook} onRead={onRead} paused={held} />
         {params.get('debug') !== 'nofx' && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
@@ -260,15 +280,23 @@ export default function WalkPage() {
       <div className="walk__reticle" />
       <header className="walk__hud">
         <a href="#/" className="walk__home">Whose Shanghai?</a>
-        <span>Zhou Desheng · rickshaw puller</span>
+        <span>{WHO.name} · {WHO.role}</span>
         <span className="walk__time">30 May 1925 · {HUD_TIME[stage]} · Nanking Road</span>
       </header>
 
-      {intro && <Intro onDone={() => setIntro(false)} />}
+      {intro && <Intro onDone={() => setIntro(false)} who={AS === 'bhag' ? BHAG_INTRO : undefined} />}
 
-      {!intro && !photo && ['morning', 'pull', 'checkpoint', 'afternoon', 'gate'].includes(stage) && (
+      {!intro && !photo && ['morning', 'pull', 'checkpoint', 'post', 'afternoon', 'gate'].includes(stage) && (
         <aside className="walk__obj">
           <p className="walk__objk">What to do</p>
+          {stage === 'post' && <>
+            <b>Search the rickshaws</b>
+            <p>Sergeant Rowe’s order: look under the seat of every rickshaw that comes past. Stay at the corner; they come to you.</p>
+          </>}
+          {AS === 'bhag' && (stage === 'afternoon' || stage === 'gate') && <>
+            <b>In the line at the gate</b>
+            <p>Hold your place. You can look around, but not move.</p>
+          </>}
           {stage === 'morning' && <>
             <b>Find a fare</b>
             <p>Your rickshaw’s rent is due tonight. Someone on the pavement ahead, on your left, is looking for a rickshaw. Walk up to him and press <kbd>E</kbd>.</p>
@@ -277,7 +305,7 @@ export default function WalkPage() {
             <b>Take him to the Chekiang Road corner</b>
             <p>Pull him east along Nanking Road (<kbd>W</kbd>). Your passenger, and his bundle, are in the seat behind you.</p>
           </>}
-          {(stage === 'afternoon' || stage === 'gate') && <>
+          {AS === 'zhou' && (stage === 'afternoon' || stage === 'gate') && <>
             <b>Outside Louza Police Station</b>
             <p>Find Chen Liang in the crowd, and stay close to him.</p>
           </>}
@@ -286,7 +314,7 @@ export default function WalkPage() {
 
       {!held && !locked && (
         <div className={`walk__intro${entered ? ' is-paused' : ''}`}>
-          <b>{entered ? 'Paused' : 'You see Nanking Road through Zhou Desheng’s eyes'}</b>
+          <b>{entered ? 'Paused' : `You see Nanking Road through ${WHO.name}’s eyes`}</b>
           <span className="walk__click">{entered ? 'Click to go back into the street' : 'Click anywhere to step into the street'}</span>
         </div>
       )}
@@ -303,7 +331,7 @@ export default function WalkPage() {
           </dl>
         </aside>
       )}
-      {!held && locked && stage === 'morning' && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
+      {!held && locked && (stage === 'morning' || stage === 'post') && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
 
       {near && !held && <div className="walk__prompt"><kbd>E</kbd> Speak to him</div>}
       {!near && locked && !held && signLook && signLook !== signRead?.id && <div className="walk__prompt walk__prompt--sign">Click to read the sign</div>}
@@ -315,6 +343,16 @@ export default function WalkPage() {
         </div>
       )}
 
+      {(beatId === 'bhag.statement' || beatId?.startsWith('signed.')) && (
+        <div className="walk__evening" aria-hidden>
+          {(beatId !== 'bhag.statement' || line >= 2) && (
+            <div className="walk__paper">
+              <p>{STATEMENT_TEXT}</p>
+              <p className="walk__sigline">{beatId === 'signed.sign' ? <><span className="walk__gurmukhi">ਭਾਗ ਸਿੰਘ</span> BHAG SINGH</> : beatId === 'signed.refuse' ? <i>Declined to sign. To be charged with neglect of duty. J.R.</i> : 'Signed: ____________________'}</p>
+            </div>
+          )}
+        </div>
+      )}
       {cur && (
         <div className="walk__sub" onClick={advance}>
           {cur.who && <p className="walk__who">{cur.who}</p>}
@@ -336,9 +374,9 @@ export default function WalkPage() {
 
       {card && (
         <div className="walk__card" onClick={startAfternoon}>
-          <p className="intro__kicker">{AFTERNOON_CARD.kicker}</p>
-          <h2>{AFTERNOON_CARD.title}</h2>
-          {AFTERNOON_CARD.text.map((p, i) => <p key={i}>{p}</p>)}
+          <p className="intro__kicker">{(AS === 'bhag' ? BHAG_AFTERNOON_CARD : AFTERNOON_CARD).kicker}</p>
+          <h2>{(AS === 'bhag' ? BHAG_AFTERNOON_CARD : AFTERNOON_CARD).title}</h2>
+          {(AS === 'bhag' ? BHAG_AFTERNOON_CARD : AFTERNOON_CARD).text.map((p, i) => <p key={i}>{p}</p>)}
           <button className="intro__next">Continue →</button>
         </div>
       )}
@@ -368,7 +406,7 @@ function Aftermath() {
             <ul className="walk__names">{THE_DEAD.names.map((n) => <li key={n.en}><b>{n.zh}</b> {n.en}<span>{n.who}</span></li>)}</ul>
           )}
           <p className="walk__deadnote">{THE_DEAD.namesNote}</p>
-          <p className="walk__deadp walk__coda">{THE_DEAD.coda}</p>
+          <p className="walk__deadp walk__coda">{WHO.name} and Chen Liang are invented. These people were not.</p>
           <p className="walk__deadsrc">{THE_DEAD.source}</p>
           <a className="intro__next walk__torecord" href="#/record">Read what was written about that afternoon →</a>
         </section>

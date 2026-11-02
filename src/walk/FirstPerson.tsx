@@ -15,7 +15,8 @@ let stepPhase = 0
  * First-person walking (design v2 §2): click to lock the pointer, mouse to look (pitch ±75°),
  * WASD / arrows to walk at 2.1 m/s, Shift to run. Head-bob 2 cm, stepping with your speed (off with reduced motion).
  */
-export default function FirstPerson({ paused }: { paused: boolean }) {
+/** lockMove: you can look but not walk (Bhag Singh's place in the rifle line). */
+export default function FirstPerson({ paused, lockMove = false }: { paused: boolean; lockMove?: boolean }) {
   const { camera, gl } = useThree()
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     const dt = Math.min(rawDt, 0.05)
     const k = nav.keys
     let mx = 0, mz = 0
-    if (!paused) {
+    if (!paused && !lockMove) {
       if (k.has('KeyW') || k.has('ArrowUp')) mz += 1
       if (k.has('KeyS') || k.has('ArrowDown')) mz -= 1
       if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1
@@ -66,6 +67,7 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
       r.set(Math.cos(fp.yaw), 0, -Math.sin(fp.yaw))
       fp.pos.addScaledVector(f, (mz / len) * fp.moving * dt).addScaledVector(r, (mx / len) * fp.moving * dt)
     }
+    if (lockMove) { fp.moving = 0 } else {
     // the street's edges, the tram, and Chen Liang are solid
     fp.pos.x = Math.max(-STREET.x, Math.min(STREET.x, fp.pos.x))
     fp.pos.z = Math.max(STREET.zMin, Math.min(STREET.zMax, fp.pos.z))
@@ -95,6 +97,7 @@ export default function FirstPerson({ paused }: { paused: boolean }) {
     // being pushed out of someone standing by a shop front must not put you through the façade
     fp.pos.x = Math.max(-STREET.x, Math.min(STREET.x, fp.pos.x))
     fp.pos.z = Math.max(STREET.zMin, Math.min(STREET.zMax, fp.pos.z))
+    }
     nav.player.copy(fp.pos) // the sun's shadow frustum follows the player
 
     stepPhase += dt * 6.5 * Math.sqrt(fp.moving) // cadence rises with speed, more slowly than speed (longer strides)

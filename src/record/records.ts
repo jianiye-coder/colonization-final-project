@@ -7,6 +7,24 @@
 
 export type Act = 'carry' | 'stay' | 'flee'
 export type Noon = 'hide' | 'hand' | 'lane'
+/** Bhag Singh's day (#/walk?as=bhag): at the corner, at the order, over his statement. */
+export type BhagDay = { noon: 'search' | 'wave' | 'name' | null; fire: 'fire' | 'lower' | null; sign: 'sign' | 'refuse' | null }
+export const BHAG_ACTS: { id: 'fire' | 'lower'; label: string; you: string[] }[] = [
+  { id: 'fire', label: 'Fire', you: [
+    'From the gateway the street was a wall of faces, and the student from the rickshaw was at the front of it.',
+    'The inspector shouted, and then he gave the order, and you fired with the others. You do not know where your shot went.',
+    'Afterwards the student was sitting against the east pier, holding his shoulder. Two of his classmates carried him away.',
+  ] },
+  { id: 'lower', label: 'Lower your rifle', you: [
+    'From the gateway the street was a wall of faces, and the student from the rickshaw was at the front of it.',
+    'The inspector shouted, and then he gave the order. You lowered your rifle. Around you the others fired anyway.',
+    'Afterwards the student was sitting against the east pier, holding his shoulder. Two of his classmates carried him away.',
+  ] },
+]
+export const BHAG_MEMORY = {
+  noon: { search: 'At noon you found his bundle under the cushion and gave it to the sergeant.', wave: 'At noon you saw his bundle under the cushion and waved the rickshaw on.', name: 'At noon you wrote his name in your notebook, in Gurmukhi letters: Chen Liang, Shanghai University.' },
+  sign: { sign: 'In the evening you signed a statement in English that said you had fired one round at a mob. None of the words were yours.', refuse: 'In the evening you refused to sign the statement. It went into the file anyway, with a charge against your name.' },
+}
 
 /** What you did at noon, as you remember it (only you know; only one record does, and only one way). */
 export const NOON_MEMORY: Record<Noon, string> = {
@@ -52,12 +70,14 @@ export type Rec = {
   kind: string // what sort of record this is, for the card header
   author: string // who wrote it, and how it could be written at all
   masthead: string[]
-  body: (act: Act, noon?: Noon | null) => Para[]
+  body: (act: Act, noon?: Noon | null, bhag?: BhagDay | null) => Para[]
   footer?: string
 }
 
-const police = (act: Act, noon?: Noon | null): Para[] => [
+const police = (act: Act, noon?: Noon | null, bhag?: BhagDay | null): Para[] => [
   { text: 'Subject: Disturbance outside the Station; firing by Police.' },
+  ...(bhag?.noon === 'search' ? [{ text: '12.10 p.m., Chekiang Road. Seditious handbills found under the seat of [[zhou|ricsha licence No. 4127]] by [[bhag|P.C. 63 (Sikh)]]; confiscated by Sergt. Rowe. [[chen|Passenger (student) sent home; name not taken.]]' }] : []),
+  ...(bhag?.noon === 'name' ? [{ text: '12.10 p.m., Chekiang Road. [[zhou|Ricsha licence No. 4127]] stopped by [[bhag|P.C. 63 (Sikh)]]. [[chen|Passenger: Chen Liang, student, Shanghai University (in the constable’s notebook).]]' }] : []),
   ...(noon === 'hand' ? [{ text: '12.10 p.m., Chekiang Road. [[zhou|Ricsha licence No. 4127]] stopped; a bundle of seditious handbills surrendered by the coolie. [[chen|Passenger (student) released; name not taken.]]' }] : []),
   { text: 'At about 3.37 p.m. [[crowd|a crowd estimated at 2,000, incited by students,]] pressed upon the Station gate and attempted to enter. Warning was given in Chinese and in English. The crowd did not disperse and [[fire|the order to fire was given]]. The firing lasted some seconds.' },
   { text: 'Rounds expended: 44. Casualties: [[dead|4 Chinese killed on the spot. Wounded sent to Shantung Road Hospital.]]' },
@@ -66,7 +86,9 @@ const police = (act: Act, noon?: Noon | null): Para[] => [
     : act === 'stay'
       ? { text: 'Coolies and loafers formed a large part of the crowd. [[zhou|Ricsha licence No. 4127 found overturned at the kerb; licence to be checked.]] [[chen|Wounded: not identified.]]' }
       : { text: 'Ricsha traffic had been cleared from the road before the firing. [[chen|Wounded: not identified.]]' },
-  { text: 'Statements attached: [[bhag|P.C. 63 (Sikh)]], P.C. 1182 (Chinese): “I fired when the order was given.” Statements taken in English by Sergt. Rowe.' },
+  bhag?.sign === 'refuse'
+    ? { text: 'Statements attached: P.C. 1182 (Chinese): “I fired when the order was given.” [[bhag|P.C. 63 (Sikh) declined to sign his statement; to be charged with neglect of duty.]] Statements taken in English by Sergt. Rowe.' }
+    : { text: 'Statements attached: [[bhag|P.C. 63 (Sikh)]], P.C. 1182 (Chinese): “I fired when the order was given.” Statements taken in English by Sergt. Rowe.' },
 ]
 
 const foreign = (act: Act): Para[] => [

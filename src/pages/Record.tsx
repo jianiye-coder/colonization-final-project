@@ -1,15 +1,24 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { ACTS, KEYS, NOON_MEMORY, REAL, RECORDS, type Act, type Key, type Noon, type Para } from '../record/records'
+import { ACTS, BHAG_ACTS, BHAG_MEMORY, KEYS, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type Noon, type Para } from '../record/records'
 
 /** What you did in the street (#/walk saves it when the day ends). */
-function played(): { noon: Noon | null; act: Act | null } {
+type Played = { as: 'zhou' | 'bhag'; noon: Noon | null; act: Act | null; bhag: BhagDay | null }
+function played(): Played {
   try {
     const s = JSON.parse(localStorage.getItem('ws-story') ?? 'null')
     const act = ACTS.some((a) => a.id === s?.act) ? (s.act as Act) : null
     const noon = s?.noon && s.noon in NOON_MEMORY ? (s.noon as Noon) : null
-    return { noon, act }
-  } catch { return { noon: null, act: null } }
+    const b = s?.bhag
+    const bhag: BhagDay | null = s?.as === 'bhag' && b ? {
+      noon: b.noon in BHAG_MEMORY.noon ? b.noon : null,
+      fire: b.fire === 'fire' || b.fire === 'lower' ? b.fire : null,
+      sign: b.sign in BHAG_MEMORY.sign ? b.sign : null,
+    } : null
+    return { as: bhag ? 'bhag' : 'zhou', noon, act, bhag }
+  } catch { return { as: 'zhou', noon: null, act: null, bhag: null } }
 }
+/** What the others are called from where Bhag Singh stood. */
+const BHAG_SEES: Partial<Record<Key, string>> = { zhou: 'The puller from the morning', chen: 'The student from the rickshaw', bhag: 'You', crowd: 'A wall of faces', fire: 'The inspector’s order, and the line', dead: 'Nobody will ever ask you' }
 import Tag from '../ui/Tag'
 
 const MARK = /\[\[(\w+)\|(.+?)\]\]/g
@@ -38,11 +47,16 @@ function spans(paras: Para[], key: Key, field: 'text' | 'gloss') {
  */
 export default function Record() {
   const [mine] = useState(played)
+  const isBhag = mine.as === 'bhag'
   const [act, setAct] = useState<Act>(mine.act ?? 'carry')
-  const [on, setOn] = useState<Key | null>('zhou')
+  const [fire, setFire] = useState<'fire' | 'lower'>(mine.bhag?.fire ?? 'fire')
+  const [on, setOn] = useState<Key | null>(isBhag ? 'bhag' : 'zhou')
   const you = ACTS.find((a) => a.id === act)!
-  const bodies = RECORDS.map((r) => r.body(act, mine.noon))
-  const k = KEYS.find((x) => x.id === on)
+  const bhagDay: BhagDay | null = isBhag ? { ...mine.bhag!, fire } : null
+  // on Bhag Singh's day the puller stayed in the crowd: that is the version of him the records get
+  const bodies = RECORDS.map((r) => r.body(isBhag ? 'stay' : act, isBhag ? null : mine.noon, bhagDay))
+  const k0 = KEYS.find((x) => x.id === on)
+  const k = k0 && isBhag ? { ...k0, you: BHAG_SEES[k0.id] ?? k0.you } : k0
 
   return (
     <main className="page page--wide rec">
@@ -50,20 +64,36 @@ export default function Record() {
       <h1 className="rec__title">Three records of one afternoon</h1>
       <p className="lead rec__lead">At 3.37 p.m. you were outside Louza Police Station. Three people who were not there wrote down what happened. Choose what you did, then read what they wrote.</p>
 
-      <div className="rec__acts" role="radiogroup" aria-label="What Zhou did at the gate">
-        <span>At the gate, you…</span>
-        {ACTS.map((a) => (
-          <button key={a.id} role="radio" aria-checked={act === a.id} className={act === a.id ? 'is-on' : ''} onClick={() => setAct(a.id)}>{a.label}</button>
-        ))}
-      </div>
-      <p className="rec__note">{mine.act ? <>You chose “{ACTS.find((a) => a.id === mine.act)!.label}”. Try the others: see what changes in the records, and what doesn’t.</> : 'Play the day on Nanking Road to see your own record, or choose here.'}</p>
-
-      <section className="rec__you">
-        <div className="rec__head"><b>What you remember</b><Tag kind="fiction" /></div>
-        {mine.noon && <p>{NOON_MEMORY[mine.noon]}</p>}
-        {you.you.map((p, i) => <p key={act + i}>{p}</p>)}
-        <p className="rec__none">Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</p>
-      </section>
+      {isBhag ? <>
+        <div className="rec__acts" role="radiogroup" aria-label="What Bhag Singh did at the order">
+          <span>At the order, you…</span>
+          {BHAG_ACTS.map((a) => (
+            <button key={a.id} role="radio" aria-checked={fire === a.id} className={fire === a.id ? 'is-on' : ''} onClick={() => setFire(a.id)}>{a.label}</button>
+          ))}
+        </div>
+        <p className="rec__note">{mine.bhag?.fire ? <>You chose “{BHAG_ACTS.find((a) => a.id === mine.bhag!.fire)!.label}”. Try the other: see what changes in the records, and what doesn’t.</> : 'Choose what Bhag Singh did.'}</p>
+        <section className="rec__you">
+          <div className="rec__head"><b>What you remember</b><Tag kind="fiction" /></div>
+          {mine.bhag?.noon && <p>{BHAG_MEMORY.noon[mine.bhag.noon]}</p>}
+          {BHAG_ACTS.find((a) => a.id === fire)!.you.map((p, i) => <p key={fire + i}>{p}</p>)}
+          {mine.bhag?.sign && <p>{BHAG_MEMORY.sign[mine.bhag.sign]}</p>}
+          <p className="rec__none">Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</p>
+        </section>
+      </> : <>
+        <div className="rec__acts" role="radiogroup" aria-label="What Zhou did at the gate">
+          <span>At the gate, you…</span>
+          {ACTS.map((a) => (
+            <button key={a.id} role="radio" aria-checked={act === a.id} className={act === a.id ? 'is-on' : ''} onClick={() => setAct(a.id)}>{a.label}</button>
+          ))}
+        </div>
+        <p className="rec__note">{mine.act ? <>You chose “{ACTS.find((a) => a.id === mine.act)!.label}”. Try the others: see what changes in the records, and what doesn’t.</> : 'Play the day on Nanking Road to see your own record, or choose here.'}</p>
+        <section className="rec__you">
+          <div className="rec__head"><b>What you remember</b><Tag kind="fiction" /></div>
+          {mine.noon && <p>{NOON_MEMORY[mine.noon]}</p>}
+          {you.you.map((p, i) => <p key={act + i}>{p}</p>)}
+          <p className="rec__none">Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</p>
+        </section>
+      </>}
 
       <div className="rec__follow">
         <span>Follow someone through the records:</span>
@@ -121,7 +151,9 @@ export default function Record() {
         </div>
         <p className="rec__last">This game is a record too. It was written in English, a century later, by people who were not there. Read it the way you have just read the other three.</p>
         <div className="ending__links">
-          <a className="btn btn--ink" href="#/walk">Back to Nanking Road</a>
+          {isBhag
+            ? <a className="btn btn--ink" href="/#/walk">Live the same afternoon as Zhou Desheng, the puller →</a>
+            : <a className="btn btn--ink" href="/?as=bhag#/walk">Live the same afternoon as Bhag Singh, the constable →</a>}
           <a className="btn" href="#/sources">Sources</a>
         </div>
       </section>

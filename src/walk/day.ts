@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { Beat } from './scene'
+import type { BhagFire, BhagNoon, BhagSign } from './bhag'
 
 /**
  * Zhou Desheng's day after the hire (design v2 §1 beats), as one state machine shared by the 3D side
@@ -11,15 +12,19 @@ import type { Beat } from './scene'
  *
  * Everything here is fiction set inside the documented frame, except lines tagged 'fact'.
  */
-export type Stage = 'morning' | 'pull' | 'checkpoint' | 'afternoon' | 'gate' | 'volley' | 'after' | 'photo'
+export type Stage = 'morning' | 'pull' | 'checkpoint' | 'post' | 'afternoon' | 'gate' | 'volley' | 'after' | 'photo'
+export type Who = 'zhou' | 'bhag' // whose day: Zhou Desheng (the puller) or Bhag Singh (the constable, ?as=bhag)
 export type Noon = 'hide' | 'hand' | 'lane'
 export type GateAct = 'carry' | 'stay' | 'flee'
 
 export const story = {
+  as: 'zhou' as Who,
   stage: 'morning' as Stage,
   t: 0, // seconds since the stage began (Story.tsx advances it)
   noon: null as Noon | null,
   act: null as GateAct | null,
+  /** Bhag Singh's choices: at the corner, at the order, over the statement (bhag.ts). */
+  bhag: { noon: null as BhagNoon | null, fire: null as BhagFire | null, sign: null as BhagSign | null },
   /** Things the player can't walk through that aren't in the crowd: the constable at the crossing. */
   solids: [] as { x: number; z: number; r: number }[],
   /** The cart you pull (pull / checkpoint): hitch at you, body trailing. Chen rides at its seat. */
@@ -35,6 +40,7 @@ export const GATEPOST = { x: -12.9, z: -7.0 } // where he is after the firing: t
 
 export const resetStory = () => {
   story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
+  story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null // story.as stays: it comes from the URL
   story.cart.on = false
 }
 

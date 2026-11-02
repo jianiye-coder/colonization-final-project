@@ -54,9 +54,11 @@ const SCREENS: Screen[] = [
   },
 ]
 
-export default function Intro({ onDone }: { onDone: () => void }) {
+/** who: the last screen for another life (Bhag Singh); the history screens are the same for everyone. */
+export default function Intro({ onDone, who }: { onDone: () => void; who?: { title: string; credit: string; body: Screen['body'] } }) {
   const [i, setI] = useState(0)
-  const s = SCREENS[i]
+  const last = SCREENS.length - 1
+  const s = who && i === last ? { ...SCREENS[last], title: who.title, credit: who.credit, body: who.body } : SCREENS[i]
   const next = () => (i < SCREENS.length - 1 ? setI(i + 1) : onDone())
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
