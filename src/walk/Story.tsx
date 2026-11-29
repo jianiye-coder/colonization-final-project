@@ -5,17 +5,18 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { AnimationMixer, Bone, Color, DoubleSide, Euler, Group, LoopRepeat, Matrix4, Quaternion, Vector3, type InstancedMesh, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { modelUrl } from './PopulationCast'
-import { chen, crowd, fp } from './scene'
+import { chen, crowd, fp, groundY } from './scene'
 import { AFTERNOON_CUES, CHECKPOINT, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
 import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
+import { LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
 import { murmur, volley } from './sound'
 import { rng } from '../lib/rand'
 
-export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { kind: 'gateChoice' } | { kind: 'after' }
+export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { kind: 'gateChoice' } | { kind: 'after' } | { kind: 'rowe' }
 
 // gown_a is left out: its waistcoat and gown layers z-fight in the Run clip (white patches as the crowd flees)
 const CROWD_MODELS = ['jacket_a', 'jacket_b', 'gown_b', 'woman_a', 'woman_b'] as const
-const MODELS = ['puller_a', 'sikh', 'constable', ...CROWD_MODELS]
+const MODELS = ['puller_a', 'sikh', 'constable', 'gown_a', ...CROWD_MODELS] // gown_a: Mr. Chen on Lyle's day (he walks, never runs)
 const CROWD_N = 26
 /** Bhag Singh's place in the line (?as=bhag): the fourth Sikh constable from the west is you. */
 export const BHAG_SPOT = 3
@@ -123,6 +124,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   const by = useMemo(() => Object.fromEntries(MODELS.map((m, i) => [m, gltfs[i]])), [gltfs])
   const { camera, scene } = useThree()
   const fpRifle = useRef<Group>(null)
+  const cane = useRef<Group>(null)
   const group = useRef<Group>(null)
   const ev = useRef(onEvent); ev.current = onEvent
   const plinth = useRef<Mesh>(null)
@@ -151,6 +153,12 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const rowe = makeRig(by.constable, ['#1c2230', '#1a1d24', '#15181e'], 'rowe')
     play(rowe, 'Watch', 0, 1, true)
     rowe.root.position.set(ROWE.x, 0.12, ROWE.z)
+    // --- Edward Lyle's day: Mr. Chen, the comprador's clerk (grey summer gown, black waistcoat), and Mr. Wu, the dealer
+    const mrChen = makeRig(by.gown_a, ['#9d988c', '', '', '#22201f'], 'mrchen')
+    play(mrChen, 'Idle', 0, 1, true)
+    const wu = makeRig(by.gown_b, ['#3b342d', '', '#1e1c1a'], 'wu')
+    play(wu, 'IdleB', 0, 1, true)
+    wu.root.position.set(WU.x, 0.12, WU.z); wu.root.rotation.y = Math.PI
 
     // --- the crowd: 30 people between the gate and the road, packed toward the station
     const R = rng(1925)
@@ -161,6 +169,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       if (Math.hypot(x - SPEAK.x, z - SPEAK.z) < 1.4) continue // room for the speaker
       if (agents.some((a) => Math.hypot(a.x - x, a.z - z) < 0.95)) continue
       if (z < -5.9 && x > -20.4 && x < -13.4) continue // a yard of street stays between the crowd and the line
+      if (story.as === 'lyle' && z < -6.6 && x > -13.4) continue // Lyle's day: along the shop fronts the crowd leaves a foreigner room to pass
       const m = R.pick(CROWD_MODELS)
       const pal = R.pick(PALETTE)
       const r = makeRig(by[m], [pal[0], pal[1]], pal.join())
@@ -174,13 +183,13 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const line = LINE.map((l) => { const r = makeRig(by[l.model]); play(r, 'Watch', 0, 1, true); r.root.position.set(l.x, 0.12, l.z); return r })
     for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
-    return { rowe, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    return { rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__crowd = sim
     const g = group.current!
-    g.add(sim.cart.root, sim.cop.root, sim.rowe.root, ...sim.line.map((r) => r.root))
+    g.add(sim.cart.root, sim.cop.root, sim.rowe.root, sim.mrChen.root, sim.wu.root, ...sim.line.map((r) => r.root))
     // the rifle in your own hands (Bhag Singh): a child of the camera, so it moves with your look
     const rifle = fpRifle.current // the ref is detached by the time the cleanup runs
     scene.add(camera)
@@ -206,21 +215,21 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       g.clear(); crowd.circles = []; crowd.boxes = []; story.solids = []
       if (rifle) camera.remove(rifle)
       scene.remove(camera)
-      for (const r of [sim.cart, sim.cop, sim.rowe, ...sim.line, ...sim.agents]) {
+      for (const r of [sim.cart, sim.cop, sim.rowe, sim.mrChen, sim.wu, ...sim.line, ...sim.agents]) {
         r.mixer.stopAllAction()
         r.model.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose() }) // bone textures
       }
     }
   }, [sim])
 
-  const fired = useRef({ stage: '', cues: 0, choice: false, after: false, volley: false, crowdOn: false, pulling: false, npcAt: false, npcGo: false, pose: 0 })
+  const fired = useRef({ stage: '', cues: 0, places: 0, lastCue: -99, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), q: new Quaternion() }), [])
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const f = fired.current
     if (f.stage !== story.stage) { f.stage = story.stage; f.cues = 0; f.choice = false; f.after = false; f.volley = false; story.t = 0 }
-    if (!story.paused) story.t += dt
+    if (!story.paused) { story.t += dt; f.clock += dt }
     const st = story.stage, t = story.t
     const aftermath = (st === 'volley' && t > 3) || st === 'after' || st === 'photo'
     if (plinth.current) plinth.current.visible = st === 'volley' || st === 'after' || st === 'photo'
@@ -273,19 +282,30 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
 
     // ---------- the constable at the corner
-    sim.rowe.root.visible = st === 'post'
-    if (st === 'post') {
+    const lyle = story.as === 'lyle'
+    const lyleGate = lyle && (st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
+    sim.rowe.root.visible = st === 'post' || lyleGate
+    if (lyleGate) { // Lyle's day: the sergeant by the east pier; once you are behind the line, beside you
+      const at = story.lyle.behind ? ROWE_BEHIND : ROWE_GATE
+      sim.rowe.root.position.set(at.x, 0.12, at.z)
+      const want = story.lyle.behind ? Math.PI : Math.atan2(fp.pos.x - at.x, fp.pos.z - at.z)
+      sim.rowe.root.rotation.y += Math.atan2(Math.sin(want - sim.rowe.root.rotation.y), Math.cos(want - sim.rowe.root.rotation.y)) * Math.min(1, dt * 2)
+      sim.rowe.mixer.update(dt)
+      lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
+    } else if (st === 'post') {
       const want = Math.atan2(fp.pos.x - ROWE.x, fp.pos.z - ROWE.z)
       sim.rowe.root.rotation.y += Math.atan2(Math.sin(want - sim.rowe.root.rotation.y), Math.cos(want - sim.rowe.root.rotation.y)) * Math.min(1, dt * 1.5)
       sim.rowe.mixer.update(dt)
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     }
     const cop = sim.cop
-    cop.root.visible = pulling
-    if (pulling !== f.pulling) { f.pulling = pulling; story.solids = pulling ? [{ x: CHECKPOINT.x, z: CHECKPOINT.z, r: 0.35 }] : [] }
-    if (pulling) {
+    const copOn = pulling || (lyle && st === 'stroll')
+    cop.root.visible = copOn
+    if (copOn !== f.copOn) { f.copOn = copOn; story.solids = copOn ? [{ x: CHECKPOINT.x, z: CHECKPOINT.z, r: 0.35 }] : [] }
+    if (copOn) {
       cop.root.position.set(CHECKPOINT.x, 0, CHECKPOINT.z)
-      const want = Math.atan2(fp.pos.x - CHECKPOINT.x, fp.pos.z - CHECKPOINT.z)
+      // his head follows a puller; on Lyle's day he watches the westbound traffic, not you
+      const want = lyle ? -Math.PI / 2 : Math.atan2(fp.pos.x - CHECKPOINT.x, fp.pos.z - CHECKPOINT.z)
       cop.root.rotation.y += Math.atan2(Math.sin(want - cop.root.rotation.y), Math.cos(want - cop.root.rotation.y)) * Math.min(1, dt * 2)
       cop.mixer.update(dt)
       lod(cop, cop.root.position.distanceTo(camera.position))
@@ -303,20 +323,35 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       else murmur(0, 0.5)
     }
     const bhag = story.as === 'bhag'
-    const cues = st === 'post' ? POST_CUES : st === 'afternoon' ? (bhag ? LINE_CUES : AFTERNOON_CUES) : st === 'gate' ? (bhag ? LINE_GATE_CUES : GATE_CUES) : []
-    while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at) ev.current({ kind: 'cue', cue: cues[f.cues++] })
+    const cues = st === 'post' ? POST_CUES : st === 'stroll' ? STROLL_CUES
+      : st === 'afternoon' ? (bhag ? LINE_CUES : lyle ? LYLE_CUES : AFTERNOON_CUES) : st === 'gate' ? (bhag ? LINE_GATE_CUES : lyle ? LYLE_GATE_CUES : GATE_CUES) : []
+    const emit = (cue: Cue) => { f.lastCue = f.clock; ev.current({ kind: 'cue', cue }) }
+    while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at) {
+      const cue = cues[f.cues++]
+      if (!(lyle && cue.who === 'Mr. Chen' && story.lyle.met)) emit(cue) // once the sergeant has stopped him, he is not beside you to translate
+    }
+    // Lyle's morning walk: lines as you pass places, once the door is behind you and never on top of another line
+    if (st === 'stroll' && !story.paused && f.cues >= cues.length && f.places < STROLL_PLACES.length && fp.pos.x < STROLL_PLACES[f.places].x && f.clock - f.lastCue > 5.8) emit(STROLL_PLACES[f.places++])
     if (st === 'afternoon') {
       if (t > 27 && chen.state === 'speak') chen.state = 'go'
       if (t > 27) for (const a of sim.agents) if (a.mode === 'stand' && !a.drifted) { a.mode = 'drift'; a.drifted = true; a.tx = a.x + (GATE.x - a.x) * 0.3; a.tz = Math.max(a.z + (GATE.z + 1.4 - a.z) * 0.3, a.x > -20.4 && a.x < -13.4 ? -5.9 : -8.0) }
-      if (t > 34 || (!bhag && t > 27 && Math.hypot(fp.pos.x - GATE.x, fp.pos.z - GATE.z) < 6.5)) { story.stage = 'gate'; murmur(1, 4) }
+      if (lyle) {
+        // the sergeant hears you when you reach him, or calls you over if you hang back; the gate comes once you are behind the line
+        if (!story.lyle.met && !story.paused && t > ROWE_HEARS_AT && (Math.hypot(fp.pos.x - ROWE_GATE.x, fp.pos.z - ROWE_GATE.z) < ROWE_ASK_DIST || t > ROWE_COMES_AT)) { story.lyle.met = true; ev.current({ kind: 'rowe' }) }
+        if (story.lyle.behind && t > 34) { story.stage = 'gate'; murmur(1, 4) }
+      } else if (t > 34 || (!bhag && t > 27 && Math.hypot(fp.pos.x - GATE.x, fp.pos.z - GATE.z) < 6.5)) { story.stage = 'gate'; murmur(1, 4) }
     }
-    if (st === 'gate' && !f.choice && t > GATE_CHOICE_AT) { f.choice = true; ev.current({ kind: 'gateChoice' }) }
+    if (st === 'gate' && !f.choice && t > GATE_CHOICE_AT) {
+      f.choice = true
+      if (lyle) { emit(LYLE_ORDER); story.stage = 'volley' } // no choice for Lyle at the order: he is a spectator behind the rifles
+      else ev.current({ kind: 'gateChoice' })
+    }
     if (st === 'volley') {
       if (t < 0.1) murmur(0, 0.25) // two seconds of silence
       if (!f.volley && t > 2) {
         f.volley = true
         volley({ shots: 44, spread: 10 }) // 44 by the police count; how long it lasted is not known
-        story.shake = bhag && story.bhag.fire === 'fire' ? 1.25 : 1 // your own rifle kicks too
+        story.shake = bhag && story.bhag.fire === 'fire' ? 1.25 : lyle ? 0.75 : 1 // your own rifle kicks too; behind the line, a flinch
         for (const a of sim.agents) { a.mode = 'run'; a.speed = (a.runV ?? a.walkV * 1.45) * (1 + Math.random() * 0.12) } // the crowd breaks and runs past you (a captured Run if the model has one; else a hurried walk)
         crowd.circles = LINE.map((l) => ({ x: l.x, z: l.z, r: 0.3 }))
       }
@@ -336,6 +371,53 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         const up = Math.max(0, f.pose), dn = Math.max(0, -f.pose)
         g.position.set(0.36 - 0.24 * up, -0.6 + 0.3 * up - 0.35 * dn, -0.95 + 0.25 * up + 0.06 * kick)
         g.rotation.set(1.15 - 1.15 * up + 0.45 * dn + 0.18 * kick, 0.25 - 0.22 * up, 0.8 - 0.78 * up)
+      }
+    }
+
+    // ---------- Edward Lyle's day: Mr. Chen (at the door in the morning; at your shoulder in the afternoon until the
+    // sergeant stops him; with his brother at the pier afterwards), Mr. Wu at his shop, and your cane
+    const mc = sim.mrChen
+    mc.root.visible = lyle && (st === 'stroll' || st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
+    if (mc.root.visible) {
+      const p = mc.root.position
+      let want = mc.root.rotation.y, moving = 0
+      if (st === 'stroll') {
+        p.set(MR_CHEN_DOOR.x, 0.12, MR_CHEN_DOOR.z)
+        want = Math.atan2(fp.pos.x - p.x, fp.pos.z - p.z)
+      } else if ((st === 'volley' && t > 6) || st === 'after') {
+        p.set(GATEPOST.x + 0.7, 0.12, GATEPOST.z + 0.55)
+        want = Math.atan2(GATEPOST.x - p.x, GATEPOST.z - p.z)
+      } else if (!story.lyle.met) { // half a pace behind you, on your left, toward the road
+        const fx = -Math.sin(fp.yaw), fz = -Math.cos(fp.yaw)
+        const tx = fp.pos.x - fx * 1.1 + fz * 0.75, tz = Math.max(-8.0, Math.min(8.0, fp.pos.z - fz * 1.1 - fx * 0.75))
+        const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz)
+        if (d > 3) p.set(tx, groundY(tz), tz) // first frame of the afternoon
+        else if (d > 0.35) { const v = Math.min(2.6, d * 1.6); p.x += (dx / d) * v * dt; p.z += (dz / d) * v * dt; moving = v; want = Math.atan2(dx, dz) }
+        else want = Math.atan2(fx, fz)
+        p.y += (groundY(p.z) - p.y) * Math.min(1, dt * 10)
+      } else want = Math.atan2(ROWE_GATE.x - p.x, ROWE_GATE.z - p.z) // stopped by the sergeant's hand: he watches the gate
+      mc.root.rotation.y += Math.atan2(Math.sin(want - mc.root.rotation.y), Math.cos(want - mc.root.rotation.y)) * Math.min(1, dt * 4)
+      const wv = Number(mc.data.walk_speed) || 1.1
+      if (moving > 0.3) play(mc, 'Walk', 0.25, Math.max(0.6, moving / wv)); else play(mc, 'Idle', 0.35, 1)
+      mc.mixer.update(dt)
+      lod(mc, p.distanceTo(camera.position))
+    }
+    sim.wu.root.visible = lyle && st === 'stroll'
+    if (sim.wu.root.visible) {
+      const d = Math.hypot(fp.pos.x - WU.x, fp.pos.z - WU.z)
+      const want = d < 5 ? Math.atan2(fp.pos.x - WU.x, fp.pos.z - WU.z) : Math.PI
+      sim.wu.root.rotation.y += Math.atan2(Math.sin(want - sim.wu.root.rotation.y), Math.cos(want - sim.wu.root.rotation.y)) * Math.min(1, dt * 2)
+      sim.wu.mixer.update(dt)
+      lod(sim.wu, d)
+    }
+    if (cane.current) { // held at your right side, the tip swinging a little with your stride; you see it when you look down
+      const c = cane.current
+      c.visible = lyle && st !== 'office' && st !== 'photo'
+      if (c.visible) {
+        f.caneSwing += dt * 6.5 * Math.sqrt(fp.moving)
+        c.position.set(fp.pos.x, fp.pos.y, fp.pos.z)
+        c.rotation.set(0, fp.yaw, 0)
+        c.children[0].rotation.x = 0.3 + Math.sin(f.caneSwing * 0.5) * 0.22 * Math.min(1, fp.moving / 2)
       }
     }
 
@@ -401,6 +483,14 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         <mesh position={[0, 0.01, -0.12]}><boxGeometry args={[0.032, 0.04, 0.56]} /><meshStandardMaterial color="#563a24" roughness={0.6} /></mesh>
         <mesh position={[0, 0.025, -0.47]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.009, 0.009, 0.2, 10]} /><meshStandardMaterial color="#2b2b2d" metalness={0.7} roughness={0.35} /></mesh>
         <mesh position={[0, 0.04, 0.06]}><boxGeometry args={[0.03, 0.03, 0.12]} /><meshStandardMaterial color="#2b2b2d" metalness={0.7} roughness={0.35} /></mesh>
+      </group>
+      {/* Edward Lyle's cane (malacca, a silver collar, a crook), pivoting at the hand by his right hip */}
+      <group ref={cane} visible={false}>
+        <group position={[0.27, 0.86, -0.16]}>
+          <mesh position={[0, -0.44, 0]} castShadow><cylinderGeometry args={[0.011, 0.008, 0.88, 10]} /><meshStandardMaterial color="#5a3a22" roughness={0.45} /></mesh>
+          <mesh position={[0, 0.005, 0]}><cylinderGeometry args={[0.014, 0.014, 0.035, 12]} /><meshStandardMaterial color="#b9b3a6" metalness={0.85} roughness={0.3} /></mesh>
+          <mesh position={[0, 0.03, -0.045]} rotation={[0, Math.PI / 2, 0]} castShadow><torusGeometry args={[0.045, 0.011, 8, 16, Math.PI]} /><meshStandardMaterial color="#5a3a22" roughness={0.45} /></mesh>
+        </group>
       </group>
       {/* the granite plinth at the foot of the west gate pier, where Chen Liang is found */}
       <mesh ref={plinth} position={[GATEPOST.x, 0.12 + 0.21, GATEPOST.z - 0.05]} visible={false} receiveShadow castShadow>

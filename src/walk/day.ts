@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { Beat } from './scene'
 import type { BhagFire, BhagNoon, BhagSign } from './bhag'
+import type { LyleAsk, LyleNoon, LyleWrote } from './lyle'
 
 /**
  * Zhou Desheng's day after the hire (design v2 §1 beats), as one state machine shared by the 3D side
@@ -12,8 +13,9 @@ import type { BhagFire, BhagNoon, BhagSign } from './bhag'
  *
  * Everything here is fiction set inside the documented frame, except lines tagged 'fact'.
  */
-export type Stage = 'morning' | 'pull' | 'checkpoint' | 'post' | 'afternoon' | 'gate' | 'volley' | 'after' | 'photo'
-export type Who = 'zhou' | 'bhag' // whose day: Zhou Desheng (the puller) or Bhag Singh (the constable, ?as=bhag)
+export type Stage = 'morning' | 'pull' | 'checkpoint' | 'post' | 'stroll' | 'office' | 'afternoon' | 'gate' | 'volley' | 'after' | 'photo'
+/** Whose day: Zhou Desheng (the puller), Bhag Singh (the constable, ?as=bhag) or Edward Lyle (the merchant, ?as=lyle). */
+export type Who = 'zhou' | 'bhag' | 'lyle'
 export type Noon = 'hide' | 'hand' | 'lane'
 export type GateAct = 'carry' | 'stay' | 'flee'
 
@@ -25,6 +27,8 @@ export const story = {
   act: null as GateAct | null,
   /** Bhag Singh's choices: at the corner, at the order, over the statement (bhag.ts). */
   bhag: { noon: null as BhagNoon | null, fire: null as BhagFire | null, sign: null as BhagSign | null },
+  /** Edward Lyle's choices (lyle.ts), and where he is in the afternoon: met = the sergeant has stopped Mr. Chen; behind = behind the line. */
+  lyle: { noon: null as LyleNoon | null, ask: null as LyleAsk | null, wrote: null as LyleWrote | null, met: false, behind: false },
   /** Things the player can't walk through that aren't in the crowd: the constable at the crossing. */
   solids: [] as { x: number; z: number; r: number }[],
   /** The cart you pull (pull / checkpoint): hitch at you, body trailing. Chen rides at its seat. */
@@ -41,6 +45,7 @@ export const GATEPOST = { x: -12.9, z: -7.0 } // where he is after the firing: t
 export const resetStory = () => {
   story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
   story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null // story.as stays: it comes from the URL
+  story.lyle.noon = null; story.lyle.ask = null; story.lyle.wrote = null; story.lyle.met = false; story.lyle.behind = false
   story.cart.on = false
 }
 

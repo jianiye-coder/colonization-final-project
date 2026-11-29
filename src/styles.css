@@ -436,3 +436,14 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__paper p { margin: 0 0 1rem; }
 .walk__sigline { margin: 1.6rem 0 0 !important; text-align: right; font-size: 0.9rem; }
 .walk__gurmukhi { font: 1.35rem 'Mukta Mahee', 'Gurmukhi MN', 'Raavi', serif; margin-right: 0.6rem; }
+/* Edward Lyle's noon (the handbill on his desk, in columns read right to left) and evening (his letter, his own words) */
+.walk__office { background: radial-gradient(ellipse at 50% 35%, #3a3024 0%, #17120d 72%); }
+.walk__handbill { display: grid; justify-items: center; gap: 1rem; width: min(40rem, 90vw); }
+.walk__hbcols { display: flex; flex-direction: row-reverse; gap: 0.8rem; height: min(27rem, 56vh); padding: 1.3rem 1.4rem; background: #e9e0c8; color: #1c1712; box-shadow: 0 18px 40px -16px #000; transform: rotate(0.8deg); }
+.walk__hbcols p { margin: 0; writing-mode: vertical-rl; font: 0.95rem/1.45 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; letter-spacing: 0.08em; }
+.walk__hbcols p:first-child { font-size: 1.5rem; font-weight: 700; }
+.walk__hbcols .walk__hbprinter { margin-right: auto; font-size: 0.82rem; opacity: 0.8; }
+.walk__hben { max-width: 36rem; margin: 0; padding: 0.7rem 1rem; background: rgba(239, 232, 214, 0.1); color: #e6dcc6; font: italic 0.95rem/1.55 var(--body); }
+.walk__letter { font-family: Georgia, 'Times New Roman', serif; font-style: italic; transform: rotate(0.4deg); }
+.walk__letterhead { font: 0.72rem var(--mono) !important; letter-spacing: 0.12em; font-style: normal; text-align: center; opacity: 0.75; }
+.walk__cable { font: 1.02rem/1.8 'Courier New', var(--mono); letter-spacing: 0.06em; font-style: normal; }

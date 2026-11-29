@@ -6,12 +6,10 @@ export default function Select() {
   const completed = useGame((s) => s.completed)
   const current = useGame((s) => s.charId)
   const start = useGame((s) => s.start)
-  // Zhou's day is first person (#/walk); the other two lives still run in the older top-down version
-  // first person for the lives that have it (Zhou Desheng, Bhag Singh); the merchant still opens the older diorama
+  // all three lives are first person (#/walk); whose day it is is read from the URL once, so this is a full load
   const enter = (id: CharId) => {
     start(id)
-    if (id === 'C3') location.href = '?as=bhag#/walk' // a full load: whose day it is is read from the URL once
-    else location.href = location.pathname + (id === 'C2' ? '#/walk' : '#/diorama')
+    location.href = id === 'C3' ? '?as=bhag#/walk' : id === 'C1' ? '?as=lyle#/walk' : location.pathname + '#/walk'
   }
   const n = Object.keys(completed).length
 
@@ -41,7 +39,7 @@ export default function Select() {
             </dl>
             <p className="dossier__q">“{c.question}”</p>
             <button className="btn btn--ink btn--block" onClick={() => enter(c.id as CharId)}>
-              {c.id === 'C2' ? 'Enter in first person' : completed[c.id as CharId] ? 'Live this day again (top-down, older version)' : `Enter as ${c.name?.split(' ')[0]} (top-down, older version)`} →
+              {`Enter as ${c.name?.split(' ')[0]}`} →
             </button>
           </article>
         ))}
