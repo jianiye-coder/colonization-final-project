@@ -106,8 +106,8 @@ Proposal 用到的课程概念：半殖民城市、被分隔的殖民城市（Fa
    - `docs/screens/`（333 MB）：所有截图和渲染图，已被 gitignore。其中 `docs/screens/v2/louza-v2/blender/photo_fit.json` 是 `photo_compare.py` 需要的输入，也能重新生成。
    - `public/models/people_comic`、`people_ink`、`people_manhua`，`blender/people_inkdraw.py`，`src/walk/PopulationInk.tsx`：画风试验，还没提交。
    - `docs/Shanghai_Concessions_PRD.md`：最早的 PRD v0.1，没提交，已经过时。
-6. **要改的写死路径**：
-   - `blender/people_ue_export.py` 第 17 行和 `docs/metahuman-setup.md`，都还指向旧的 `~/Desktop/Projects/whose-shanghai`。
+6. **写死的路径**：
+   - `blender/people_ue_export.py` 第 17 行和 `docs/metahuman-setup.md` 已在 11-28 改成 `~/Developer/whose-shanghai`。换到别的目录或别的电脑，要再改一次。
    - 字体：脚本写死了 macOS 的字体路径，`/System/Library/Fonts/Supplemental/Songti.ttc`（index 6）、Georgia Bold、Arial。换到非 Mac 系统要改。
 
 ### 3.3 只改网页（不重建 3D 资产）
@@ -129,7 +129,7 @@ npm run dev          # Vite，默认 5173；.claude/launch.json 里配的就是 
 npx tsc --noEmit     # 类型检查；11-28 检查过，通过
 npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'）
 ```
-旧的预览配置（`~/Desktop/.claude/launch.json` 里的 "whose-shanghai"）用的是 5183 端口和旧路径，已经过时。
+桌面那份预览配置（`~/Desktop/.claude/launch.json` 里的 "whose-shanghai"）已经改成指向 `~/Developer/whose-shanghai`，端口 5183。仓库自己的 `.claude/launch.json` 用的是 5173。
 
 ### 入口网址
 - `/#/`：首页，按钮直接进周德生的一天。

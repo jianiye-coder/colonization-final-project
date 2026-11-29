@@ -59,7 +59,7 @@
 ## 4. 导出（一次搞定）
 
 在 Unreal 里点 Tools › **Execute Python Script…**，选
-`~/Desktop/Projects/whose-shanghai/blender/people_ue_export.py`。
+`~/Developer/whose-shanghai/blender/people_ue_export.py`。
 
 它会把每个人的脸、眼、牙、眉毛和睫毛网格，连同贴图，一起导出到 `assets-src/metahuman/<id>/`，并写一份 `manifest.json`。
 跑完后告诉我。如果 Output Log 里出现红字，把它复制给我。

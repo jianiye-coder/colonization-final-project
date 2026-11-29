@@ -14,7 +14,7 @@ import json
 import os
 import unreal
 
-PROJECT = os.path.expanduser("~/Desktop/Projects/whose-shanghai")
+PROJECT = os.path.expanduser("~/Developer/whose-shanghai")
 OUT = os.path.join(PROJECT, "assets-src", "metahuman")
 ROOT = "/Game/MetaHumans"
 os.makedirs(OUT, exist_ok=True)
