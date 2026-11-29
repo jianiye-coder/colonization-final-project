@@ -33,11 +33,31 @@ b = clay.node_tree.nodes['Principled BSDF']
 b.inputs['Base Color'].default_value = (0.42, 0.40, 0.38, 1)
 b.inputs['Roughness'].default_value = 0.62
 ob.data.materials.append(clay)
-eyem = bpy.data.materials.new('EyeClay')
+eyem = bpy.data.materials.new('EyeClay')  # greys only: a lighter sclera, a mid-grey iris, a dark pupil (for reading the gaze)
 eyem.use_nodes = True
-eb = eyem.node_tree.nodes['Principled BSDF']
-eb.inputs['Base Color'].default_value = (0.5, 0.48, 0.46, 1)
-eb.inputs['Roughness'].default_value = 0.18
+nt = eyem.node_tree
+eb = nt.nodes['Principled BSDF']
+eb.inputs['Roughness'].default_value = 0.15
+tc = nt.nodes.new('ShaderNodeTexCoord')
+sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+nt.links.new(tc.outputs['Object'], sep.inputs['Vector'])
+xz = nt.nodes.new('ShaderNodeCombineXYZ')
+nt.links.new(sep.outputs['X'], xz.inputs['X']); nt.links.new(sep.outputs['Z'], xz.inputs['Y'])
+ln = nt.nodes.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'
+nt.links.new(xz.outputs[0], ln.inputs[0])
+ramp = nt.nodes.new('ShaderNodeValToRGB')
+cr = ramp.color_ramp
+cr.elements[0].position = 0.0; cr.elements[0].color = (0.02, 0.02, 0.02, 1)
+cr.elements[1].position = 0.0019; cr.elements[1].color = (0.02, 0.02, 0.02, 1)
+for pos, col in ((0.0022, (0.12, 0.12, 0.12, 1)), (0.0054, (0.16, 0.16, 0.16, 1)), (0.0060, (0.07, 0.07, 0.07, 1)), (0.0066, (0.55, 0.53, 0.51, 1))):
+    e = cr.elements.new(pos); e.color = col
+front = nt.nodes.new('ShaderNodeMath'); front.operation = 'LESS_THAN'; front.inputs[1].default_value = 0.0
+nt.links.new(sep.outputs['Y'], front.inputs[0])
+mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
+mix.inputs['A'].default_value = (0.55, 0.53, 0.51, 1)
+nt.links.new(front.outputs[0], mix.inputs['Factor']); nt.links.new(ramp.outputs['Color'], mix.inputs['B'])
+nt.links.new(ln.outputs['Value'], ramp.inputs['Fac'])
+nt.links.new(mix.outputs['Result'], eb.inputs['Base Color'])
 for s in (1, -1):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=face.EYE_R, location=face.eye_center(s))
     e = bpy.context.active_object
@@ -83,7 +103,7 @@ sc.camera = cam
 setup_cycles((1000, 1000), 96)
 sc.view_settings.look = 'None'
 T = (0, -0.022, 1.598)
-shots = [('front', 0, 0.95, 0.0, T), ('45', -45, 0.95, 0.0, T), ('side', -90, 0.95, 0.0, T), ('back', 180, 0.95, 0.0, T),
+shots = [('ref', -24, 0.95, -0.005, T), ('front', 0, 0.95, 0.0, T), ('45', -45, 0.95, 0.0, T), ('side', -90, 0.95, 0.0, T), ('back', 180, 0.95, 0.0, T),
          ('features', -28, 0.42, 0.0, (0, -0.07, 1.585))]
 for name, yaw, dist, h, t in shots:
     orbit(cam, t, yaw, dist, h)

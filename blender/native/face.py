@@ -75,16 +75,16 @@ LEVELS = np.array(_vault + [
     [1.645, -0.0888, 0.0995,  0.006,  0.0756, 2.45, 2.12],
     [1.632, -0.0892, 0.0995,  0.005,  0.0761, 2.55, 2.1],
     [1.620, -0.0872, 0.0988,  0.0045, 0.0764, 2.65, 2.1],
-    [1.606, -0.0850, 0.0972,  0.004,  0.0763, 2.7,  2.1],
-    [1.592, -0.0874, 0.0925,  0.002,  0.0738, 2.75, 2.1],
-    [1.578, -0.0932, 0.0868,  0.000,  0.0690, 2.55, 2.1],
-    [1.566, -0.0966, 0.0805, -0.002,  0.0640, 2.3,  2.1],
-    [1.554, -0.0972, 0.0735, -0.004,  0.0596, 2.15, 2.1],
-    [1.543, -0.0950, 0.0655, -0.006,  0.0562, 2.1,  2.1],
-    [1.532, -0.0928, 0.0560, -0.009,  0.0532, 2.15, 2.05],
-    [1.521, -0.0930, 0.0380, -0.014,  0.0492, 2.25, 2.0],
-    [1.512, -0.0890, 0.0150, -0.022,  0.0420, 2.25, 2.0],
-    [1.5065, -0.0805, -0.008, -0.032, 0.0310, 2.2,  2.0],
+    [1.606, -0.0850, 0.0972,  0.004,  0.0748, 2.7,  2.1],
+    [1.592, -0.0874, 0.0925,  0.002,  0.0715, 2.75, 2.1],
+    [1.578, -0.0932, 0.0868,  0.000,  0.0668, 2.55, 2.1],
+    [1.566, -0.0966, 0.0805, -0.002,  0.0600, 2.3,  2.1],
+    [1.554, -0.0972, 0.0735, -0.004,  0.0545, 2.15, 2.1],
+    [1.543, -0.0950, 0.0655, -0.006,  0.0505, 2.1,  2.1],
+    [1.532, -0.0928, 0.0560, -0.009,  0.0472, 2.15, 2.05],
+    [1.521, -0.0930, 0.0380, -0.014,  0.0425, 2.25, 2.0],
+    [1.512, -0.0890, 0.0150, -0.022,  0.0345, 2.25, 2.0],
+    [1.5065, -0.0805, -0.008, -0.032, 0.0238, 2.2,  2.0],
     [1.5035, -0.0700, -0.030, -0.045, 0.0170, 2.1,  2.0],
 ])[::-1]
 _LOFT = pchip_table(LEVELS[:, 0], LEVELS[:, 1:])
@@ -116,9 +116,9 @@ def loft(P):
 
 # ------------------------------------------------------------------ facial relief h(x, z): metres forward of the mass
 _NOSE_H = pchip_table([1.5745, 1.5752, 1.5762, 1.5780, 1.5805, 1.5838, 1.5875, 1.594, 1.603, 1.614, 1.6245, 1.6295],
-                      [0.0, 0.0030, 0.0074, 0.0116, 0.0148, 0.0156, 0.0140, 0.0104, 0.0071, 0.0042, 0.0016, 0.0])
+                      [0.0, 0.0030, 0.0074, 0.0116, 0.0148, 0.0158, 0.0146, 0.0120, 0.0090, 0.0058, 0.0022, 0.0])
 _NOSE_W = pchip_table([1.5745, 1.578, 1.5838, 1.586, 1.592, 1.600, 1.612, 1.6245, 1.6295],
-                      [0.0076, 0.0084, 0.0088, 0.0082, 0.0070, 0.0061, 0.0057, 0.0066, 0.0080])
+                      [0.0072, 0.0080, 0.0082, 0.0074, 0.0062, 0.0053, 0.0049, 0.0058, 0.0074])
 
 
 def nose(x, z):
@@ -129,9 +129,9 @@ def nose(x, z):
     h = H * np.exp(-1.3 * np.power(u, 2.4))                       # dorsum: flat-topped, steep-sided
     for s in (1, -1):
         h += 0.0006 * g2(xn, z, s * 0.0028, 1.5836, 0.0045, 0.0040)  # tip domes
-        h += 0.0052 * g2(xn, z, s * 0.0104, 1.5778, 0.0050, 0.0043)  # alae
+        h += 0.0046 * g2(xn, z, s * 0.0097, 1.5778, 0.0046, 0.0041)  # alae
         # alar-facial groove: a crescent around the outer and upper side of each ala
-        rx, rz = (xn - s * 0.0106) / 0.0062, (z - 1.5776) / 0.0056
+        rx, rz = (xn - s * 0.0097) / 0.0058, (z - 1.5776) / 0.0053
         rr = np.sqrt(rx * rx + rz * rz)
         side = ss(s * rx + 0.3 * rz, -0.2, 0.6)
         h -= 0.0011 * np.exp(-((rr - 1.0) / 0.26) ** 2) * side
@@ -142,9 +142,9 @@ def nose(x, z):
 def lips(x, z):
     mz = 0.5 * (ASYM[1]['mouth'] + ASYM[-1]['mouth'])
     ax = np.abs(x)
-    w = 0.0249
-    zc = 1.5540 + mz - 0.0011 * (ax / w) ** 2                                      # closure line, corners down a touch
-    zb = 1.5590 + mz + 0.0006 * np.exp(-((ax - 0.0046) / 0.0028) ** 2) - 0.0045 * ss(ax, 0.006, w) ** 1.3  # cupid's bow
+    w = 0.0236
+    zc = 1.5540 + mz + 0.0005 * (ax / w) ** 2                                      # closure line, the corners turned up a little
+    zb = 1.5582 + mz + 0.0005 * np.exp(-((ax - 0.0046) / 0.0028) ** 2) - 0.0045 * ss(ax, 0.006, w) ** 1.3  # cupid's bow
     zl = 1.5462 + mz + (zc - (1.5462 + mz)) * ss(ax, 0.004, w) ** 1.6             # lower vermilion border
     env_u = np.clip(1 - (ax / w) ** 2, 0, 1) ** 0.85
     env_l = np.clip(1 - (ax / (w * 0.98)) ** 2, 0, 1) ** 0.7
@@ -157,17 +157,17 @@ def lips(x, z):
         h += 0.00014 * np.exp(-((x - cx) / 0.0019) ** 2) * band
     # vermilion: upper and lower lips, a crisp border with a faint white roll above it
     tu = np.clip((z - zc) / np.maximum(zb - zc, 1e-4), 0, 1)
-    h += 0.0025 * env_u * np.sin(np.pi * tu) ** 1.25 * (z > zc) * (z < zb)
+    h += 0.0018 * env_u * np.sin(np.pi * tu) ** 1.25 * (z > zc) * (z < zb)
     h += 0.00025 * np.exp(-((z - zb - 0.0003) / 0.0006) ** 2) * env_u
     tl = np.clip((z - zl) / np.maximum(zc - zl, 1e-4), 0, 1)
     h += 0.0024 * env_l * np.sin(np.pi * tl) ** 1.15 * (z > zl) * (z < zc)
     # the lips meet in a fine line that deepens into the corners
     h -= 0.0010 * np.exp(-((z - zc) / 0.0004) ** 2) * (1 - ss(ax, w - 0.001, w + 0.002))
     for s in (1, -1):
-        h -= 0.0015 * g2(x, z, s * 0.0251, 1.5529 + mz, 0.0019, 0.0015)  # commissures
-        h += 0.0008 * g2(x, z, s * 0.0305, 1.5525, 0.0055, 0.0065)                 # modiolus
+        h -= 0.0015 * g2(x, z, s * 0.0238, 1.5545 + mz, 0.0019, 0.0015)  # commissures
+        h += 0.0009 * g2(x, z, s * 0.0292, 1.5545, 0.0052, 0.0062)                 # modiolus
     h -= 0.0021 * np.exp(-((z - 1.5352) / 0.0033) ** 2) * np.clip(1 - (ax / 0.021) ** 2, 0, 1) ** 0.8  # mentolabial fold
-    h += 0.0034 * g2(x, z, 0, 1.5195, 0.0145, 0.0098)                                # soft chin
+    h += 0.0036 * g2(x, z, 0, 1.5185, 0.0118, 0.0098)                                # chin, narrower
     return h
 
 
@@ -178,10 +178,10 @@ def brows_and_cheeks(x, z):
         a = ASYM[s]
         side = ss(s * x, -0.0015, 0.0015)
         zb = 1.6362 + a['brow'] + 0.0022 * (ax / 0.045)
-        h += side * 0.0018 * np.exp(-((z - zb) / 0.0052) ** 2) * (0.55 + 0.45 * np.exp(-((ax - 0.025) / 0.018) ** 2)) * ss(ax, 0.064, 0.046)
-        h += side * 0.0024 * a['malar'] * g2(x, z, s * 0.0405, 1.5875, 0.0165, 0.0135)  # malar fullness
-        h += side * 0.0011 * g2(x, z, s * 0.0565, 1.5965, 0.0095, 0.0075)              # zygoma
-        h += side * 0.0013 * g2(x, z, s * 0.047, 1.556, 0.012, 0.016)                 # lower cheek, youthful
+        h += side * 0.0022 * np.exp(-((z - zb) / 0.0052) ** 2) * (0.55 + 0.45 * np.exp(-((ax - 0.025) / 0.018) ** 2)) * ss(ax, 0.064, 0.046)
+        h += side * 0.0016 * a['malar'] * g2(x, z, s * 0.0405, 1.5890, 0.0150, 0.0120)  # malar fullness (lean)
+        h += side * 0.0018 * g2(x, z, s * 0.0560, 1.5965, 0.0095, 0.0072)              # zygoma, defined
+        h += side * 0.0003 * g2(x, z, s * 0.047, 1.556, 0.012, 0.016)                 # lower cheek
         h += side * 0.0008 * g2(x, z, s * 0.058, 1.540, 0.008, 0.014)                 # masseter
         h -= side * 0.0007 * g2(x, z, s * 0.030, 1.6205, 0.012, 0.004)                 # upper lid sulcus, faint
         # tear trough, faint
@@ -192,14 +192,14 @@ def brows_and_cheeks(x, z):
         side = ss(s * x, -0.0015, 0.0015)
         h += side * 0.0012 * g2(x, z, s * 0.028, 1.672, 0.018, 0.016)                   # frontal eminence
         h -= side * 0.0016 * g2(x, z, s * 0.066, 1.640, 0.009, 0.016)                   # temporal hollow
-        h -= side * 0.0009 * g2(x, z, s * 0.050, 1.572, 0.008, 0.010)                   # below the cheekbone, faint
+        h -= side * 0.0017 * g2(x, z, s * 0.051, 1.570, 0.009, 0.011)                   # hollow below the cheekbone
         h += side * 0.0010 * g2(x, z, s * 0.054, 1.523, 0.007, 0.006)                   # jaw angle
         h += side * 0.0007 * g2(x, z, s * 0.016, 1.567, 0.007, 0.006)                   # fullness beside the philtrum
     return h
 
 
 # ------------------------------------------------------------------ the eyes: lids wrap the eyeball
-APERTURE = dict(w=0.0136, up=0.0049, lo=0.0031, tilt=0.0015)
+APERTURE = dict(w=0.0136, up=0.0042, lo=0.0028, tilt=0.0012)
 
 
 def eye_surface(x, z, s):
@@ -215,21 +215,21 @@ def eye_surface(x, z, s):
     q = np.clip(u / w, -1, 1)
     base = np.clip(1 - q * q, 0, 1)
     medial = ss(-q, 0.45, 0.98)                                     # epicanthic fold: the upper lid comes down medially
-    vu = tilt * q + up * base ** 0.75 * (1 - 0.42 * medial)
+    vu = tilt * q + up * base ** 0.7 * (1 - 0.5 * medial)
     vl = tilt * q - lo * base
     ka = 0.0004                                                     # smooth min: no facets at the canthi
     lat = (w - np.abs(u)) * 0.5                                     # the aperture ends at the canthi
     m = -ka * np.log(np.exp(-(vu - v) / ka) + np.exp(-(v - vl) / ka) + np.exp(-lat / ka))  # > 0 inside the aperture
     mo = np.maximum(-m, 0)
-    t = 0.0010 + 0.0015 * ss(mo, 0.0, 0.0042)                        # lid thickness, thin at the margin
     upper = v > (vu + vl) * 0.5
-    t = t + upper * 0.0007 * ss(mo, 0.001, 0.005)                    # fuller upper lid
-    t = t - upper * 0.0003 * np.exp(-((mo - 0.0045) / 0.0013) ** 2) * ss(q, -0.2, 0.4)   # low crease, lateral
-    t = t + (~upper) * 0.0004 * np.exp(-((mo - 0.0022) / 0.0012) ** 2)                   # lower lid fullness
+    # lid thickness grows monotonically from the margin, so the upper lid is one smooth full surface up to the
+    # brow (a single lid, no crease, no puffy band); the lower lid is thinner
+    t = np.where(upper, 0.0011 + 0.0030 * ss(mo, 0.0, 0.0065), 0.0010 + 0.0017 * ss(mo, 0.0, 0.0055))
+    t = t + upper * 0.0004 * ss(mo, 0.0, 0.0012) * (1 - ss(mo, 0.0012, 0.003))   # the lash line, a little proud
     y_lid = y_eye - t
     y_in = y_eye + 0.0008
-    re = np.sqrt((u / (w + 0.0092)) ** 2 + ((v - 0.0006) / 0.0138) ** 2)
-    near = ss(re, 1.0, 0.5)                                          # lids hug the eye near the aperture, fading out in an ellipse
+    re = np.sqrt((u / (w + 0.0015)) ** 2 + ((v - 0.0005) / 0.0112) ** 2)
+    near = ss(re, 1.0, 0.45)                                          # follow the eye only over the eye itself                                          # lids hug the eye near the aperture, fading out in an ellipse
     # caruncle: a little pink mound inside the medial corner
     y_in = y_in - 0.0016 * np.exp(-((q + 0.9) / 0.07) ** 2 - (v / 0.0011) ** 2)
     k = ss(m, -0.00035, 0.00025)                                     # the rounded lid margin
