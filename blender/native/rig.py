@@ -163,6 +163,16 @@ def rotate(arm, name, axis, deg, pivot=None):
     bpy.context.view_layer.update()
 
 
+def aim(arm, name, target):
+    """Rotate a pose bone about its head so its tail points at target (armature space)."""
+    bpy.context.view_layer.update()
+    pb = arm.pose.bones[name]
+    cur = (pb.tail - pb.head).normalized(); want = (target - pb.head).normalized()
+    ax = cur.cross(want)
+    if ax.length > 1e-7:
+        rotate(arm, name, ax, math.degrees(cur.angle(want)))
+
+
 def pose(arm):
     activate(arm)
     bpy.ops.object.mode_set(mode='POSE')
@@ -176,14 +186,14 @@ def pose(arm):
     pr.matrix = Matrix.Translation(Vector((-0.012, -0.05, 0.004))) @ pr.matrix
     rotate(arm, 'IK_foot_L', Z, 4)
     # hips: over the left leg, the right hip dropped, turned a touch to his right
-    P['pelvis'].matrix = Matrix.Translation(Vector((0.028, 0.004, -0.012))) @ P['pelvis'].matrix
-    rotate(arm, 'pelvis', Y, -3.2)
+    P['pelvis'].matrix = Matrix.Translation(Vector((0.046, 0.004, -0.017))) @ P['pelvis'].matrix
+    rotate(arm, 'pelvis', Y, -6.0)
     rotate(arm, 'pelvis', Z, -4.0)
     # spine answers the hips: leans back over the standing leg, chest turns back, shoulders tilt the other way
-    rotate(arm, 'spine1', Y, 2.2)
+    rotate(arm, 'spine1', Y, 2.8)
     rotate(arm, 'spine2', Y, 1.4)
     rotate(arm, 'spine2', Z, 2.5)
-    rotate(arm, 'chest', Y, 1.2)
+    rotate(arm, 'chest', Y, 3.6)
     rotate(arm, 'chest', X, -1.5)
     rotate(arm, 'clavicle_L', (0, -1, 0), 3.0)
     rotate(arm, 'clavicle_R', (0, -1, 0), -1.5)
@@ -192,21 +202,33 @@ def pose(arm):
     rotate(arm, 'head', Y, -3.5)
     rotate(arm, 'head', Z, 6.0)
     rotate(arm, 'head', X, 3.0)
-    # arms: from the A-pose down to hanging, a little away from the body, elbows soft, palms toward the thighs
+    # arms: aimed at targets, not stepped by angles. A relaxed arm hangs at the side: the elbow close to
+    # the waist, the wrist beside the thigh (just clear of the coat), palm toward the thigh, thumb forward.
+    # A little asymmetry: his right arm (the free-leg side) hangs a touch further forward and more bent.
+    targets = {'L': ((0.192, 0.006, 1.118), (0.232, -0.012, 0.862), -0.30),
+               'R': ((-0.190, -0.004, 1.120), (-0.228, -0.060, 0.874), -0.20)}
     for s, t in ((1, 'L'), (-1, 'R')):
-        rotate(arm, f'upperarm_{t}', (0, -s, 0), -(36 if s > 0 else 34))
-        rotate(arm, f'upperarm_{t}', X, -4)                               # a little forward
-        fa = P[f'forearm_{t}']
+        el_t, wr_t, thumb_in = targets[t]
+        # the targets are relative to the shoulder, which the hips and spine have already moved
         bpy.context.view_layer.update()
-        hinge = (fa.matrix.to_3x3() @ Vector((1, 0, 0))).normalized()     # elbow hinge = bone's local x
-        bend = 14 if s > 0 else 18
-        rotate(arm, f'forearm_{t}', hinge, -bend)
+        d_sh = P[f'upperarm_{t}'].head - arm.data.bones[f'upperarm_{t}'].head_local
+        d_sh.x = 0.0                                  # sideways the hands stay clear of the coat, wherever the shoulder went
+        aim(arm, f'upperarm_{t}', Vector(el_t) + d_sh)
+        # the forearm is aimed straight at the wrist target. (Bending only about the elbow hinge cannot
+        # reach a wrist beside the thigh from this upper-arm direction; the bends here are 5-12 degrees,
+        # so the small off-hinge part does not show.)
+        aim(arm, f'forearm_{t}', Vector(wr_t) + d_sh)
+        # twist the forearm about its own axis until the thumb side of the hand points forward
         bpy.context.view_layer.update()
-        if fa.tail.y - fa.head.y > 0:                                     # +y is behind him: flex forward
-            rotate(arm, f'forearm_{t}', hinge, 2 * bend)
-        ax = (P[f'forearm_{t}'].tail - P[f'forearm_{t}'].head).normalized()
-        rotate(arm, f'forearm_{t}', ax, s * 28)                           # pronation toward the thigh
-        rotate(arm, f'hand_{t}', (P[f'hand_{t}'].matrix.to_3x3() @ Vector((1, 0, 0))).normalized(), -8)
+        fa = P[f'forearm_{t}']; ax = (fa.tail - fa.head).normalized()
+        w = (P[f'index1_{t}'].head - P[f'pinky1_{t}'].head)
+        want = Vector((s * thumb_in * 0.25, -1.0, 0.0))
+        def flat(v):
+            v = v - ax * v.dot(ax); return v.normalized()
+        wf, tf = flat(w), flat(want)
+        ang = math.degrees(math.atan2(wf.cross(tf).dot(ax), wf.dot(tf)))
+        rotate(arm, f'forearm_{t}', ax, ang)
+        rotate(arm, f'hand_{t}', (P[f'hand_{t}'].matrix.to_3x3() @ Vector((1, 0, 0))).normalized(), -6)
         # fingers drawn in together (the A-pose hand is splayed), about halfway toward the middle finger
         bpy.context.view_layer.update()
         dm = (P[f'middle1_{t}'].tail - P[f'middle1_{t}'].head).normalized()
@@ -217,7 +239,7 @@ def pose(arm):
             if ax.length > 1e-6:
                 rotate(arm, b.name, ax, k * math.degrees(df.angle(dm)))
         # a hand at rest: each finger a little more curled than the one before, most at the middle joint
-        for fname, curl in (('index', (16, 24, 12)), ('middle', (18, 27, 14)), ('ring', (20, 30, 15)), ('pinky', (24, 34, 17))):
+        for fname, curl in (('index', (10, 16, 8)), ('middle', (12, 19, 9)), ('ring', (14, 21, 10)), ('pinky', (17, 23, 11))):
             for i in (1, 2, 3):
                 b = P[f'{fname}{i}_{t}']
                 # flex every finger about the middle finger's hinge (the index bones' roll differs, so
@@ -225,13 +247,25 @@ def pose(arm):
                 m = P[f'middle{i}_{t}']
                 hinge = (m.matrix.to_3x3() @ Vector((1, 0, 0))).normalized()
                 rotate(arm, b.name, hinge, -curl[i - 1] * (1.0 if s > 0 else 1.1))
-        # the thumb lies along the side of the index finger instead of jutting forward
+        # the thumb keeps the relaxed set it was sculpted with (rotating its base folds the web of the
+        # hand); only its joints soften a little. Flexing them more swings the tip across the palm.
+        # the sculpted thumb curls across the palm; with the palm toward the thigh that points it at the
+        # body. Turn it about the hand's long axis toward the front (opposition, not adduction, so the web
+        # of the hand is not folded) and straighten its joints a little.
         bpy.context.view_layer.update()
-        th = P[f'thumb1_{t}']; di = (P[f'index1_{t}'].tail - P[f'index1_{t}'].head).normalized()
-        dt = (th.tail - th.head).normalized(); ax = dt.cross(di)
-        if ax.length > 1e-6:
-            rotate(arm, th.name, ax, .8 * math.degrees(dt.angle(di)))
-        for i, c in ((2, 18), (3, 22)):
+        hb = P[f'hand_{t}']; ha = (hb.tail - hb.head).normalized()
+        tip = P[f'thumb3_{t}'].tail - P[f'thumb1_{t}'].head
+        tf = (tip - ha * tip.dot(ha)).normalized()
+        fw = Vector((s * 0.15, -1.0, 0.0)); fw = (fw - ha * fw.dot(ha)).normalized()
+        ang = math.degrees(math.atan2(tf.cross(fw).dot(ha), tf.dot(fw)))
+        rotate(arm, f'thumb1_{t}', ha, 0.6 * ang)
+        # then let it hang: swing it down toward the line of the hand (it jutted forward almost level)
+        bpy.context.view_layer.update()
+        th = P[f'thumb1_{t}']; dt = (th.tail - th.head).normalized()
+        side = dt.cross(ha)
+        if side.length > 1e-6:
+            rotate(arm, th.name, side, 0.30 * math.degrees(dt.angle(ha)))
+        for i, c in ((2, 5), (3, 7)):                 # a slight bend at each joint
             b = P[f'thumb{i}_{t}']
             hinge = (b.matrix.to_3x3() @ Vector((1, 0, 0))).normalized()
             rotate(arm, b.name, hinge, -c)
@@ -246,8 +280,51 @@ def pose(arm):
     arm['face_target'] = list((arm.matrix_world @ arm.pose.bones['head'].head) + Vector((0, -0.05, 0.065)))
 
 
+def soften_thumb_web(arm, radius=0.035, iters=10):
+    """Smooth the weights where the thumb meets the hand (a steep hand/thumb1 boundary folds the web of
+    the hand into a crease when the thumb is drawn down). Local Laplacian smoothing over the mesh, only
+    near each thumb root, keeping every vertex's total weight for these groups unchanged."""
+    me = body.data
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    E = np.empty(len(me.edges) * 2, dtype=np.int64); me.edges.foreach_get('vertices', E); E = E.reshape(-1, 2)
+    for t in ('L', 'R'):
+        names = [n for n in (f'thumb1_{t}', f'thumb2_{t}', f'hand_{t}', f'index1_{t}') if body.vertex_groups.get(n)]
+        root = np.array(arm.data.bones[f'thumb1_{t}'].head_local)
+        region = np.flatnonzero(np.linalg.norm(co - root, axis=1) < radius)
+        if not len(region):
+            continue
+        pos = -np.ones(len(co), dtype=np.int64); pos[region] = np.arange(len(region))
+        e = E[(pos[E[:, 0]] >= 0) & (pos[E[:, 1]] >= 0)]
+        i0, i1 = pos[e[:, 0]], pos[e[:, 1]]
+        W = np.zeros((len(region), len(names)))
+        gidx = {body.vertex_groups[n].index: k for k, n in enumerate(names)}
+        for r, vi in enumerate(region):
+            for g in me.vertices[vi].groups:
+                if g.group in gidx:
+                    W[r, gidx[g.group]] = g.weight
+        total = W.sum(1, keepdims=True)
+        deg = np.bincount(i0, minlength=len(region)) + np.bincount(i1, minlength=len(region))
+        # fade the smoothing out toward the edge of the region so it blends into the untouched weights
+        fade = 1 - np.clip(np.linalg.norm(co[region] - root, axis=1) / radius, 0, 1) ** 2
+        for _ in range(iters):
+            acc = np.zeros_like(W)
+            np.add.at(acc, i0, W[i1]); np.add.at(acc, i1, W[i0])
+            avg = acc / np.maximum(deg, 1)[:, None]
+            W = W + (0.5 * fade)[:, None] * (avg - W)
+        W = W / np.maximum(W.sum(1, keepdims=True), 1e-9) * total
+        for k, n in enumerate(names):
+            vg = body.vertex_groups[n]
+            for r, vi in enumerate(region):
+                if W[r, k] > 1e-4:
+                    vg.add([int(vi)], float(W[r, k]), 'REPLACE')
+                else:
+                    vg.remove([int(vi)])
+    log('thumb web weights smoothed')
+
+
 a = build_armature()
 skin(a)
+soften_thumb_web(a)
 pose(a)
 bpy.ops.wm.save_as_mainfile(filepath=OUT, compress=True)
 log('saved', OUT)

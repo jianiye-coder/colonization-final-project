@@ -10,7 +10,7 @@ def trunk(P):
     z=P[:,2]
     # half-width, half-depth by height: a straight hem, a little ease at the waist, and shoulders that
     # slope from the collar to the point of the shoulder instead of a square yoke
-    levels=np.array([[.750,.186,.134],[.85,.180,.130],[1.02,.160,.124],[1.25,.166,.128],[1.31,.172,.122],
+    levels=np.array([[.750,.182,.130],[.85,.176,.126],[1.02,.159,.123],[1.25,.166,.128],[1.31,.172,.122],
                      [1.35,.184,.114],[1.385,.192,.104],[1.408,.180,.096],[1.428,.146,.088],[1.444,.100,.076],
                      [1.455,.073,.066]])
     w=np.interp(z,levels[:,0],levels[:,1]);d=np.interp(z,levels[:,0],levels[:,2])
@@ -53,7 +53,7 @@ def pants(P):
     d=ellipsoid(P,(0,.007,.926),(.165,.132,.150))
     for t in ('L','R'):
         hip,knee,ankle=[A.J[f'{j}_{t}'] for j in ('hip','knee','ankle')]
-        leg=limb(P,hip,knee,.087,.064,flat=(1,1.12),up=(0,-1,0))
+        leg=limb(P,hip,knee,.076,.061,flat=(1,1.12),up=(0,-1,0))
         leg=smin(leg,limb(P,knee,ankle+np.array([0,0,-.035]),.064,.052,flat=(1,1.1),up=(0,-1,0)),.035)
         d=smin(d,leg,.04)
     return d
@@ -163,7 +163,7 @@ def bind(ob,arm,kind):
         left=smooth(x,-.045,.045)
         leg=smooth(.98-z,0,.30)
         # the crotch follows the pelvis, so the inseam does not tear when the legs move apart
-        leg=leg*(1-.85*(1-smooth(abs(x),0,.06))*smooth(z,.72,.80))
+        leg=leg*(1-.85*(1-smooth(abs(x),0,.075))*smooth(z,.71,.80))
         # the seat, above the fold of the buttocks, rides the pelvis too
         leg=leg*(1-.85*smooth(y,.01,.08)*smooth(z,.70,.84))
         shin=smooth(.58-z,0,.15);foot=np.zeros(n)
