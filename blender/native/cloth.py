@@ -123,11 +123,11 @@ def collar(tunic):
     """A stand collar: a band around the base of the neck, open a finger's width at the front."""
     bm = bmesh.new()
     rings = []
-    for k, (z, grow) in enumerate(((1.446, 0.010), (1.468, 0.002), (1.488, -0.0035))):
+    for k, (z, grow) in enumerate(((1.446, 0.016), (1.468, 0.002), (1.488, -0.0030))):   # flared foot overlaps the coat
         ring = []
         for i in range(56):
             a = np.radians(8 + i * (344 / 55))                         # gap at the front (angle 0 = front)
-            rx, ry = 0.064 + grow, 0.0595 + grow                    # neck + ~5 mm ease
+            rx, ry = 0.0605 + grow, 0.0575 + grow                   # neck + ~5 mm ease
             x, y = np.sin(a) * rx, -np.cos(a) * ry + 0.006
             ring.append(bm.verts.new((x, y, z)))
         rings.append(ring)

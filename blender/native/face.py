@@ -137,9 +137,9 @@ LEVELS = np.array(_vault + [
     [1.632, -0.0892, 0.0995,  0.005,  0.0761, 2.55, 2.1],
     [1.620, -0.0872, 0.0988,  0.0045, 0.0764, 2.65, 2.1],
     [1.606, -0.0850, 0.0972,  0.004,  0.0748, 2.7,  2.1],
-    [1.592, -0.0874, 0.0925,  0.002,  0.0715, 2.75, 2.1],
-    [1.578, -0.0932, 0.0868,  0.000,  0.0668, 2.55, 2.1],
-    [1.566, -0.0966, 0.0805, -0.002,  0.0600, 2.3,  2.1],
+    [1.592, -0.0874, 0.0960,  0.002,  0.0715, 2.75, 2.1],
+    [1.578, -0.0932, 0.0935,  0.000,  0.0668, 2.55, 2.1],
+    [1.566, -0.0966, 0.0890, -0.002,  0.0600, 2.3,  2.1],
     [1.554, -0.0972, 0.0735, -0.004,  0.0545, 2.15, 2.1],
     [1.543, -0.0950, 0.0655, -0.006,  0.0505, 2.1,  2.1],
     [1.532, -0.0928, 0.0560, -0.009,  0.0472, 2.15, 2.05],
@@ -367,7 +367,7 @@ def ear(P, s):
 
 def neck(P):
     # a neck narrower than the jaw (about 11 cm across), so the jaw line reads from the front and side
-    d = limb(P, (0, 0.018, 1.552), (0, 0.004, 1.428), 0.0490, 0.0565, flat=(1.08, 1.0), up=(0, 1, 0))
+    d = limb(P, (0, 0.018, 1.552), (0, 0.004, 1.428), 0.0465, 0.0560, flat=(1.04, 1.0), up=(0, 1, 0))
     d = smin(d, ellipsoid(P, (0, -0.0395, 1.478), (0.0072, 0.0062, 0.0105)), 0.009)          # larynx
     for s in (1, -1):
         d = smin(d, capsule(P, (s * 0.05, 0.026, 1.556), (s * 0.016, -0.044, 1.426), 0.005), 0.02)
@@ -382,8 +382,27 @@ def head(P):
     # where the surface faces forward (the relief fades out round the sides on its own)
     d = d - (y_front - Y) * 0.92 * facing ** 0.5 * (P[:, 1] < 0.02)
     d = smin(d, ellipsoid(P, (0, 0.0065, 1.651), (0.0756, 0.0912, 0.0692)), 0.004)        # the vault, smooth to the crown
-    # submental soft tissue: a natural curve from chin to neck, no rim under the jaw
-    d = smin(d, ellipsoid(P, (0, -0.045, 1.512), (0.040, 0.040, 0.016)), 0.018)
+    # the lower border of the mandible: a plane from the menton (under the chin) rising back to the gonion
+    # (the jaw angle, below and in front of the ear lobe). Everything under it is trimmed away in front of
+    # the ear, so the face ends at a jaw line and the neck, joined with a small fillet, makes the
+    # cervicomental angle; before, the loft hung a pouch of mass under the chin.
+    M = np.array([0.0, -0.090, 1.502]); G_Y, G_Z = 0.000, 1.537
+    n = np.array([0.0, -(G_Z - M[2]), G_Y - M[1]]); n /= np.linalg.norm(n)
+    # the underside is not one flat plane: it rises toward the sides (the hollow under the jaw, inside
+    # the mandible) and stays lowest under the chin
+    above = (P - M) @ n - 2.2 * P[:, 0] ** 2
+    front = 1 - ss(P[:, 1], 0.018, 0.052)                    # in front of the mastoid: the nape keeps its mass
+    d = d + front * (smax(d, -above, 0.006) - d)             # fade the trim itself, not its plane (no nick)
+    # the jaw angle: a little bony bulk at the gonion so the back of the jaw line turns up into the ramus
+    for s in (1, -1):
+        d = smin(d, ellipsoid(P, (s * 0.0455, -0.006, 1.5405), (0.0075, 0.0120, 0.0095)), 0.006)
+    # the underside of the occiput: behind the ear the skull ends on a shallow line from the back of the
+    # neck up to the occipital bulge, so the head overhangs the nape
+    A = np.array([0.0, 0.064, 1.548]); B_ = np.array([0.0, 0.104, 1.582])   # occiput fuller low down (LEVELS), cut under
+    t = (B_ - A) / np.linalg.norm(B_ - A); nb = np.array([0.0, t[2], -t[1]])       # points down and back
+    below = (P - A) @ nb
+    behind = ss(P[:, 1], 0.030, 0.060)
+    d = d + behind * (smax(d, below, 0.010) - d)
     # nostrils open downward under the alae
     for s in (1, -1):
         d = ssub(d, ellipsoid(P, (s * 0.0052 - NOSE_DEV, -0.0992, 1.5760), (0.0022, 0.0040, 0.0013), rot(rz=s * 0.38)), 0.0009)
