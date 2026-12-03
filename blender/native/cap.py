@@ -16,7 +16,7 @@ SEG = 64
 Z_FRONT, Y_FRONT = 1.662, -0.090        # band bottom at the forehead
 Z_BACK, Y_BACK = 1.640, 0.100           # band bottom at the back of the head
 CENTER = np.array([0.0, 0.006])
-BAND_H = 0.040                          # band height
+BAND_H = 0.036                          # band height
 EASE = 0.003                            # band clearance over the skin (the hair under it is not grown)
 
 
@@ -48,7 +48,7 @@ def make(coll, wool, brass, visor_mat=None):
     k = np.array([1, 4, 6, 4, 1], float); k /= k.sum()
     rb = np.convolve(np.r_[rb[-2:], rb, rb[:2]], k, 'valid')
     # the soft crown: wider than the band, a flat top that clears the skull, a little higher in front
-    top_front, top_back = 1.742, 1.733
+    top_front, top_back = 1.729, 1.723
     def ring(r, zfun):
         return [(CENTER[0] + r[i] * np.cos(a), CENTER[1] + r[i] * np.sin(a), zfun(i, a)) for i, a in enumerate(angles)]
     def yfront(a):                                            # 0 at the back, 1 at the face
@@ -56,9 +56,9 @@ def make(coll, wool, brass, visor_mat=None):
     rows = [
         ring(rb, lambda i, a: float(z_band(CENTER[1] + rb[i] * np.sin(a)))),
         ring(rb + 0.002, lambda i, a: float(z_band(CENTER[1] + rb[i] * np.sin(a))) + BAND_H),        # top of the band
-        ring(rb + 0.012, lambda i, a: float(z_band(CENTER[1] + rb[i] * np.sin(a))) + BAND_H + 0.010),  # the crown overhangs a little
-        ring(rb + 0.014, lambda i, a: top_back + (top_front - top_back) * yfront(a) - 0.004),        # crown edge, rounded
-        ring(rb + 0.011, lambda i, a: top_back + (top_front - top_back) * yfront(a)),
+        ring(rb + 0.008, lambda i, a: float(z_band(CENTER[1] + rb[i] * np.sin(a))) + BAND_H + 0.008),  # the crown overhangs a little
+        ring(rb + 0.010, lambda i, a: top_back + (top_front - top_back) * yfront(a) - 0.004),        # crown edge, rounded
+        ring(rb + 0.007, lambda i, a: top_back + (top_front - top_back) * yfront(a)),
     ]
     bm = bmesh.new()
     V = [[bm.verts.new(p) for p in row] for row in rows]
@@ -97,7 +97,7 @@ def make(coll, wool, brass, visor_mat=None):
         a = angles[i]
         x, y, z = rows[0][i]
         w = max(0.0, np.cos(a + np.pi / 2))                   # 1 at the centre front
-        depth = 0.052 * ((w - np.cos(np.radians(62))) / (1 - np.cos(np.radians(62)))) ** 0.55
+        depth = 0.046 * ((w - np.cos(np.radians(62))) / (1 - np.cos(np.radians(62)))) ** 0.55
         inner_v.append(bm.verts.new((x, y, z + 0.001)))
         dx, dy = np.cos(a), np.sin(a)
         outer_v.append(bm.verts.new((x + dx * depth * 0.35, y + dy * depth, z + 0.001 - depth * np.tan(np.radians(22)))))
@@ -112,7 +112,7 @@ def make(coll, wool, brass, visor_mat=None):
     if visor_mat is None:
         visor_mat = bpy.data.materials.new('Lacquered_visor'); visor_mat.use_nodes = True
         b = visor_mat.node_tree.nodes['Principled BSDF']
-        b.inputs['Base Color'].default_value = (0.012, 0.011, 0.012, 1); b.inputs['Roughness'].default_value = 0.28
+        b.inputs['Base Color'].default_value = (0.012, 0.011, 0.012, 1); b.inputs['Roughness'].default_value = 0.40
     me.materials.append(visor_mat)
     for p in me.polygons:
         p.use_smooth = True
@@ -122,7 +122,7 @@ def make(coll, wool, brass, visor_mat=None):
     # badge: a small brass disc on the front of the band
     i0 = int(np.argmin([abs(np.sin(a) + 1) for a in angles]))
     x, y, z = rows[1][i0]
-    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.0085, depth=0.002, location=(x, y - 0.0015, z - BAND_H * 0.5),
+    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.0085, depth=0.002, location=(x, y - 0.0045, z - BAND_H * 0.5),
                                         rotation=(np.pi / 2, 0, 0))
     badge = bpy.context.object
     badge.name = 'Cap_badge'

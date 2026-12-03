@@ -109,7 +109,7 @@ mw=ob.matrix_world.copy();ob.parent=arm;ob.parent_type='BONE';ob.parent_bone='ch
 if WITH_CAP:
     parts=CAP.make(collection('Cap',root),wool,brass)
     for ob in parts:
-        ob.matrix_world=head.matrix_world.copy()
+        ob.matrix_world=head.matrix_world@ob.matrix_world       # cap parts are modelled in head space (the badge has its own placement)
         mw=ob.matrix_world.copy();ob.parent=arm;ob.parent_type='BONE';ob.parent_bone='head';ob.matrix_world=mw
 # The portrait studio is replaced by the full-height studio on render, without
 # touching character geometry or parents.
