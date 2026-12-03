@@ -122,7 +122,6 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .row--record td { background: rgba(155, 59, 34, 0.05); }
 .locked-cell { font: 0.78rem var(--mono); color: var(--ink-3); }
 
-.essay h2 { font-size: 1.55rem; border-top: 1px solid var(--ink); padding-top: 1.2rem; }
 .readings { list-style: none; padding: 0; margin: 0; }
 .readings li { padding: 0.65rem 0; border-bottom: 1px dotted var(--line); font-size: 0.95rem; }
 .readings li p { margin: 0.2rem 0 0; font-size: 0.88rem; color: var(--ink-2); }

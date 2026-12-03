@@ -3,11 +3,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import {
-  AnimationMixer, Color, Frustum, Group, LoopRepeat, Matrix4, Quaternion, Sphere, Vector3,
-  type AnimationAction, type Bone, type Material, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
+  AnimationMixer, BackSide, Color, DataTexture, Frustum, Group, LoopRepeat, Matrix4, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Quaternion,
+  RedFormat, SkinnedMesh, Sphere, Vector3, type AnimationAction, type Bone, type Material, type MeshStandardMaterial, type Object3D, type Texture,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { CAST, LANES, MODELS, PAVE_BAND, RICKSHAW_LANE, RICKSHAW_SPAN, TURN, modelUrl, type CastMember, type Rickshaw, type Stander, type Tints, type Walker } from './PopulationCast'
+import { CAST, LANES, MODELS, PAVE_BAND, PEOPLE_STYLE, RICKSHAW_LANE, RICKSHAW_SPAN, TURN, modelUrl, type CastMember, type Rickshaw, type Stander, type Tints, type Walker } from './PopulationCast'
 import { chen, crowd, fp, groundY } from './scene'
 import { POLES } from './LouzaSection'
 import { lockFeet, makeFeet, resetFeet, restoreFeet, type Feet } from './PopulationFeet'
@@ -68,20 +68,95 @@ function tintMaterial(src: Material, base: Record<string, string> | undefined, t
   return t
 }
 
+// ------------------------------------------------------------------------------------------------ ink style
+// ?people=ink: the people drawn like a 1920s picture-story book. Cel shading in three tones (no gloss) and an
+// ink outline: a back-face shell pushed out along the skinned normal, alpha-tested with the person's own atlas
+// so brows and hair edges stay drawn rather than becoming black cards. +1 draw call per visible person.
+const INK = PEOPLE_STYLE !== 'real'
+const COMIC = PEOPLE_STYLE === 'comic'
+const INK_COLOR = new Color(PEOPLE_STYLE === 'comic' ? '#120d0b' : '#1d1612')
+let tones: DataTexture | null = null
+function toneRamp() {
+  if (!tones) {
+    // light shadows: a wash, not a hole (comic: exactly two tones, like the reference)
+    tones = COMIC ? new DataTexture(new Uint8Array([200, 255]), 2, 1, RedFormat) : new DataTexture(new Uint8Array([165, 215, 255]), 3, 1, RedFormat)
+    tones.minFilter = tones.magFilter = NearestFilter
+    tones.needsUpdate = true
+  }
+  return tones
+}
+// the sun's direction for the two tones, fixed (the morning sun of Lights): drawn people don't take the
+// street's photographic light and shade, they are flat colour with one shadow tone, like the reference
+const SUN_DIR = new Vector3(14, 26, 14).normalize()
+function inkMaterial(src: Material): Material {
+  const s = src as MeshStandardMaterial
+  if (!COMIC) {
+    const m = new MeshToonMaterial({ map: s.map, alphaTest: s.alphaTest, side: s.side, gradientMap: toneRamp() })
+    m.alphaToCoverage = s.alphaTest > 0
+    created.push(m)
+    return m
+  }
+  const m = new MeshBasicMaterial({ map: s.map, alphaTest: s.alphaTest, side: s.side })
+  m.alphaToCoverage = s.alphaTest > 0
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSun = { value: SUN_DIR }
+    // (skinned meshes: MeshBasic already computes the skinned objectNormal, for its env-map path)
+    sh.vertexShader = 'varying vec3 vNw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvNw = normalize(mat3(modelMatrix) * objectNormal);')
+    sh.fragmentShader = 'uniform vec3 uSun;\nvarying vec3 vNw;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n\tfloat lit = step(0.12, dot(normalize(vNw) * (gl_FrontFacing ? 1.0 : -1.0), uSun));\n\tdiffuseColor.rgb *= mix(0.78, 1.0, lit);')
+  }
+  m.customProgramCacheKey = () => 'people-comic'
+  created.push(m)
+  return m
+}
+const outlines = new Map<Texture | null, MeshBasicMaterial>()
+function outlineMaterial(src: Material, width: number) {
+  const map = (src as MeshStandardMaterial).map ?? null
+  const key = map
+  let m = outlines.get(key)
+  if (!m) {
+    m = new MeshBasicMaterial({ color: INK_COLOR, map, alphaTest: 0.5, side: BackSide })
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uInk = { value: width }
+      // ~2 px on screen at any distance: the push grows with the distance to the camera
+      sh.vertexShader = 'uniform float uInk;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n\tfloat inkD = length((modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition);\n\ttransformed += normalize(objectNormal) * max(0.0035, uInk * inkD);')
+      // the map only supplies alpha: the shell is ink
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = diffuse;')
+    }
+    m.customProgramCacheKey = () => 'people-ink-outline'
+    outlines.set(key, m)
+    created.push(m)
+  }
+  return m
+}
+function addOutline(m: SkinnedMesh, width: number) {
+  const o = new SkinnedMesh(m.geometry, outlineMaterial(m.material as Material, width))
+  o.bind(m.skeleton, m.bindMatrix)
+  o.name = m.name + '_ink'
+  o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale)
+  o.frustumCulled = false
+  o.castShadow = o.receiveShadow = false
+  m.parent!.add(o)
+  return o
+}
+
 function makeRig(gltf: GLTF, tints?: Tints): Rig {
   const model = cloneSkinned(gltf.scene)
   const data = userDataOf(gltf.scene)
   const meshes: SkinnedMesh[] = []
+  const inks: [SkinnedMesh, SkinnedMesh][] = []
   model.traverse((o) => {
     const m = o as SkinnedMesh
     if (m.isSkinnedMesh) {
       m.frustumCulled = false // culled per person below (skinned bounds would be wrong)
       m.castShadow = true
       m.receiveShadow = true
-      m.material = tintMaterial(m.material as Material, data.slots as Record<string, string>, tints)
+      const base = INK ? inkMaterial(m.material as Material) : (m.material as Material)
+      m.material = tintMaterial(base, data.slots as Record<string, string>, tints)
       meshes.push(m)
     }
   })
+  if (INK) for (const m of meshes) inks.push([m, addOutline(m, COMIC ? 0.0019 : 0.0028)])
   const mixer = new AnimationMixer(model)
   const actions: Record<string, AnimationAction> = {}
   for (const clip of gltf.animations) {
@@ -93,6 +168,8 @@ function makeRig(gltf: GLTF, tints?: Tints): Rig {
   root.add(model)
   const lod1 = meshes.filter((m) => /_lod1$/.test(m.name) || /_lod1$/.test(m.parent?.name ?? ''))
   const lod0 = meshes.filter((m) => !lod1.includes(m))
+  // outline shells switch with their mesh (they never cast shadows, so they stay out of `meshes`)
+  for (const [m, o] of inks) (lod1.includes(m) ? lod1 : lod0).push(o)
   for (const m of lod1) m.visible = false
   return { root, model, meshes, lod0, lod1, lod: 0, mixer, actions, cur: '', acc: 0, tick: Math.floor(Math.random() * 3), shadow: true, data }
 }

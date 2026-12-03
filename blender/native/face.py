@@ -136,17 +136,17 @@ LEVELS = np.array(_vault + [
     [1.645, -0.0888, 0.0995,  0.006,  0.0756, 2.45, 2.12],
     [1.632, -0.0892, 0.0995,  0.005,  0.0761, 2.55, 2.1],
     [1.620, -0.0872, 0.0988,  0.0045, 0.0764, 2.65, 2.1],
-    [1.606, -0.0850, 0.0972,  0.004,  0.0748, 2.7,  2.1],
-    [1.592, -0.0874, 0.0960,  0.002,  0.0715, 2.75, 2.1],
-    [1.578, -0.0932, 0.0935,  0.000,  0.0668, 2.55, 2.1],
-    [1.566, -0.0966, 0.0890, -0.002,  0.0600, 2.3,  2.1],
-    [1.554, -0.0972, 0.0735, -0.004,  0.0545, 2.15, 2.1],
-    [1.543, -0.0950, 0.0655, -0.006,  0.0505, 2.1,  2.1],
-    [1.532, -0.0928, 0.0560, -0.009,  0.0472, 2.15, 2.05],
-    [1.521, -0.0930, 0.0380, -0.014,  0.0425, 2.25, 2.0],
-    [1.512, -0.0890, 0.0150, -0.022,  0.0345, 2.25, 2.0],
-    [1.5065, -0.0805, -0.008, -0.032, 0.0238, 2.2,  2.0],
-    [1.5035, -0.0700, -0.030, -0.045, 0.0170, 2.1,  2.0],
+    [1.606, -0.0850, 0.0972,  0.004,  0.0745, 2.7,  2.1],
+    [1.592, -0.0874, 0.0960,  0.002,  0.0712, 2.75, 2.1],
+    [1.578, -0.0932, 0.0935,  0.000,  0.0664, 2.55, 2.1],
+    [1.566, -0.0966, 0.0890, -0.002,  0.0618, 2.3,  2.1],
+    [1.554, -0.0972, 0.0735, -0.004,  0.0568, 2.15, 2.1],
+    [1.543, -0.0950, 0.0655, -0.006,  0.0518, 2.1,  2.1],
+    [1.532, -0.0928, 0.0560, -0.009,  0.0466, 2.15, 2.05],
+    [1.521, -0.0930, 0.0380, -0.014,  0.0405, 2.25, 2.0],
+    [1.512, -0.0890, 0.0150, -0.022,  0.0338, 2.25, 2.0],
+    [1.5065, -0.0805, -0.008, -0.032, 0.0250, 2.2,  2.0],
+    [1.5035, -0.0700, -0.030, -0.045, 0.0175, 2.1,  2.0],
 ])[::-1]
 _FAIRED = LEVELS[:, 1:].copy()
 _FACE_SECTIONS = (LEVELS[:, 0] >= 1.532) & (LEVELS[:, 0] <= 1.671)
@@ -250,7 +250,7 @@ def brows_and_cheeks(x, z):
         h += side * 0.0016 * a['malar'] * g2(x, z, s * 0.0405, 1.5890, 0.0150, 0.0120)  # malar fullness (lean)
         h += side * 0.0018 * g2(x, z, s * 0.0560, 1.5965, 0.0095, 0.0072)              # zygoma, defined
         h += side * 0.0003 * g2(x, z, s * 0.047, 1.556, 0.012, 0.016)                 # lower cheek
-        h += side * 0.0008 * g2(x, z, s * 0.058, 1.540, 0.008, 0.014)                 # masseter
+        h += side * 0.0004 * g2(x, z, s * 0.054, 1.540, 0.010, 0.016)                 # masseter, soft
         h -= side * 0.0007 * g2(x, z, s * 0.030, 1.6205, 0.012, 0.004)                 # upper lid sulcus, faint
         # tear trough, faint
         t = np.clip((x * s - 0.017) / 0.02, 0, 1)
@@ -260,8 +260,8 @@ def brows_and_cheeks(x, z):
         side = ss(s * x, -0.0015, 0.0015)
         h += side * 0.0012 * g2(x, z, s * 0.028, 1.672, 0.018, 0.016)                   # frontal eminence
         h -= side * 0.0016 * g2(x, z, s * 0.066, 1.640, 0.009, 0.016)                   # temporal hollow
-        h -= side * 0.0017 * g2(x, z, s * 0.051, 1.570, 0.009, 0.011)                   # hollow below the cheekbone
-        h += side * 0.0010 * g2(x, z, s * 0.054, 1.523, 0.007, 0.006)                   # jaw angle
+        h -= side * 0.0010 * g2(x, z, s * 0.049, 1.570, 0.010, 0.012)                   # hollow below the cheekbone, soft
+        h += side * 0.0005 * g2(x, z, s * 0.050, 1.528, 0.009, 0.008)                   # jaw angle, soft
         h += side * 0.0007 * g2(x, z, s * 0.016, 1.567, 0.007, 0.006)                   # fullness beside the philtrum
     return h
 
@@ -392,10 +392,10 @@ def head(P):
     # the mandible) and stays lowest under the chin
     above = (P - M) @ n - 2.2 * P[:, 0] ** 2
     front = 1 - ss(P[:, 1], 0.018, 0.052)                    # in front of the mastoid: the nape keeps its mass
-    d = d + front * (smax(d, -above, 0.006) - d)             # fade the trim itself, not its plane (no nick)
+    d = d + front * (smax(d, -above, 0.010) - d)             # fade the trim itself, not its plane (no nick)
     # the jaw angle: a little bony bulk at the gonion so the back of the jaw line turns up into the ramus
     for s in (1, -1):
-        d = smin(d, ellipsoid(P, (s * 0.0455, -0.006, 1.5405), (0.0075, 0.0120, 0.0095)), 0.006)
+        d = smin(d, ellipsoid(P, (s * 0.0425, -0.004, 1.5400), (0.0060, 0.0110, 0.0090)), 0.008)   # inside the outline
     # the underside of the occiput: behind the ear the skull ends on a shallow line from the back of the
     # neck up to the occipital bulge, so the head overhangs the nape
     A = np.array([0.0, 0.064, 1.548]); B_ = np.array([0.0, 0.104, 1.582])   # occiput fuller low down (LEVELS), cut under

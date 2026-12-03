@@ -6,6 +6,8 @@ import World from '../game/World'
 import FirstPerson from './FirstPerson'
 import ChenActor from './ChenActor'
 import Population from './Population'
+import { InkEdges } from './PopulationInk'
+import { PEOPLE_STYLE } from './PopulationCast'
 import LouzaSection, { LOUZA_RANGE } from './LouzaSection'
 import Atmosphere, { AtmosphereGrade } from './Atmosphere'
 import TramCar from './TramCar'
@@ -299,6 +301,7 @@ export default function WalkPage() {
             <N8AO halfRes aoRadius={0.9} distanceFalloff={0.8} intensity={2.0} color="#2b1c12" quality="medium" />
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
             <AtmosphereGrade />
+            {PEOPLE_STYLE !== 'real' ? <InkEdges /> : <></>}
             <Vignette offset={0.3} darkness={0.35} />
           </EffectComposer>
         )}

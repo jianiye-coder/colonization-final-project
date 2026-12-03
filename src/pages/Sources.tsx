@@ -34,7 +34,7 @@ export default function Sources() {
       <h2>Collections for images and primary documents</h2>
       <ul className="readings">{COLLECTIONS.map(([n, u, d]) => <li key={n}><a href={u} target="_blank" rel="noreferrer"><b>{n}</b></a><p>{d}</p></li>)}</ul>
       <h2>Theory</h2>
-      <ul className="readings">{pages.essay.readings.map((r) => <li key={r}>{r}</li>)}</ul>
+      <ul className="readings">{pages.readings.map((r) => <li key={r}>{r}</li>)}</ul>
     </main>
   )
 }

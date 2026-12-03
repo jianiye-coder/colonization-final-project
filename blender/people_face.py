@@ -307,3 +307,251 @@ def height_to_normal(h, strength=6.0):
     nrm = np.stack([-dx, -dy, nz], -1)
     nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
     return nrm * 0.5 + 0.5
+
+
+# ------------------------------------------------------------------------------------------------ ink style (picture-book faces)
+# PEOPLE_STYLE=ink: the crowd drawn like a 1920s picture-story book (连环画) / woodcut print instead of almost-real
+# skin, which is what made the MakeHuman faces uncanny. Flat skin with a little warmth, faces drawn with a few
+# ink lines (upper lids, mouth, nostril shadow), dark ink eyes with one highlight, solid brush brows. The game
+# adds cel shading and an ink outline (Population.tsx).
+INK = np.array([0.10, 0.075, 0.065], np.float32)
+
+
+def ink_skin(P, a, spec):
+    n = a.shape[0]
+    F = skin_fields(P, spec)
+    R = {k: raster(P.human, v, n)[0] for k, v in F.items()}
+    rgb = a[..., :3]
+    lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    mask = (lum > 0.2) & (lum < 0.95)
+    base = np.median(rgb[mask], axis=0) if mask.any() else np.array([0.75, 0.58, 0.47], np.float32)
+    flat = np.broadcast_to(base, rgb.shape).copy()
+    out = flat * 0.88 + rgb * 0.12                      # a hint of the painted skin, mostly a flat wash
+    red = blur(R["red"], 4)[..., None]
+    out = out * (1 - 0.18 * red) + np.array([0.82, 0.48, 0.42], np.float32) * 0.18 * red
+    lip = blur(R["lip"], 2)[..., None]
+    out = out * (1 - 0.3 * lip) + np.array([0.62, 0.38, 0.34], np.float32) * 0.3 * lip
+    st = spec.get("stubble", 0.0)
+    if st:
+        s = blur(R["stubble"], 3)[..., None] * st
+        out = out * (1 - 0.18 * s) + np.array([0.42, 0.40, 0.42], np.float32) * 0.18 * s
+    # ink: the upper lid line (bold), the lid crease (light), the line between the lips
+    lash = np.clip((R["lash"] - 0.25) * 1.6, 0, 0.9)[..., None]   # a thin line on the lid margin only
+    crease = np.clip((R["crease"] - 0.3) * 0.6, 0, 0.25)[..., None]
+    out = out * (1 - lash) + INK * lash
+    out = out * (1 - crease) + INK * crease
+    mouth = _mouth_line(P, n)
+    out = out * (1 - mouth[..., None]) + INK * mouth[..., None]
+    a[..., :3] = np.clip(out, 0, 1)
+    return a
+
+
+def _mouth_line(P, n):
+    mw = P.human.matrix_world
+    m = P.mouth
+    lg = P.human.vertex_groups.get("lips")
+    if lg:  # where the lips meet: the middle of the lips group (the "mouth" joint sits higher, under the nose)
+        lp = [mw @ v.co for v in P.human.data.vertices if any(x.group == lg.index and x.weight > 0.5 for x in v.groups)]
+        if lp:
+            m = Vector((0.0, min(p.y for p in lp), (min(p.z for p in lp) + max(p.z for p in lp)) / 2))
+    vals = {}
+    for i, v in enumerate(P.human.data.vertices):
+        if P.dom[i] != "head":
+            continue
+        p = mw @ v.co
+        d = p - m
+        if d.y > 0.03:  # front of the face only
+            continue
+        vals[i] = math.exp(-0.5 * ((d.x / 0.02) ** 2 + (d.z / 0.0011) ** 2)) * (1.0 if abs(d.x) < 0.022 else 0.0)
+    A, _ = raster(P.human, vals, n)
+    return np.clip((A - 0.2) * 1.1, 0, 0.75)
+
+
+def ink_eyes(P, a):
+    """Dark ink irises with a single highlight, warm cream whites shaded under the lid."""
+    n = a.shape[0]
+    eyes = P.eyes
+    mw = eyes.matrix_world
+    ang, top, hl = {}, {}, {}
+    for v in eyes.data.vertices:
+        p = mw @ v.co
+        c = P.eyeL if p.x > 0 else P.eyeR
+        d = (p - c).normalized()
+        ang[v.index] = math.degrees(math.acos(max(-1.0, min(1.0, -d.y))))
+        top[v.index] = max(0.0, d.z - 0.05)
+        hd = d - Vector((-0.22 if p.x > 0 else -0.22, -0.95, 0.22)).normalized()
+        hl[v.index] = math.exp(-(hd.length / 0.09) ** 2)
+    A, W = raster(eyes, ang, n)
+    A = np.where(W > 0, A, 90.0)
+    T, _ = raster(eyes, top, n)
+    H, _ = raster(eyes, hl, n)
+    cream = np.array([0.86, 0.81, 0.72], np.float32)
+    rgb = np.broadcast_to(cream, (n, n, 3)).copy()
+    rgb *= (1 - 0.45 * np.clip(blur(T, 2) * 1.8, 0, 1))[..., None]
+    iris = np.clip((20.0 - A) / 2.0, 0, 1)[..., None]
+    rgb = rgb * (1 - iris) + INK * 1.3 * iris
+    h = np.clip(blur(H, 1) * 1.4, 0, 1)[..., None]
+    rgb = rgb * (1 - h) + np.array([0.95, 0.93, 0.88], np.float32) * h
+    a[..., :3] = np.clip(rgb, 0, 1)
+    a[..., 3] = 1.0
+    return a
+
+
+def ink_brows(a, color):
+    c = np.array(color, np.float32) * 0.8
+    a[..., :3] = c
+    a[..., 3] = np.clip(blur(a[..., 3], 1) * 1.6, 0, 1)
+    return a
+
+
+# ------------------------------------------------------------------------------------------------ manhua style (民国漫画)
+# PEOPLE_STYLE=manhua: after Feng Zikai / Zhang Leping — faces barely drawn: a flat skin wash, two dark dot eyes
+# (no whites, no lids), short brow strokes; the brush line and the wash do the rest (people_inkdraw.py).
+def manhua_skin(P, a, spec):
+    n = a.shape[0]
+    rgb = a[..., :3]
+    lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    mask = (lum > 0.2) & (lum < 0.95)
+    base = np.median(rgb[mask], axis=0) if mask.any() else np.array([0.78, 0.62, 0.5], np.float32)
+    out = np.broadcast_to(base, rgb.shape).copy()
+    F = skin_fields(P, spec)
+    red = blur(raster(P.human, F["red"], n)[0], 5)[..., None]
+    out = out * (1 - 0.12 * red) + np.array([0.86, 0.52, 0.46], np.float32) * 0.12 * red
+    a[..., :3] = np.clip(out, 0, 1)
+    return a
+
+
+def manhua_eyes(P, a, skin_rgb):
+    """Dot eyes: the eyeball is skin-coloured except a small dark pupil looking straight out."""
+    n = a.shape[0]
+    eyes = P.eyes
+    mw = eyes.matrix_world
+    ang = {}
+    for v in eyes.data.vertices:
+        p = mw @ v.co
+        c = P.eyeL if p.x > 0 else P.eyeR
+        d = (p - c).normalized()
+        ang[v.index] = math.degrees(math.acos(max(-1.0, min(1.0, -d.y))))
+    A, W = raster(eyes, ang, n)
+    A = np.where(W > 0, A, 90.0)
+    rgb = np.broadcast_to(np.array(skin_rgb, np.float32) * 0.92, (n, n, 3)).copy()
+    dot = np.clip((21.0 - A) / 2.5, 0, 1)[..., None]
+    rgb = rgb * (1 - dot) + INK * dot
+    a[..., :3] = np.clip(rgb, 0, 1)
+    a[..., 3] = 1.0
+    return a
+
+
+# ------------------------------------------------------------------------------------------------ comic style (国漫 line art)
+# PEOPLE_STYLE=comic: clean thin line art over flat colour with one shadow tone (Jenny's reference: an old
+# man in 长衫 and 马甲). The face is drawn, not blank: lid lines, nose wing, mouth, and for older people the
+# nasolabial folds, forehead lines, crow's feet and under-eye lines. Strokes are drawn in 3D on the face
+# (distance to polylines in the front plane) and rasterised into the skin's UV space.
+LINE = np.array([0.16, 0.11, 0.085], np.float32)
+
+
+def _strokes(P, polys, width):
+    """Per-vertex stroke intensity on the front of the head for 3D polylines given as (x, z) in face space."""
+    mw = P.human.matrix_world
+    L = landmarks(P)
+    ec = L["ec"]
+    vals = {}
+    for i, v in enumerate(P.human.data.vertices):
+        if P.dom[i] != "head":
+            continue
+        p = mw @ v.co
+        if p.y > ec.y + 0.025:
+            continue
+        best = 0.0
+        for pts in polys:
+            for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+                dx, dz = bx - ax, bz - az
+                t = max(0.0, min(1.0, ((p.x - ax) * dx + (p.z - az) * dz) / max(dx * dx + dz * dz, 1e-9)))
+                d = math.hypot(p.x - (ax + t * dx), p.z - (az + t * dz))
+                best = max(best, math.exp(-0.5 * (d / width) ** 2))
+        vals[i] = best
+    return vals
+
+
+def comic_skin(P, a, spec):
+    n = a.shape[0]
+    rgb = a[..., :3]
+    lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    mask = (lum > 0.2) & (lum < 0.95)
+    base = np.median(rgb[mask], axis=0) if mask.any() else np.array([0.78, 0.62, 0.5], np.float32)
+    out = np.broadcast_to(base, rgb.shape).copy() * 0.9 + rgb * 0.1
+    F = skin_fields(P, spec)
+    R = {k: raster(P.human, F[k], n)[0] for k in ("red", "lip", "lash", "stubble")}
+    red = blur(R["red"], 4)[..., None]
+    out = out * (1 - 0.14 * red) + np.array([0.84, 0.5, 0.44], np.float32) * 0.14 * red
+    lip = blur(R["lip"], 2)[..., None]
+    out = out * (1 - 0.22 * lip) + np.array([0.66, 0.42, 0.38], np.float32) * 0.22 * lip
+    st = spec.get("stubble", 0.0)
+    if st:
+        s = blur(R["stubble"], 3)[..., None] * st
+        out = out * (1 - 0.14 * s) + np.array([0.45, 0.43, 0.45], np.float32) * 0.14 * s
+    # drawn lines
+    L = landmarks(P)
+    ec, nose, m = L["ec"], L["nose"], P.mouth
+    lg = P.human.vertex_groups.get("lips")
+    if lg:
+        mw = P.human.matrix_world
+        lp = [mw @ v.co for v in P.human.data.vertices if any(x.group == lg.index and x.weight > 0.5 for x in v.groups)]
+        if lp:
+            m = Vector((0.0, 0.0, (min(p.z for p in lp) + max(p.z for p in lp)) / 2))
+    age = spec.get("age", 0.5)
+    eyes = [P.eyeL, P.eyeR]
+    polys = []
+    for e in eyes:
+        sx = 1 if e.x > 0 else -1
+        # upper lid: an arc over the eye opening, heavier at the outer corner
+        polys.append([(e.x - sx * 0.014, e.z + 0.002), (e.x - sx * 0.005, e.z + 0.0065), (e.x + sx * 0.006, e.z + 0.0065), (e.x + sx * 0.0145, e.z + 0.001)])
+        # nose wing
+        polys.append([(sx * 0.011, nose.z + 0.004), (sx * 0.015, nose.z - 0.003), (sx * 0.011, nose.z - 0.008), (sx * 0.004, nose.z - 0.009)])
+    polys.append([(-0.017, m.z + 0.0005), (-0.007, m.z), (0.007, m.z), (0.017, m.z + 0.0005)])  # mouth
+    lines = _strokes(P, polys, 0.0011)
+    light = []
+    for e in eyes:
+        sx = 1 if e.x > 0 else -1
+        light.append([(e.x - sx * 0.01, e.z - 0.008), (e.x + sx * 0.004, e.z - 0.009), (e.x + sx * 0.012, e.z - 0.006)])  # lower lid
+        light.append([(sx * 0.009, ec.z - 0.002), (sx * 0.0075, nose.z + 0.012)])                                        # side of the nose
+        if age > 0.55:  # nasolabial fold and under-eye line
+            light.append([(sx * 0.019, nose.z - 0.004), (sx * 0.027, m.z + 0.004), (sx * 0.028, m.z - 0.008)])
+        if age > 0.65:  # crow's feet, forehead
+            light += [[(e.x + sx * 0.016, e.z + 0.002), (e.x + sx * 0.024, e.z + 0.006)], [(e.x + sx * 0.016, e.z - 0.002), (e.x + sx * 0.023, e.z - 0.006)]]
+    if age > 0.65:
+        light += [[(-0.03, ec.z + 0.04), (0.0, ec.z + 0.043), (0.03, ec.z + 0.04)], [(-0.026, ec.z + 0.054), (0.0, ec.z + 0.057), (0.026, ec.z + 0.054)]]
+    soft = _strokes(P, light, 0.0008)
+    A, _ = raster(P.human, lines, n)
+    S, _ = raster(P.human, soft, n)
+    k = np.clip((A - 0.25) * 1.5, 0, 0.95)[..., None]
+    ks = np.clip((S - 0.3) * 1.0, 0, 0.55)[..., None]
+    out = out * (1 - k) + LINE * k
+    out = out * (1 - ks) + LINE * ks
+    a[..., :3] = np.clip(out, 0, 1)
+    return a
+
+
+def comic_eyes(P, a, skin_rgb):
+    """Small dark irises, whites only a little lighter than the skin (no stare), lid shadow on top."""
+    n = a.shape[0]
+    eyes = P.eyes
+    mw = eyes.matrix_world
+    ang, top = {}, {}
+    for v in eyes.data.vertices:
+        p = mw @ v.co
+        c = P.eyeL if p.x > 0 else P.eyeR
+        d = (p - c).normalized()
+        ang[v.index] = math.degrees(math.acos(max(-1.0, min(1.0, -d.y))))
+        top[v.index] = max(0.0, d.z)
+    A, W = raster(eyes, ang, n)
+    A = np.where(W > 0, A, 90.0)
+    T, _ = raster(eyes, top, n)
+    white = np.array(skin_rgb, np.float32) * 0.35 + np.array([0.9, 0.87, 0.8], np.float32) * 0.65
+    rgb = np.broadcast_to(white, (n, n, 3)).copy()
+    rgb *= (1 - 0.35 * np.clip(blur(T, 2) * 2.0, 0, 1))[..., None]
+    iris = np.clip((19.0 - A) / 1.5, 0, 1)[..., None]
+    rgb = rgb * (1 - iris) + LINE * 1.1 * iris
+    a[..., :3] = np.clip(rgb, 0, 1)
+    a[..., 3] = 1.0
+    return a

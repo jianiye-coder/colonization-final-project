@@ -1,5 +1,7 @@
 # Whose Shanghai? 完整交接文档
 
+> **2026-12-03 发布更新**：私有仓库已创建为 [jianiye-coder/Colonization-Final-Project](https://github.com/jianiye-coder/Colonization-Final-Project)，远程名 `origin`。Jenny 本次明确授权提交和推送。Essay 页面、路由、导航和正文已移除；参考书目独立保留在 Sources。下文“没有远程仓库”等描述是 11 月 28 日的历史状态。当前 Blender 源模型随项目保存，缓存、临时截图与 `.blend1` 备份不纳入版本控制。
+
 写于 2026-11-28，对应 `master` 上的提交 `359b5b8` 之后。
 仓库位置：`~/Developer/whose-shanghai`。
 读法：新接手的人（或新的 AI 会话）先读第 0、2、3 节，就能开工；其余各节是参考资料。

@@ -1323,10 +1323,41 @@ ROUGH = {"brass": (0.35, 0.9), "leather": (0.45, 0.0), "visor": (0.35, 0.0), "sh
          "tie": (0.6, 0.0), "iron": (0.45, 0.6), "lacquer": (0.45, 0.0), "tire": (0.8, 0.0)}
 
 
+STYLE = os.environ.get("PEOPLE_STYLE", "real")  # "ink": picture-book faces, flat cloth, no gloss (people_face)
+
+
 def tile_maps(P, key, spec, seed):
     """(albedo n×n×4, roughness n×n, metal float, height n×n) for one tile."""
+    if STYLE in ("ink", "manhua", "comic") and spec.get("kind") == "color":
+        spec = dict(spec, noise=min(spec.get("noise", 0.06), 0.025))
     a = build_tile(P, key, spec, seed)
     n = a.shape[0]
+    if STYLE == "comic":
+        if key == "skin":
+            a = PF.comic_skin(P, a, P.face)
+            P.comic_skin_rgb = np.median(a[..., :3].reshape(-1, 3), axis=0)
+        elif key == "eyes":
+            a = PF.comic_eyes(P, a, getattr(P, "comic_skin_rgb", (0.78, 0.62, 0.5)))
+        elif spec.get("brows"):
+            a = PF.ink_brows(a, srgb(spec["tone"]))
+        return a, np.full((n, n), 0.92, np.float32), 0.0, np.zeros((n, n), np.float32)
+    if STYLE == "manhua":
+        if key == "skin":
+            a = PF.manhua_skin(P, a, P.face)
+            P.manhua_skin_rgb = a[..., :3].reshape(-1, 3).mean(0)
+        elif key == "eyes":
+            a = PF.manhua_eyes(P, a, getattr(P, "manhua_skin_rgb", (0.78, 0.62, 0.5)))
+        elif spec.get("brows"):
+            a = PF.ink_brows(a, srgb(spec["tone"]))
+        return a, np.full((n, n), 0.92, np.float32), 0.0, np.zeros((n, n), np.float32)
+    if STYLE == "ink":
+        if key == "skin":
+            a = PF.ink_skin(P, a, P.face)
+        elif key == "eyes":
+            a = PF.ink_eyes(P, a)
+        elif spec.get("brows"):
+            a = PF.ink_brows(a, srgb(spec["tone"]))
+        return a, np.full((n, n), 0.92, np.float32), (0.5 if key == "brass" else 0.0), np.zeros((n, n), np.float32)
     if key == "skin":
         a, height, rough = PF.paint_skin(P, a, P.face)
         return a, rough, 0.0, height

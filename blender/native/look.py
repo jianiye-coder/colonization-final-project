@@ -512,6 +512,9 @@ def lashes(coll, mat):
     return build_curves('Lashes', strands, 0.000025, 0.000004, coll, mat)
 
 
+HAIR_SKIP = None          # optional predicate(root) -> True where no hair is grown (e.g. under a cap)
+
+
 def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     """1920s student cut: short back and sides, longer on top, parted on his left and combed across and back."""
     dg = bpy.context.evaluated_depsgraph_get()
@@ -532,6 +535,9 @@ def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     pick = rng.choice(cand, size=min(n, len(cand) * 8), replace=True)
     P = V[pick] + rng.normal(0, 0.0015, (len(pick), 3))
     roots, nrms = snap(bvh, P)
+    if HAIR_SKIP is not None:
+        keep = np.array([not HAIR_SKIP(r) for r in roots], bool)
+        roots, nrms = roots[keep], nrms[keep]
     part_x = 0.028
     strands = []
     for root, nr in zip(roots, nrms):

@@ -5,3 +5,15 @@ dist
 docs/screens/
 .vercel
 assets-src/mh_download/
+
+# Local files and generated intermediates
+.DS_Store
+.claude/
+__pycache__/
+*.py[cod]
+assets-src/people_tmp/
+*.blend[1-9]
+.~*.docx
+.env
+.env.*
+!.env.example

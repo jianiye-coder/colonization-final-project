@@ -27,7 +27,6 @@ export default function Ending() {
       {e.body.map((p, i) => <p key={i}>{p}</p>)}
       <ArchiveCard id="A11" />
       <div className="ending__links">
-        <a className="btn btn--ink" href="#/essay">Read the essay →</a>
         <a className="btn" href="#/compare">Back to the comparison</a>
         <a className="btn" href="#/sources">Sources</a>
       </div>

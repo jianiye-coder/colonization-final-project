@@ -28,6 +28,10 @@ for ob in (body,head):ob.data.materials.clear();ob.data.materials.append(skin)
 for name in ('Brows','Hair','Eye_L','Eye_R','Cornea_L','Cornea_R'):
     if bpy.data.objects.get(name):bpy.data.objects.remove(bpy.data.objects[name],do_unlink=True)
 brows=L.brows(L.surface_bvh(head),collection('Hair',root),L.hair_material('Brows_refined',.97,.4))
+WITH_CAP='--no-cap' not in args
+if WITH_CAP:
+    import cap as CAP
+    L.HAIR_SKIP=CAP.under            # the cap covers the top: grow only the hair that shows below it
 hair=L.scalp_hair(head,L.surface_bvh(head),collection('Hair',root),L.hair_material('Hair_refined',1.0,.35))
 eyes=L.make_eyes(collection('Eyes',root))
 brows.matrix_world=head.matrix_world.copy()
@@ -101,6 +105,12 @@ for p,z in zip(sp.points,np.linspace(.772,1.423,33)):
     v=front_at(z);v[0]+=.006;p.co=(*v,1)
 ob=bpy.data.objects.new('Front_placket_seam',cv);C.c_cloth.objects.link(ob);cv.materials.append(thread)
 mw=ob.matrix_world.copy();ob.parent=arm;ob.parent_type='BONE';ob.parent_bone='chest';ob.matrix_world=mw
+# The student cap, fitted to the head and riding the head bone.
+if WITH_CAP:
+    parts=CAP.make(collection('Cap',root),wool,brass)
+    for ob in parts:
+        ob.matrix_world=head.matrix_world.copy()
+        mw=ob.matrix_world.copy();ob.parent=arm;ob.parent_type='BONE';ob.parent_bone='head';ob.matrix_world=mw
 # The portrait studio is replaced by the full-height studio on render, without
 # touching character geometry or parents.
 for coll in list(bpy.data.collections):

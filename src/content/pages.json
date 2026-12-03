@@ -12,41 +12,6 @@
       "This project does not claim that anyone in it has \"achieved\" decolonisation. It asks you to keep apart three things that are easy to run together: the restoration of legal and political sovereignty, the transformation of economic relations, and decolonisation itself."
     ]
   },
-  "essay": {
-    "title": "Colonialism without a colony",
-    "sections": [
-      {
-        "h": "A city divided by law, not by walls",
-        "body": "Frantz Fanon described the colonial world as \"a world cut in two\": a compartmentalised city in which the settler's town and the native's town face each other across a line. Shanghai in 1925 was divided too, but often not along lines you could see. On a single block of Nanking Road, three people could stand within arm's reach of each other and live under three different legal arrangements. One answered only to a British court, one to a Mixed Court run under foreign consuls, and one to a police hierarchy that ranked men by where they came from. The line that divided this city was drawn through people rather than across streets."
-      },
-      {
-        "h": "Colonialism, imperialism, and the \"semi-colonial\"",
-        "body": "Ania Loomba distinguishes colonialism, the direct control of territory and people, from imperialism, the broader exercise of power that need not involve formal rule. The Shanghai settlements sit uncomfortably between the two. Britain never annexed Shanghai, and China remained sovereign on paper. Yet within the International Settlement a foreign-elected Council taxed, policed and regulated a Chinese majority, and foreign nationals carried their own courts with them. The term \"semi-colonial\" names this condition. This project tries to show how it worked in practice: through licences, jurisdictions, rents and ranks rather than through flags."
-      },
-      {
-        "h": "Not settler colonialism, and why the comparison still helps",
-        "body": "Patrick Wolfe argues that settler colonialism is \"a structure, not an event\", organised around a logic of eliminating the native in order to take the land. J. Kēhaulani Kauanui insists that this framing must keep enduring Indigenous sovereignty in view. Shanghai was not a settler colony in this sense. The foreign community did not seek to replace the Chinese population; it depended on it as labour, as customers and as the taxpayers who funded the Council. The comparison is useful precisely because it fails. Settler colonialism wanted the land without the people; the Settlement wanted the people's labour and markets without their political participation. Treating the two as the same would erase both histories."
-      },
-      {
-        "h": "An empire of many colonised people",
-        "body": "The Sikh constable at Louza Station was not a Shanghailander or a Chinese resident. He was a British Indian subject, recruited through Punjabi village networks to police Chinese residents for a Council of Europeans. His presence shows that the Settlement was a node in an empire-wide system in which colonised people were moved around to manage other colonised and semi-colonised people. Any account of \"who ruled Shanghai\" has to include the people who were made to do the ruling and who were then blamed for it."
-      },
-      {
-        "h": "Decolonisation is not a treaty",
-        "body": "Dane Kennedy describes decolonisation as a long, uneven process rather than a single moment of independence. Eve Tuck and K. Wayne Yang warn that \"decolonisation is not a metaphor\": it cannot be reduced to abstract equality or institutional reform. Amílcar Cabral argued that national liberation is also a cultural struggle. In 1943 the treaty ended extraterritoriality on paper, during a war and under occupation. The rickshaw rent, the labour hierarchies and the city's divided memory did not end with it. This project's ending therefore asks a question instead of awarding a score."
-      }
-    ],
-    "readings": [
-      "Ania Loomba, Colonialism/Postcolonialism (Routledge)",
-      "Frantz Fanon, The Wretched of the Earth (1961), ch. 1 \"On Violence\"",
-      "Amílcar Cabral, \"National Liberation and Culture\" (1970)",
-      "Dane Kennedy, Decolonization: A Very Short Introduction (Oxford University Press, 2016)",
-      "Patrick Wolfe, \"Settler Colonialism and the Elimination of the Native,\" Journal of Genocide Research 8.4 (2006)",
-      "J. Kēhaulani Kauanui, \"'A Structure, Not an Event': Settler Colonialism and Enduring Indigeneity,\" Lateral 5.1 (2016)",
-      "Eve Tuck and K. Wayne Yang, \"Decolonization Is Not a Metaphor,\" Decolonization: Indigeneity, Education & Society 1.1 (2012)",
-      "Micaiah Johnson, The Space Between Worlds (2020)"
-    ]
-  },
   "about": {
     "project": "Whose Shanghai? is an interactive historical narrative. It is set on one compressed block of Nanking Road in Shanghai's International Settlement, on 30 May 1925. You play the same afternoon as three different people, and the game shows how one city could hold several unequal legal worlds.",
     "rules": [
@@ -60,5 +25,15 @@
       "interpretation": "Interpretation: an argument drawn from the facts. You can disagree with it.",
       "fiction": "Fictional reconstruction: invented dialogue or a personal choice, set inside a documented situation."
     }
-  }
+  },
+  "readings": [
+    "Ania Loomba, Colonialism/Postcolonialism (Routledge)",
+    "Frantz Fanon, The Wretched of the Earth (1961), ch. 1 \"On Violence\"",
+    "Amílcar Cabral, \"National Liberation and Culture\" (1970)",
+    "Dane Kennedy, Decolonization: A Very Short Introduction (Oxford University Press, 2016)",
+    "Patrick Wolfe, \"Settler Colonialism and the Elimination of the Native,\" Journal of Genocide Research 8.4 (2006)",
+    "J. Kēhaulani Kauanui, \"'A Structure, Not an Event': Settler Colonialism and Enduring Indigeneity,\" Lateral 5.1 (2016)",
+    "Eve Tuck and K. Wayne Yang, \"Decolonization Is Not a Metaphor,\" Decolonization: Indigeneity, Education & Society 1.1 (2012)",
+    "Micaiah Johnson, The Space Between Worlds (2020)"
+  ]
 }

@@ -55,4 +55,9 @@ export const CAST: CastMember[] = [
 ]
 
 export const MODELS = [...new Set(CAST.flatMap((c) => (c.kind === 'rickshaw' && c.passenger ? [c.model, c.passenger.model] : [c.model])))]
-export const modelUrl = (m: string) => `/models/people/${m}.glb?v=${PEOPLE_V}`
+/** Art-direction trials: ?people=comic (Jenny's reference: clean line art, drawn faces, flat colour, one shadow
+ * tone; public/models/people_comic, built with PEOPLE_STYLE=comic) or ?people=ink (bolder picture-book ink;
+ * people_ink). Anything else: the default models. */
+const styleParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('people') : null
+export const PEOPLE_STYLE: 'comic' | 'ink' | 'real' = styleParam === 'comic' ? 'comic' : styleParam === 'ink' ? 'ink' : 'real'
+export const modelUrl = (m: string) => `/models/${PEOPLE_STYLE === 'real' ? 'people' : `people_${PEOPLE_STYLE}`}/${m}.glb?v=${PEOPLE_V}`
