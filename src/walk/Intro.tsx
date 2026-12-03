@@ -17,7 +17,7 @@ function yearsAgo(now = new Date()) {
 
 const SCREENS: Screen[] = [
   {
-    kicker: 'Whose Shanghai? · An interactive history',
+    kicker: 'Nanking Road, 30 May 1925 · An interactive history',
     title: 'Experience one day in three lives',
     img: '/images/intro-bund.jpg',
     credit: 'The Bund, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
@@ -78,12 +78,20 @@ const SCREENS: Screen[] = [
   },
 ]
 
-/** who: the last screen for another life (Bhag Singh); the history screens are the same for everyone. */
-export default function Intro({ onDone, who }: { onDone: () => void; who?: { title: string; credit: string; body: Screen['body'] } }) {
+/** part: 'history' is the site's opening (screens before the choice of character),
+ * 'character' is the chosen life just before the street. who: the character screen for
+ * another life (Lyle, Bhag Singh); the history screens are the same for everyone. */
+export default function Intro({ onDone, who, part = 'all', doneLabel }: {
+  onDone: () => void; who?: { title: string; credit: string; body: Screen['body'] }
+  part?: 'all' | 'history' | 'character'; doneLabel?: string
+}) {
   const [i, setI] = useState(0)
-  const last = SCREENS.length - 1
-  const s = who && i === last ? { ...SCREENS[last], title: who.title, credit: who.credit, body: who.body } : SCREENS[i]
-  const next = () => (i < SCREENS.length - 1 ? setI(i + 1) : onDone())
+  const charScreen = SCREENS[SCREENS.length - 1]
+  const list = part === 'history' ? SCREENS.slice(0, -1) : part === 'character' ? [charScreen] : SCREENS
+  const isChar = list[i] === charScreen
+  const s = who && isChar ? { ...charScreen, title: who.title, credit: who.credit, body: who.body } : list[i]
+  const end = i === list.length - 1
+  const next = () => (end ? onDone() : setI(i + 1))
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.repeat) return
@@ -96,7 +104,7 @@ export default function Intro({ onDone, who }: { onDone: () => void; who?: { tit
     return () => window.removeEventListener('keydown', k)
   })
   return (
-    <div className="intro" key={i}>
+    <div className={`intro${part === 'history' ? ' intro--page' : ''}`} key={i}>
       <div className="intro__img" style={{ backgroundImage: `url(${s.img})` }} />
       <div className="intro__panel">
         <p className="intro__kicker">{s.kicker}</p>
@@ -110,12 +118,12 @@ export default function Intro({ onDone, who }: { onDone: () => void; who?: { tit
           <h2 id="intro-guide-title">What you will do</h2>
           <ol>{s.steps.map((step) => <li key={step}>{step}</li>)}</ol>
         </section>}
-        {i === last && <p className="intro__controls">Use a keyboard and mouse. Click the street to look around, use WASD to move, E to interact and the number keys to choose. Press Esc to release the mouse.</p>}
+        {isChar && <p className="intro__controls">Use a keyboard and mouse. Click the street to look around, use WASD to move, E to interact and the number keys to choose. Press Esc to release the mouse.</p>}
         <div className="intro__nav">
-          <span aria-label={`Introduction: page ${i + 1} of ${SCREENS.length}`}>{SCREENS.map((_, j) => <i key={j} className={j === i ? 'is-on' : ''} aria-hidden="true" />)}</span>
+          <span aria-label={`Introduction: page ${i + 1} of ${list.length}`}>{list.length > 1 && list.map((_, j) => <i key={j} className={j === i ? 'is-on' : ''} aria-hidden="true" />)}</span>
           {i > 0 && <button className="intro__back" onClick={() => setI(i - 1)}>← Back</button>}
-          <button className="intro__next" onClick={next}>{i < SCREENS.length - 1 ? 'Continue →' : 'Start your day →'}</button>
-          <button className="intro__skip" onClick={onDone}>Skip introduction</button>
+          <button className="intro__next" onClick={next}>{!end ? 'Continue →' : doneLabel ?? 'Start your day →'}</button>
+          {!end && <button className="intro__skip" onClick={onDone}>Skip</button>}
         </div>
         <p className="intro__credit">{s.credit}</p>
       </div>

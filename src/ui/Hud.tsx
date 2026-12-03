@@ -25,7 +25,7 @@ export default function Hud({ character }: { character: Playable }) {
   return (
     <div className="hud">
       <header className="hud__top">
-        <a className="hud__home" href="#/" aria-label="Home">Whose Shanghai?</a>
+        <a className="hud__home" href="#/" aria-label="Home">Nanking Road, 30 May 1925</a>
         <div className="hud__who">
           <Seal char={character} size={30} />
           <b>{character.name}</b><span>{character.role}</span>

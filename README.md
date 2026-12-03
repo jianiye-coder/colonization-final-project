@@ -1,4 +1,4 @@
-# Whose Shanghai?
+# Nanking Road, 30 May 1925
 
 **One City. Different Laws. Unequal Worlds.**
 

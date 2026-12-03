@@ -310,12 +310,12 @@ export default function WalkPage() {
 
       <div className="walk__reticle" />
       <header className="walk__hud">
-        <a href="#/" className="walk__home">Whose Shanghai?</a>
+        <a href="#/" className="walk__home">Nanking Road, 30 May 1925</a>
         <span>{WHO.name} · {WHO.role}</span>
-        <span className="walk__time">30 May 1925 · {HUD_TIME[stage]} · Nanking Road</span>
+        <span className="walk__time">{HUD_TIME[stage]}</span>
       </header>
 
-      {intro && <Intro onDone={() => setIntro(false)} who={AS === 'bhag' ? BHAG_INTRO : AS === 'lyle' ? LYLE_INTRO : undefined} />}
+      {intro && <Intro part="character" onDone={() => setIntro(false)} who={AS === 'bhag' ? BHAG_INTRO : AS === 'lyle' ? LYLE_INTRO : undefined} />}
 
       {!intro && !photo && ['morning', 'pull', 'checkpoint', 'post', 'stroll', 'afternoon', 'gate'].includes(stage) && (
         <aside className="walk__obj">

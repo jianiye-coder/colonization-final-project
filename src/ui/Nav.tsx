@@ -3,7 +3,7 @@ const LINKS = [['/walk', 'The Street'], ['/record', 'The Record'], ['/select', '
 export default function Nav({ route }: { route: string }) {
   return (
     <nav className="nav">
-      <a className="nav__mark" href="#/">Whose Shanghai? <span>Nanking Road, 1925</span></a>
+      <a className="nav__mark" href="#/">Nanking Road, 30 May 1925</a>
       <div className="nav__links">
         {LINKS.map(([href, label]) => <a key={href} href={`#${href}`} className={route === href ? 'is-active' : ''}>{label}</a>)}
       </div>

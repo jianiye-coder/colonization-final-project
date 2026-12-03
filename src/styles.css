@@ -311,6 +311,7 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 
 /* opening (history + context), before the street */
 .intro { position: absolute; inset: 0; z-index: 30; display: grid; grid-template-columns: 1.1fr 1fr; background: #1b1611; animation: fade .8s ease both; }
+.intro--page { position: fixed; }
 .intro__img { background-size: cover; background-position: center; filter: sepia(0.35) contrast(1.05) brightness(0.92); box-shadow: inset -120px 0 120px -40px #1b1611; }
 .intro__panel { position: relative; padding: 9vh 4vw 6vh 3vw; color: #efe6d2; overflow-y: auto; display: flex; flex-direction: column; }
 .intro__kicker { margin: 0 0 0.8rem; font: 0.72rem var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #d9a48c; }

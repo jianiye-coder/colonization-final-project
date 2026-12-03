@@ -1,4 +1,4 @@
-# Whose Shanghai? 完整交接文档
+# Nanking Road, 30 May 1925 完整交接文档
 
 > **2026-12-03 发布更新**：私有仓库已创建为 [jianiye-coder/Colonization-Final-Project](https://github.com/jianiye-coder/Colonization-Final-Project)，远程名 `origin`。Jenny 本次明确授权提交和推送。Essay 页面、路由、导航和正文已移除；参考书目独立保留在 Sources。下文“没有远程仓库”等描述是 11 月 28 日的历史状态。当前 Blender 源模型随项目保存，缓存、临时截图与 `.blend1` 备份不纳入版本控制。
 
@@ -17,7 +17,7 @@
 | | |
 |---|---|
 | **是什么** | 在浏览器里运行的第一人称 3D 历史叙事作品。时间地点是 1925 年 5 月 30 日、上海公共租界南京路老闸捕房门口，也就是五卅惨案那天。玩家用三种身份各过一遍同一天：人力车夫周德生、锡克巡捕 Bhag Singh、英国商人 Edward Lyle。贯穿三条线的是虚构的 19 岁大学生陈良。结尾把同一个下午留下的三份互相矛盾的"记录"放在一起，问：**Who gets to write history?** |
-| **标题** | *Whose Shanghai? One City. Different Laws. Unequal Worlds.* |
+| **标题** | *Nanking Road, 30 May 1925*（2026-12-03 起；原名 *Whose Shanghai?*） |
 | **用途** | Jenny 的个人项目，也是 Colonizations III（Prof. Bell）的期末作业。**12 月 10 日交一个能在线打开的网址。** |
 | **技术** | React 19 + TypeScript + Vite 8 + React Three Fiber 9 + three r186 + drei + postprocessing + zustand。3D 资产全部用 Blender 5.2 的 Python 脚本生成（`blender/`）。 |
 | **进度** | 约 70–75%。三个角色的一天都能从头玩到尾，结尾三份记录也做好了。**还没做**：部署、试玩测试、Sources 页按新流程整理、1943 年的收尾、AI 使用说明、人物脸的画风定方向、街道其余部分。 |
@@ -468,7 +468,7 @@ Jenny 觉得 MPFB 做的脸"像人偶"，而且大家长得一样。试过四条
 
 - **禁止使用**：MakeHuman、MPFB、第三方插件、预制人体模型。
 - **允许使用**：真实照片和解剖图作为视觉参考。
-- **人物设定**：陈良，19 岁，1925 年上海大学的中国男学生，就是游戏《Whose Shanghai?》里的那个学生。
+- **人物设定**：陈良，19 岁，1925 年上海大学的中国男学生，就是游戏《Nanking Road, 30 May 1925》里的那个学生。
 - **最终交付**：
   - 可编辑的 `.blend` 文件：对象分进命名清楚的集合，材质、几何、骨骼都能编辑；
   - 多角度渲染：脸部特写和全身；
