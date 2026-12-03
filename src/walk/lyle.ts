@@ -31,7 +31,7 @@ export const LYLE_INTRO = {
     { text: 'You are a junior partner in Lyle, Gresham & Co., a British house that sells Manchester cotton piece goods to Chinese dealers. You came out from Manchester in 1912. The firm is invented, and so are you.', tag: 'fiction' as const },
     { text: 'As a British subject you can be tried only by a British court, even here. As a foreign ratepayer you have a vote for the Shanghai Municipal Council, which governs the Settlement. Most of the Settlement’s people are Chinese, and they have no vote at all.', tag: 'fact' as const },
     { text: 'On Tuesday, 2 June, the foreign ratepayers are called to a special meeting to vote on new by-laws. Among them is a by-law on printed matter that the Chinese papers and the students have been campaigning against.', tag: 'fact' as const },
-    { text: 'Later today you will live this same afternoon again as two other people on this street. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' as const },
+    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' as const },
   ],
 }
 

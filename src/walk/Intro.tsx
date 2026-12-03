@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 
-/**
- * The opening (before the street): Shanghai's history in three screens, then the story's context.
- * The course ideas live here as plain statements of how the city worked, not as citations:
- *   screen 1: not a colony, yet ruled from outside (the "semi-colonial", Loomba);
- *             one city divided by law rather than by walls (Fanon's compartmentalised city, re-drawn);
- *   screen 2: what the settlements wanted was labour and trade, not land (where the settler-colonial
- *             comparison breaks, Wolfe / Kauanui);
- *   screen 3: who you are in it, and the frame of the whole game.
- * No labels on screen: the tags stay in the data (for the record and the sources), not in the reading.
+/** Shared onboarding: what this experience is, the historical setting, the
+ * unequal institutions, the day's crisis, and finally the selected character.
+ * Historical claims stay separate from interpretation and fictional lives.
  */
-type Screen = { kicker: string; title: string; img: string; credit: string; body: { text: string; tag: 'fact' | 'interpretation' | 'fiction' }[] }
+type Screen = {
+  kicker: string; title: string; img: string; credit: string
+  body: { text: string; tag: 'fact' | 'interpretation' | 'fiction' }[]
+  steps?: string[]
+}
 
 /** Whole years since the morning of 30 May 1925 (so the opening never goes stale). */
 function yearsAgo(now = new Date()) {
@@ -19,26 +17,52 @@ function yearsAgo(now = new Date()) {
 
 const SCREENS: Screen[] = [
   {
-    kicker: '1843 – 1925',
-    title: 'A city run by people who did not own it',
+    kicker: 'Whose Shanghai? · An interactive history',
+    title: 'Experience one day in three lives',
     img: '/images/intro-bund.jpg',
     credit: 'The Bund, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
     body: [
-      { text: 'After the First Opium War, the Treaty of Nanking (1842) forced Qing China to open Shanghai to foreign trade. British, American and French settlements grew up beside the old walled city. In 1863 the British and American ones merged into the International Settlement.', tag: 'fact' },
-      { text: 'China never gave the land away. On paper, Shanghai was Chinese. But the International Settlement was governed by a Municipal Council elected only by foreign ratepayers. By the 1920s nearly all of its residents were Chinese, and none of them had a vote.', tag: 'fact' },
-      { text: 'Foreigners carried their own courts with them (extraterritoriality): a British subject could only be tried by a British court. A Chinese resident charged in the Settlement faced the Mixed Court, which foreign consuls had controlled since 1911. The police who enforced the Council’s rules were British officers commanding Chinese and Sikh constables, many of them recruited in Punjab.', tag: 'fact' },
-      { text: 'So this was not a colony, but it was not free either. No wall divided the city. The law did, person by person.', tag: 'interpretation' },
+      { text: 'A first-person story set on Nanking Road, Shanghai, on 30 May 1925. You walk a reconstructed street as a British merchant, a Chinese rickshaw puller or a Sikh police constable.', tag: 'fiction' },
+      { text: 'All three live through the same afternoon, but their work and legal status give them different freedoms, duties and risks.', tag: 'interpretation' },
+      { text: 'The characters and their choices are fictional. The setting and the police shooting at Louza Police Station are real.', tag: 'interpretation' },
+    ],
+    steps: [
+      'Explore the street and speak to the people you meet.',
+      'Make choices when your work, safety or loyalties are at stake.',
+      'Compare your memories with a police file and two newspaper accounts, all reconstructed for this project.',
     ],
   },
   {
-    kicker: 'May 1925',
-    title: 'A worker is killed, and the students come out',
+    kicker: '1842 – 1925 · The setting',
+    title: 'Why was part of Shanghai governed by foreigners?',
+    img: '/images/intro-bund.jpg',
+    credit: 'The Bund, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
+    body: [
+      { text: 'After the First Opium War, the Treaty of Nanking (1842) required Qing China to open Shanghai to foreign trade. Foreign settlements developed beside the Chinese-administered city.', tag: 'fact' },
+      { text: 'In 1863, the British and American settlements merged; the combined area became known as the International Settlement. The French Concession remained separate. Nanking Road, where this story takes place, was inside the International Settlement.', tag: 'fact' },
+      { text: 'This remained Chinese territory. Within the Settlement, however, foreign institutions exercised powers over local government, policing and the courts. Living in Shanghai did not mean living under one shared set of rules.', tag: 'interpretation' },
+    ],
+  },
+  {
+    kicker: '1925 · The rules you live under',
+    title: 'The same street, unequal rights',
+    img: '/images/intro-west.jpg',
+    credit: 'Nanking Road looking west, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
+    body: [
+      { text: 'The Municipal Council ran the Settlement, made local rules and maintained its police. It was elected by qualifying foreign ratepayers. Chinese residents formed the majority of the population but had no vote in its government.', tag: 'fact' },
+      { text: 'Extraterritoriality meant that a British subject accused of an offence generally faced British authorities rather than a Chinese court. A Chinese resident charged in the Settlement faced the Mixed Court, then under foreign consular control.', tag: 'fact' },
+      { text: 'Nationality was only part of the hierarchy. Within the British-led police force, Sikh and Chinese constables served below European superiors. In this story, your position shapes who can order you around, who will listen to you and where you can go.', tag: 'interpretation' },
+    ],
+  },
+  {
+    kicker: 'May 1925 · The crisis you are entering',
+    title: 'A labour dispute reaches Nanking Road',
     img: '/images/intro-nanking.jpg',
     credit: 'Nanking Road, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
     body: [
-      { text: 'The Settlement did not want Chinese land. It wanted Chinese work: the mills, the docks, the shops and the rickshaws that kept the foreign city running.', tag: 'interpretation' },
-      { text: 'In the spring of 1925, workers at Japanese-owned cotton mills went on strike. On 15 May, a worker named Gu Zhenghong was shot during a dispute at one of the mills and died of his wounds.', tag: 'fact' },
-      { text: 'For two weeks, students spoke about his death on street corners across the city, handing out leaflets. The Settlement police arrested them. On the afternoon of 30 May, the arrests reached Nanking Road.', tag: 'fact' },
+      { text: 'Workers at Japanese-owned cotton mills were on strike. On 15 May, a worker named Gu Zhenghong was shot during a dispute at a mill and died of his wounds. His death helped bring workers and students into protest.', tag: 'fact' },
+      { text: 'On 30 May, police arrested student speakers on Nanking Road and took them to Louza Police Station. A crowd gathered outside. That afternoon, the police opened fire.', tag: 'fact' },
+      { text: 'This experience begins earlier that morning. Your choices cannot prevent the historical shooting. They shape what your character does and what appears in this game’s fictional records of the afternoon.', tag: 'interpretation' },
     ],
   },
   {
@@ -49,7 +73,7 @@ const SCREENS: Screen[] = [
     body: [
       { text: 'You pull a rickshaw on Nanking Road. You came from northern Jiangsu six years ago. The rickshaw isn’t yours: you rent it by the day, and the rent is due tonight whether the fares come or not.', tag: 'fiction' },
       { text: 'Your licence plate was issued by the Municipal Council. You cannot vote for it. If a constable charges you, you will stand before the Mixed Court.', tag: 'fact' },
-      { text: 'Later today, you will live this same afternoon again as two other people on this street. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' },
+      { text: 'After this day, you can return to experience the same afternoon from two other perspectives. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' },
     ],
   },
 ]
@@ -63,6 +87,7 @@ export default function Intro({ onDone, who }: { onDone: () => void; who?: { tit
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.repeat) return
+      if (e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea, select')) return
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { e.preventDefault(); next() }
       if (e.code === 'ArrowLeft' && i > 0) setI(i - 1)
       if (e.code === 'Escape') onDone()
@@ -81,11 +106,16 @@ export default function Intro({ onDone, who }: { onDone: () => void; who?: { tit
             {b.text}
           </p>
         ))}
+        {s.steps && <section className="intro__guide" aria-labelledby="intro-guide-title">
+          <h2 id="intro-guide-title">What you will do</h2>
+          <ol>{s.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+        </section>}
+        {i === last && <p className="intro__controls">Use a keyboard and mouse. Click the street to look around, use WASD to move, E to interact and the number keys to choose. Press Esc to release the mouse.</p>}
         <div className="intro__nav">
-          <span>{SCREENS.map((_, j) => <i key={j} className={j === i ? 'is-on' : ''} />)}</span>
+          <span aria-label={`Introduction: page ${i + 1} of ${SCREENS.length}`}>{SCREENS.map((_, j) => <i key={j} className={j === i ? 'is-on' : ''} aria-hidden="true" />)}</span>
           {i > 0 && <button className="intro__back" onClick={() => setI(i - 1)}>← Back</button>}
-          <button className="intro__next" onClick={next}>{i < SCREENS.length - 1 ? 'Continue →' : 'Step onto Nanking Road →'}</button>
-          <button className="intro__skip" onClick={onDone}>Skip</button>
+          <button className="intro__next" onClick={next}>{i < SCREENS.length - 1 ? 'Continue →' : 'Start your day →'}</button>
+          <button className="intro__skip" onClick={onDone}>Skip introduction</button>
         </div>
         <p className="intro__credit">{s.credit}</p>
       </div>

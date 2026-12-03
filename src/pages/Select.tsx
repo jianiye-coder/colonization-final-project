@@ -15,9 +15,18 @@ export default function Select() {
 
   return (
     <main className="page page--wide">
-      <p className="eyebrow">Registration</p>
-      <h1>Who are you on Nanking Road?</h1>
-            <p className="lead">Same street, same afternoon. {n === 0 ? 'Start with anyone.' : n === 1 ? 'You have lived one version of this day. Try another, then compare them.' : 'The ending is unlocked. You can still play the remaining identity.'}</p>
+      <p className="eyebrow">Three lives · One afternoon</p>
+      <h1>Choose your perspective</h1>
+      <section className="select__context" aria-labelledby="select-context-title">
+        <h2 id="select-context-title">Shanghai, 30 May 1925</h2>
+        <p>Nanking Road runs through the International Settlement. Foreign ratepayers elect its Municipal Council. Most of its residents are Chinese, but they have no vote.</p>
+        <p>Students are distributing handbills. Police are searching rickshaws. Before the afternoon is over, three people on this street will find themselves at Louza Police Station.</p>
+      </section>
+      <p className="lead">{n === 0
+        ? 'For a first visit, we suggest Edward Lyle, the British merchant. You can begin with any perspective.'
+        : n === 1
+          ? 'You have lived one version of this day. Choose another perspective to see the same street differently.'
+          : 'You have lived multiple versions of this day. Revisit a perspective, or choose another to compare what you see.'}</p>
       <div className="dossiers">
         {characters.map((c, i) => c.locked ? (
           <article key={c.id} className="dossier dossier--locked rise" style={{ ['--d' as string]: i }}>

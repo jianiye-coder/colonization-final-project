@@ -93,6 +93,10 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .plate__svg .win { stroke-width: 0.6; stroke-dasharray: 3 4; opacity: 0.6; }
 .plate figcaption { font: italic 0.92rem var(--body); color: var(--ink-2); margin-top: 0.9rem; }
 
+.select__context { max-width: 76ch; margin: 1.5rem 0; padding: 0.2rem 0 0.2rem 1.2rem; border-left: 3px solid var(--rust); }
+.select__context h2 { font-size: 1.35rem; margin: 0 0 0.6rem; }
+.select__context p { margin: 0.55rem 0; }
+
 .dossiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6rem; margin-top: 2rem; }
 .dossier { position: relative; background: var(--card); padding: 1.4rem; border: 1px solid var(--line); box-shadow: 6px 8px 0 -2px var(--paper-3); display: flex; flex-direction: column; }
 .dossier.is-current { border-color: var(--ink); }
@@ -312,8 +316,14 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .intro__kicker { margin: 0 0 0.8rem; font: 0.72rem var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #d9a48c; }
 .intro h1 { font: clamp(2rem, 3.4vw, 3rem)/1.1 var(--display); margin: 0 0 1.6rem; color: #f6eed8; }
 .intro__p { margin: 0 0 1rem; font: 1.04rem/1.6 var(--body); max-width: 36rem; opacity: 0; animation: rise .7s ease forwards; }
+.intro__guide { max-width: 36rem; margin: 0.1rem 0 0.4rem; }
+.intro__guide h2 { margin: 0 0 0.5rem; color: #f6eed8; font: 1.1rem var(--display); }
+.intro__guide ol { margin: 0; padding-left: 1.3rem; font: 0.95rem/1.5 var(--body); }
+.intro__guide li + li { margin-top: 0.4rem; }
+.intro__controls { max-width: 36rem; font: 0.9rem/1.5 var(--body); color: #d9c9b0; }
 .intro__p .tag { margin-left: 0.3rem; font-size: 0.55rem; background: rgba(246, 238, 216, 0.08); color: #d9c9b0; border-color: rgba(217, 201, 176, 0.45); }
-.intro__nav { display: flex; align-items: center; gap: 0.9rem; margin-top: auto; padding-top: 1.6rem; }
+.intro__nav { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; margin-top: auto; padding: 1.6rem 0 0.4rem; background: linear-gradient(to bottom, rgba(27, 22, 17, 0), #1b1611 1.2rem); }
+@media (max-height: 800px) { .intro__panel { padding-top: 6vh; } .intro h1 { margin-bottom: 1.1rem; } }
 .intro__nav span { display: flex; gap: 6px; margin-right: auto; }
 .intro__nav i { width: 22px; height: 2px; background: rgba(246, 238, 216, 0.25); }
 .intro__nav i.is-on { background: #d9a48c; }

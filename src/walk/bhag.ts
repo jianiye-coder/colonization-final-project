@@ -18,7 +18,7 @@ export const BHAG_INTRO = {
   body: [
     { text: 'You are a constable of the Shanghai Municipal Police, number 263. You came from a village near Amritsar four years ago, after the army. Most of your pay goes home to the Punjab.', tag: 'fiction' as const },
     { text: 'The Settlement police had employed Sikh constables since 1884, most of them recruited directly from the Punjab. They were paid more than Chinese constables and less than European ones, and no Indian, whatever his rank, gave orders to a European.', tag: 'fact' as const },
-    { text: 'Later today you will live this same afternoon again as two other people on this street. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' as const },
+    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' as const },
   ],
 }
 
