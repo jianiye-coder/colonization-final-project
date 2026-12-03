@@ -1,0 +1,32 @@
+{
+ "seed": 32,
+ "age": 30,
+ "nose_proj": 1.35,
+ "nose_root": 0.005,
+ "lid_crease": 0.0007,
+ "brow": 1.6,
+ "jaw_w": 1.03,
+ "chin": 1.2,
+ "malar": 0.8,
+ "skin": [
+  0.44,
+  0.27,
+  0.2
+ ],
+ "flush": 1.3,
+ "iris": "grey",
+ "hair": "parted_west",
+ "hair_melanin": 0.28,
+ "hair_red": 0.25,
+ "brow_melanin": 0.35,
+ "outfit": "western",
+ "cloth": [
+  0.2,
+  0.18,
+  0.14
+ ],
+ "shoes": "leather",
+ "hat": "none",
+ "scale": 1.03,
+ "id": "western_b"
+}

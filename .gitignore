@@ -17,3 +17,4 @@ assets-src/people_tmp/
 .env
 .env.*
 !.env.example
+assets-src/native_human/crowd/

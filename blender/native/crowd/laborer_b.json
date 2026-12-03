@@ -1,0 +1,27 @@
+{
+ "seed": 12,
+ "age": 42,
+ "cheek_w": 1.08,
+ "jaw_w": 1.05,
+ "nose_proj": 0.9,
+ "nose_w": 1.1,
+ "lip_full": 0.9,
+ "age_lines": 0.5,
+ "eye_open": 0.85,
+ "skin": [
+  0.28,
+  0.165,
+  0.11
+ ],
+ "hair": "shaved",
+ "hair_grey": 0.1,
+ "outfit": "duanhe",
+ "cloth": [
+  0.11,
+  0.105,
+  0.095
+ ],
+ "hat": "none",
+ "scale": 0.96,
+ "id": "laborer_b"
+}

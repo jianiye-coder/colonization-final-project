@@ -1,0 +1,31 @@
+{
+ "seed": 11,
+ "age": 28,
+ "face_w": 1.04,
+ "cheek_w": 1.05,
+ "jaw_w": 1.08,
+ "lower_fwd": 0.002,
+ "nose_proj": 0.85,
+ "nose_w": 1.12,
+ "lip_w": 1.05,
+ "lip_full": 1.15,
+ "eye_open": 0.9,
+ "brow": 1.1,
+ "malar": 1.2,
+ "skin": [
+  0.27,
+  0.16,
+  0.105
+ ],
+ "hair": "crop",
+ "outfit": "duanhe",
+ "cloth": [
+  0.05,
+  0.07,
+  0.12
+ ],
+ "hat": "none",
+ "scale": 0.98,
+ "stand": "R",
+ "id": "laborer_a"
+}

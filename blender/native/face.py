@@ -15,16 +15,23 @@ Units metres, Z up, facing -Y, +X his left.
 import numpy as np
 
 from sdf import capsule, ellipsoid, limb, rot, smax, smin, sphere, ssub
+from persona import P as PZ, jitter
+
 
 EYE_R = 0.0121
 ASYM = {1: dict(eye_z=0.0005, eye_x=0.0003, brow=0.0007, malar=1.04, jaw=1.0, ear_z=-0.001, ear_rot=0.03, mouth=0.0003),
         -1: dict(eye_z=0.0, eye_x=0.0, brow=0.0, malar=1.0, jaw=1.02, ear_z=0.0, ear_rot=0.0, mouth=0.0)}
 NOSE_DEV = 0.0005
+if PZ['seed']:                                   # a crowd member: his own small asymmetries
+    for _s in (1, -1):
+        ASYM[_s] = dict(eye_z=jitter(0.0005), eye_x=jitter(0.0004), brow=jitter(0.0007), malar=1 + jitter(0.04),
+                        jaw=1 + jitter(0.025), ear_z=jitter(0.0012), ear_rot=jitter(0.03), mouth=jitter(0.0003))
+    NOSE_DEV = jitter(0.0006)
 
 
 def eye_center(s):
     a = ASYM[s]
-    x, z = s * (0.0318 + a['eye_x']), 1.6085 + a['eye_z']
+    x, z = s * (0.0318 + PZ['eye_sp'] + a['eye_x']), 1.6085 + a['eye_z']
     # Fit the globe to the current orbital support plane. A fixed Y inherited
     # from a different skull left the anterior pole buried several millimetres
     # behind the face, forcing socket-like cuts rather than wrapped eyelids.
@@ -148,6 +155,24 @@ LEVELS = np.array(_vault + [
     [1.5065, -0.0805, -0.008, -0.032, 0.0250, 2.2,  2.0],
     [1.5035, -0.0700, -0.030, -0.045, 0.0175, 2.1,  2.0],
 ])[::-1]
+
+
+def _persona_levels(L):
+    """Widen or narrow the face by region and bring the lower face forward, per persona (identity for Chen)."""
+    L = L.copy(); z = L[:, 0]
+    def band(z, a, b, c, d):
+        return np.clip((z - a) / (b - a), 0, 1) * np.clip((d - z) / (d - c), 0, 1)
+    face = np.clip((1.690 - z) / 0.040, 0, 1)                      # the face rows; the vault changes less
+    w = 1 + (PZ['face_w'] - 1) * (0.5 + 0.5 * face)
+    w *= 1 + (PZ['cheek_w'] - 1) * band(z, 1.560, 1.585, 1.615, 1.640)
+    w *= 1 + (PZ['jaw_w'] - 1) * band(z, 1.505, 1.525, 1.550, 1.575)
+    L[:, 4] *= w
+    lower = np.clip((1.585 - z) / 0.050, 0, 1)
+    L[:, 1] -= PZ['lower_fwd'] * lower
+    return L
+
+
+LEVELS = _persona_levels(LEVELS)
 _FAIRED = LEVELS[:, 1:].copy()
 _FACE_SECTIONS = (LEVELS[:, 0] >= 1.532) & (LEVELS[:, 0] <= 1.671)
 _FAIRED[_FACE_SECTIONS] = fair_sections(LEVELS[_FACE_SECTIONS, 0], LEVELS[_FACE_SECTIONS, 1:], length=0.012)
@@ -180,9 +205,11 @@ def loft(P):
 
 # ------------------------------------------------------------------ facial relief h(x, z): metres forward of the mass
 _NOSE_H = pchip_table([1.5745, 1.5752, 1.5762, 1.5780, 1.5805, 1.5838, 1.5875, 1.594, 1.603, 1.614, 1.6245, 1.6295],
-                      [0.0, 0.0030, 0.0074, 0.0116, 0.0148, 0.0158, 0.0146, 0.0120, 0.0090, 0.0058, 0.0022, 0.0])
+                      list(np.array([0.0, 0.0030, 0.0074, 0.0116, 0.0148, 0.0158, 0.0146, 0.0120, 0.0090, 0.0058, 0.0022, 0.0]) * PZ['nose_proj']
+                           + PZ['nose_root'] * np.array([0, 0, 0, 0, 0, 0.1, 0.25, 0.5, 0.8, 1.0, 0.75, 0.0])))
 _NOSE_W = pchip_table([1.5745, 1.578, 1.5838, 1.586, 1.592, 1.600, 1.612, 1.6245, 1.6295],
-                      [0.0072, 0.0080, 0.0082, 0.0074, 0.0062, 0.0053, 0.0049, 0.0058, 0.0074])
+                      list(np.array([0.0072, 0.0080, 0.0082, 0.0074, 0.0062, 0.0053, 0.0049, 0.0058, 0.0074]) * PZ['nose_w']))
+_AL = 0.0097 * PZ['nose_w']                       # alae: half the nose width
 
 
 def nose(x, z):
@@ -193,9 +220,9 @@ def nose(x, z):
     h = H * np.exp(-1.3 * np.power(u, 2.4))                       # dorsum: flat-topped, steep-sided
     for s in (1, -1):
         h += 0.0006 * g2(xn, z, s * 0.0028, 1.5836, 0.0045, 0.0040)  # tip domes
-        h += 0.0046 * g2(xn, z, s * 0.0097, 1.5778, 0.0046, 0.0041)  # alae
+        h += 0.0046 * PZ['nose_proj'] ** 0.5 * g2(xn, z, s * _AL, 1.5778, 0.0046, 0.0041)  # alae
         # alar-facial groove: a crescent around the outer and upper side of each ala
-        rx, rz = (xn - s * 0.0097) / 0.0058, (z - 1.5776) / 0.0053
+        rx, rz = (xn - s * _AL) / 0.0058, (z - 1.5776) / 0.0053
         rr = np.sqrt(rx * rx + rz * rz)
         side = ss(s * rx + 0.3 * rz, -0.2, 0.6)
         h -= 0.0011 * np.exp(-((rr - 1.0) / 0.26) ** 2) * side
@@ -206,7 +233,7 @@ def nose(x, z):
 def lips(x, z):
     mz = 0.5 * (ASYM[1]['mouth'] + ASYM[-1]['mouth'])
     ax = np.abs(x)
-    w = 0.0236
+    w = 0.0236 * PZ['lip_w']
     zc = 1.5540 + mz + 0.0005 * (ax / w) ** 2                                      # closure line, the corners turned up a little
     zb = 1.5582 + mz + 0.0005 * np.exp(-((ax - 0.0046) / 0.0028) ** 2) - 0.0045 * ss(ax, 0.006, w) ** 1.3  # cupid's bow
     zl = 1.5462 + mz + (zc - (1.5462 + mz)) * ss(ax, 0.004, w) ** 1.6             # lower vermilion border
@@ -221,17 +248,18 @@ def lips(x, z):
         h += 0.00014 * np.exp(-((x - cx) / 0.0019) ** 2) * band
     # vermilion: upper and lower lips, a crisp border with a faint white roll above it
     tu = np.clip((z - zc) / np.maximum(zb - zc, 1e-4), 0, 1)
-    h += 0.0018 * env_u * np.maximum(np.sin(np.pi * tu), 0) ** 1.25 * (z > zc) * (z < zb)
+    h += 0.0018 * PZ['lip_full'] * env_u * np.maximum(np.sin(np.pi * tu), 0) ** 1.25 * (z > zc) * (z < zb)
     h += 0.00025 * np.exp(-((z - zb - 0.0003) / 0.0006) ** 2) * env_u
     tl = np.clip((z - zl) / np.maximum(zc - zl, 1e-4), 0, 1)
-    h += 0.0024 * env_l * np.maximum(np.sin(np.pi * tl), 0) ** 1.15 * (z > zl) * (z < zc)
+    h += 0.0024 * PZ['lip_full'] * env_l * np.maximum(np.sin(np.pi * tl), 0) ** 1.15 * (z > zl) * (z < zc)
     # the lips meet in a fine line that deepens into the corners
     h -= 0.0010 * np.exp(-((z - zc) / 0.0004) ** 2) * (1 - ss(ax, w - 0.001, w + 0.002))
     for s in (1, -1):
         h -= 0.0015 * g2(x, z, s * 0.0238, 1.5545 + mz, 0.0019, 0.0015)  # commissures
         h += 0.0009 * g2(x, z, s * 0.0292, 1.5545, 0.0052, 0.0062)                 # modiolus
     h -= 0.0021 * np.exp(-((z - 1.5352) / 0.0033) ** 2) * np.clip(1 - (ax / 0.021) ** 2, 0, 1) ** 0.8  # mentolabial fold
-    h += 0.0036 * g2(x, z, 0, 1.5185, 0.0118, 0.0098)                                # chin, narrower
+    h += 0.0036 * PZ['chin'] * g2(x, z, 0, 1.5185, 0.0118, 0.0098)                    # chin, narrower
+    h += PZ['chin_fwd'] * g2(x, z, 0, 1.516, 0.016, 0.014)
     return h
 
 
@@ -246,8 +274,8 @@ def brows_and_cheeks(x, z):
         # frontal plane; the shorter lower transition belongs to the orbit.
         zb = 1.6270 + a['brow'] + 0.0030 * np.exp(-((ax - 0.030) / 0.022) ** 2)
         spread = 0.0060 + 0.0040 * ss(z - zb, -0.002, 0.004)
-        h += side * 0.0017 * np.exp(-((ax - 0.028) / 0.020) ** 2 - ((z - zb) / spread) ** 2)
-        h += side * 0.0016 * a['malar'] * g2(x, z, s * 0.0405, 1.5890, 0.0150, 0.0120)  # malar fullness (lean)
+        h += side * 0.0017 * PZ['brow'] * np.exp(-((ax - 0.028) / 0.020) ** 2 - ((z - zb) / spread) ** 2)
+        h += side * 0.0016 * PZ['malar'] * a['malar'] * g2(x, z, s * 0.0405, 1.5890, 0.0150, 0.0120)  # malar fullness (lean)
         h += side * 0.0018 * g2(x, z, s * 0.0560, 1.5965, 0.0095, 0.0072)              # zygoma, defined
         h += side * 0.0003 * g2(x, z, s * 0.047, 1.556, 0.012, 0.016)                 # lower cheek
         h += side * 0.0004 * g2(x, z, s * 0.054, 1.540, 0.010, 0.016)                 # masseter, soft
@@ -263,11 +291,26 @@ def brows_and_cheeks(x, z):
         h -= side * 0.0010 * g2(x, z, s * 0.049, 1.570, 0.010, 0.012)                   # hollow below the cheekbone, soft
         h += side * 0.0005 * g2(x, z, s * 0.050, 1.528, 0.009, 0.008)                   # jaw angle, soft
         h += side * 0.0007 * g2(x, z, s * 0.016, 1.567, 0.007, 0.006)                   # fullness beside the philtrum
+    if PZ['age_lines']:
+        a = PZ['age_lines']
+        for s_ in (1, -1):
+            side = ss(s_ * x, -0.0015, 0.0015)
+            # nasolabial fold: a groove from beside the ala down and out to past the mouth corner, the cheek
+            # full above it
+            p0, p1 = np.array([s_ * 0.0125, 1.5790]), np.array([s_ * 0.0290, 1.5440])
+            d = np.array([p1[0] - p0[0], p1[1] - p0[1]]); L2 = d @ d
+            t_ = np.clip(((x - p0[0]) * d[0] + (z - p0[1]) * d[1]) / L2, 0, 1)
+            dist = np.hypot(x - (p0[0] + t_ * d[0]), z - (p0[1] + t_ * d[1]))
+            h -= side * a * 0.0012 * np.exp(-(dist / 0.0022) ** 2)
+            h += side * a * 0.0010 * np.exp(-((dist - 0.006) / 0.004) ** 2) * (s_ * (x - (p0[0] + t_ * d[0])) > 0)
+            h += side * a * 0.0012 * g2(x, z, s_ * 0.044, 1.526, 0.009, 0.008)          # jowl
+            h += side * a * 0.0007 * g2(x, z, s_ * 0.034, 1.594, 0.010, 0.0035)         # under-eye bag
+            h -= side * a * 0.0005 * g2(x, z, s_ * 0.036, 1.5875, 0.012, 0.0018)        # and the line below it
     return h
 
 
 # ------------------------------------------------------------------ the eyes: lids wrap the eyeball
-APERTURE = dict(w=0.0136, up=0.0042, lo=0.0028, tilt=0.0012)
+APERTURE = dict(w=0.0136 * PZ['eye_w'], up=0.0042 * PZ['eye_open'], lo=0.0028 * PZ['eye_open'], tilt=0.0012 if PZ['lid_crease'] == 0 else 0.0004)
 
 
 def eye_surface(x, z, s):
@@ -299,6 +342,10 @@ def eye_surface(x, z, s):
     t = lower_t * (1 - upper) + upper_t * upper
     t = t + upper * 0.00015 * ss(mo, 0.0, 0.0012) * (1 - ss(mo, 0.0012, 0.003))   # the lash line, a little proud
     y_lid = y_eye - t
+    if PZ['lid_crease']:
+        # an upper-lid crease (a "double" lid): a soft fold some 6-8 mm above the lash line, across the lid
+        crease = PZ['lid_crease'] * np.exp(-((v - (vu + 0.0055)) / 0.0011) ** 2) * base ** 0.6 * (v > vu)
+        y_lid = y_lid + crease
     y_in = y_eye + 0.0008
     re = np.sqrt((u / (w + 0.0015)) ** 2 + ((v - 0.0005) / 0.0112) ** 2)
     near = ss(re, 1.0, 0.45)                                          # follow the eye only over the eye itself                                          # lids hug the eye near the aperture, fading out in an ellipse

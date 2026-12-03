@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import anatomy as A  # noqa: E402
 import face as F  # noqa: E402
+from persona import P as PZ  # noqa: E402
 from lib import activate, collection, log  # noqa: E402
 from sdf import ellipsoid, rot  # noqa: E402
 
@@ -66,7 +67,7 @@ def write_masks(ob):
     ang = np.arctan2(x, -P[:, 1])
     hl = np.interp(np.abs(ang), [0, .55, .95, 1.25, 1.55, 2.0, np.pi], [1.685, 1.689, 1.670, 1.620, 1.640, 1.585, 1.565])
     scalp = smooth01(z - hl, 0.0, 0.006) * (np.hypot(x, P[:, 1] - 0.01) < 0.11) * (z > 1.45)
-    stubble = (0.5 * gauss(P, (0, -0.1, 1.562), 0.012) + 0.45 * gauss(P, (0, -0.09, 1.515), 0.02)) * (1 - lip)
+    stubble = (0.5 * gauss(P, (0, -0.1, 1.562), 0.012) + 0.45 * gauss(P, (0, -0.09, 1.515), 0.02)) * (1 - lip) * PZ['stubble']
     oily = 0.7 * gauss(P, (0, -0.09, 1.655), 0.03) + 0.8 * gauss(P, (0, -0.1, 1.59), 0.015)
     attr = me.color_attributes.get('tint') or me.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT')
     col = np.stack([np.clip(red, 0, 1), np.clip(lip, 0, 1), np.clip(dark + 0.4 * stubble, 0, 1), np.clip(oily, 0, 1)], 1)
@@ -74,7 +75,7 @@ def write_masks(ob):
     # skin-detail regions (procedural texture is modulated by these, in the material)
     y = P[:, 1]
     facing = (y < -0.04) * (z > 1.48) * (z < 1.70)
-    fore = smooth01(z, 1.638, 1.648) * (1 - smooth01(z, 1.676, 1.686)) * (1 - smooth01(ax, 0.040, 0.055)) * facing
+    fore = (1 + 2.5 * PZ['age_lines']) * smooth01(z, 1.638, 1.648) * (1 - smooth01(z, 1.676, 1.686)) * (1 - smooth01(ax, 0.040, 0.055)) * facing
     under = np.zeros(len(P))
     for s in (1, -1):
         E = F.eye_center(s)
@@ -85,7 +86,7 @@ def write_masks(ob):
              + 0.6 * smooth01(1.548 - z, 0.0, 0.01) * smooth01(z, 1.485, 1.50) * (1 - smooth01(ax, 0.046, 0.058))
              * (1 - smooth01(y, -0.012, 0.004)))                                      # jaw and under the chin
     nolip = 1 - smooth01(lip, 0.05, 0.4)
-    beard *= nolip * (1 - smooth01(z, 1.568, 1.578))
+    beard *= nolip * (1 - smooth01(z, 1.568, 1.578)) * PZ['stubble']
     pores = 0.35 + 0.65 * np.clip(0.7 * gauss(P, (0, -0.103, 1.585), 0.012) + 0.8 * sum(gauss(P, (s * 0.038, -0.082, 1.580), 0.016) for s in (1, -1))
                                   + 0.3 * gauss(P, (0, -0.092, 1.652), 0.02), 0, 1)
     pores *= nolip
@@ -124,7 +125,7 @@ def skin_material():
     L.new(attr.outputs['Color'], sep.inputs['Color'])
     # tone: a warm light-medium base, broken up at three scales so it never reads as one flat colour
     base = node(nt, 'ShaderNodeRGB', (-700, 300))
-    base.outputs[0].default_value = (0.34, 0.215, 0.15, 1)
+    base.outputs[0].default_value = (*PZ['skin'], 1)
     n_big = node(nt, 'ShaderNodeTexNoise', (-1100, 400), Scale=9.0, Detail=3.0, Roughness=0.5)
     n_mid = node(nt, 'ShaderNodeTexNoise', (-1100, 150), Scale=140.0, Detail=6.0, Roughness=0.6)
     for n_ in (n_big, n_mid):
@@ -145,7 +146,7 @@ def skin_material():
     # regions: flush (cheeks, nose, ears, knuckles), lips, darker lids and a faint shadow of stubble
     flush = node(nt, 'ShaderNodeMix', (-250, 300)); flush.data_type = 'RGBA'
     flush.inputs['B'].default_value = (0.38, 0.17, 0.135, 1)
-    fm = node(nt, 'ShaderNodeMath', (-450, 100), Value=0.42); fm.operation = 'MULTIPLY'; fm.inputs[1].default_value = 0.42
+    fm = node(nt, 'ShaderNodeMath', (-450, 100), Value=0.42); fm.operation = 'MULTIPLY'; fm.inputs[1].default_value = 0.42 * PZ['flush']
     L.new(sep.outputs['Red'], fm.inputs[0]); L.new(fm.outputs[0], flush.inputs['Factor'])
     L.new(tone.outputs['Result'], flush.inputs['A'])
     lipm = node(nt, 'ShaderNodeMix', (-50, 300)); lipm.data_type = 'RGBA'
@@ -157,7 +158,7 @@ def skin_material():
     # scalp under the hair: much darker (root shadow), so thin places read dark, not as a pink patch
     sca = node(nt, 'ShaderNodeAttribute', (-200, 450)); sca.attribute_name = 'scalp'
     scm = node(nt, 'ShaderNodeMix', (300, 300)); scm.data_type = 'RGBA'; scm.blend_type = 'MULTIPLY'
-    scm.inputs['B'].default_value = (0.30, 0.26, 0.25, 1)
+    scm.inputs['B'].default_value = (0.30, 0.26, 0.25, 1) if PZ['hair'] not in ('shaved', 'crop') else (0.17, 0.16, 0.16, 1)
     L.new(sca.outputs['Fac'], scm.inputs['Factor']); L.new(darkm.outputs['Result'], scm.inputs['A'])
     # subsurface: real-scale skin (a few millimetres of red scatter)
     b.inputs['Subsurface Weight'].default_value = 0.32
@@ -297,8 +298,11 @@ def eye_material(name):
     L.new(pol.outputs[0], mp.inputs['Vector']); L.new(mp.outputs['Vector'], fib.inputs['Vector'])
     iris = node(nt, 'ShaderNodeValToRGB', (-200, 350))
     cr = iris.color_ramp
-    cr.elements[0].position = 0.3; cr.elements[0].color = (0.035, 0.019, 0.009, 1)
-    cr.elements[1].position = 0.75; cr.elements[1].color = (0.15, 0.08, 0.035, 1)
+    IRIS = {'darkbrown': ((0.035, 0.019, 0.009), (0.15, 0.08, 0.035)), 'blue': ((0.04, 0.075, 0.12), (0.19, 0.30, 0.40)),
+            'grey': ((0.07, 0.08, 0.09), (0.28, 0.31, 0.33)), 'hazel': ((0.05, 0.035, 0.012), (0.22, 0.17, 0.07))}
+    c0, c1 = IRIS[PZ['iris']]
+    cr.elements[0].position = 0.3; cr.elements[0].color = (*c0, 1)
+    cr.elements[1].position = 0.75; cr.elements[1].color = (*c1, 1)
     L.new(fib.outputs['Fac'], iris.inputs['Fac'])
     # rings by radius: pupil, iris, darker limbal ring, sclera
     ring = node(nt, 'ShaderNodeValToRGB', (-200, 50))
@@ -409,6 +413,10 @@ def build_curves(name, strands, radius_root, radius_tip, coll, material):
     rad = np.concatenate([np.linspace(radius_root, radius_tip, k) for k in sizes]).astype(np.float32)
     ra = cv.attributes.get('radius') or cv.attributes.new('radius', 'FLOAT', 'POINT')
     ra.data.foreach_set('value', rad)
+    if name == 'Hair' and PZ['hair_grey']:
+        # salt and pepper: a share of the strands are white (the shader reads this per strand)
+        g = cv.attributes.new('grey', 'FLOAT', 'CURVE')
+        g.data.foreach_set('value', (rng.random(len(strands)) < PZ['hair_grey']).astype(np.float32))
     ob = bpy.data.objects.new(name, cv)
     coll.objects.link(ob)
     cv.materials.append(material)
@@ -425,10 +433,15 @@ def hair_material(name, melanin=0.92, rough=0.32):
     h = N.new('ShaderNodeBsdfHairPrincipled')
     h.parametrization = 'MELANIN'
     h.inputs['Melanin'].default_value = melanin
-    h.inputs["Melanin Redness"].default_value = 0.02          # black hair: little red in transmission
+    h.inputs["Melanin Redness"].default_value = PZ['hair_red']          # black hair: little red in transmission
     h.inputs['Roughness'].default_value = rough
     h.inputs['Radial Roughness'].default_value = 0.35
     h.inputs['Random Color'].default_value = 0.12
+    if PZ['hair_grey'] and name.startswith('Hair'):
+        ga = N.new('ShaderNodeAttribute'); ga.attribute_name = 'grey'
+        mx = N.new('ShaderNodeMapRange'); mx.inputs['To Min'].default_value = melanin; mx.inputs['To Max'].default_value = 0.08
+        L.new(ga.outputs['Fac'], mx.inputs['Value']); L.new(mx.outputs['Result'], h.inputs['Melanin'])
+        h.inputs["Melanin Redness"].default_value = min(PZ['hair_red'], 0.05)
     h.inputs['Random Roughness'].default_value = 0.2
     L.new(h.outputs[0], N['Material Output'].inputs['Surface'])
     return m
@@ -461,11 +474,14 @@ def brows(bvh, coll, mat):
     strands = []
     for s in (1, -1):
         a = F.ASYM[s]
-        for _ in range(700):
+        fem = PZ['sex'] == 'f'
+        for _ in range(450 if fem else 700):
             t = rng.random() ** 0.9                                   # 0 medial -> 1 lateral
             x = s * (0.0115 + 0.039 * t)
             zc = 1.6270 + a['brow'] + 0.0030 * np.exp(-((abs(x) - 0.030) / 0.022) ** 2) - 0.0015 * t
-            half = 0.0014 * (1 - t) + 0.0012
+            if fem:
+                zc += 0.0025 * np.sin(np.pi * min(t / 0.75, 1.0)) ** 1.5  # an arch
+            half = (0.0014 * (1 - t) + 0.0012) * (0.7 if fem else 1.0)
             z = zc + rng.uniform(-half, half)
             y = -0.1
             loc, n, _, _ = bvh.ray_cast(Vector((x, y, z)), Vector((0, 1, 0)))
@@ -515,6 +531,65 @@ def lashes(coll, mat):
 HAIR_SKIP = None          # optional predicate(root) -> True where no hair is grown (e.g. under a cap)
 
 
+def other_hair(style, roots, nrms, bvh, coll, mat):
+    """The crowd's other cuts: crop and shaved (labourers, clerks), a 1920s bob and a low bun (women)."""
+    out = []
+    C = np.array([0.0, 0.006])                                            # the head's vertical axis (x, y)
+    if style in ('crop', 'shaved'):
+        top_l, side_l = ((0.016, 0.026), (0.008, 0.014)) if style == 'crop' else ((0.0035, 0.006), (0.003, 0.005))
+        for root, nr in zip(roots, nrms):
+            x, y, z = root
+            top = z > 1.684 or nr[2] > 0.55
+            d = np.array([-0.08 * np.tanh(x / 0.03), 0.8, -0.5]) if top else np.array([0.12 * np.tanh(x / 0.02), 0.25, -1.0])
+            L_ = rng.uniform(*(top_l if top else side_l))
+            out.append(tangent_walk(bvh, root, nr, d, L_, 6, lambda q: 0.01 + 0.03 * np.sin(np.pi * q), jitter=0.12))
+        for root, nr in zip(roots[: len(roots) // 2], nrms[: len(roots) // 2]):     # a dense short underlayer
+            out.append(tangent_walk(bvh, root, nr, np.array([rng.uniform(-.5, .5), .6, -.4]), rng.uniform(.003, .006), 4,
+                                    lambda q: .01, jitter=.1))
+        return build_curves('Hair', out, 0.000040, 0.000010, coll, mat)
+    if style == 'bob':
+        for root, nr in zip(roots, nrms):
+            x, y, z = root
+            if y < -0.03 and z > 1.66 and abs(x) < 0.048:                     # a fringe over the forehead
+                L_ = max(0.012, (z - 1.646) * 1.05) * rng.uniform(0.95, 1.05)
+                out.append(tangent_walk(bvh, root, nr, np.array([0.1 * np.tanh(x / 0.02), -0.2, -1.0]), L_, 8,
+                                        lambda q: 0.03 + 0.05 * q, jitter=0.05))
+                continue
+            # down over the crown and sides on the skull, then falling free to the jaw, curving in at the ends
+            first = tangent_walk(bvh, root, nr, np.array([0.35 * np.sign(x or 1), 0.15, -1.0]), max(0.01, (z - 1.632) * 1.1), 8,
+                                 lambda q: 0.02 + 0.05 * q, jitter=0.04)
+            p = first[-1].copy(); pts = list(first)
+            v = p[:2] - C; r = np.linalg.norm(v) + 1e-9; u = v / r
+            r_out = max(r + 0.006, 0.094 if abs(np.arctan2(p[0], -(p[1] - C[1]))) > 0.9 else r + 0.006)
+            z_end = (1.548 if p[1] < -0.02 else 1.536) + rng.uniform(-0.004, 0.004)
+            n_drop = 7
+            for k in range(1, n_drop + 1):
+                t = k / n_drop
+                rr = r + (r_out - r) * min(1, t * 2.5) - 0.006 * t ** 3            # out over the ear, in at the tip
+                zz = p[2] + (z_end - p[2]) * t
+                xy = C + u * rr
+                pts.append(np.array([xy[0], xy[1], zz]))
+            out.append(np.array(pts))
+        return build_curves('Hair', out, 0.000034, 0.000010, coll, mat)
+    if style == 'bun':
+        B = np.array([0.0, 0.090, 1.592])
+        for root, nr in zip(roots, nrms):
+            d = B - root
+            out.append(tangent_walk(bvh, root, nr, d / (np.linalg.norm(d) + 1e-9), np.linalg.norm(d) * 0.95, 10,
+                                    lambda q: 0.01 + 0.03 * q, jitter=0.03))
+        # the bun: strands coiled round a knot at the back of the head
+        nb = np.array([0.0, 1.0, 0.25]); nb /= np.linalg.norm(nb)
+        e1 = np.array([1.0, 0.0, 0.0]); e2 = np.cross(nb, e1)
+        for i in range(26000):
+            r0 = 0.030 * np.sqrt(rng.uniform(0.02, 1.0)); ph0 = rng.uniform(0, 2 * np.pi); sweep = rng.uniform(2.5, 5.0)
+            hgt = rng.uniform(-0.012, 0.012) * (1 - (r0 / 0.032) ** 2) ** 0.5
+            ph = ph0 + np.linspace(0, sweep, 14)
+            pts = [B + nb * (0.018 + hgt) + r0 * (np.cos(a) * e1 + np.sin(a) * e2) for a in ph]
+            out.append(np.array(pts))
+        return build_curves('Hair', out, 0.000055, 0.000030, coll, mat)
+    raise ValueError(style)
+
+
 def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     """1920s student cut: short back and sides, longer on top, parted on his left and combed across and back."""
     dg = bpy.context.evaluated_depsgraph_get()
@@ -527,6 +602,8 @@ def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     hairline = np.interp(np.abs(ang), [0, .55, .95, 1.25, 1.55, 2.0, np.pi],
                          [1.685, 1.689, 1.670, 1.620, 1.640, 1.585, 1.565])
     hairline += 0.0008 * np.sin(17 * ang + 0.7) + 0.0005 * np.sin(41 * ang - 0.9)
+    if PZ['sex'] == 'f':
+        hairline -= 0.012 * np.clip((np.abs(ang) - 1.6) / 1.0, 0, 1)
     head = (V[:, 2] > 1.45) & (np.hypot(x, y - 0.01) < 0.11)
     ear_gap = np.zeros(len(V), bool)
     for s in (1, -1):
@@ -538,7 +615,9 @@ def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     if HAIR_SKIP is not None:
         keep = np.array([not HAIR_SKIP(r) for r in roots], bool)
         roots, nrms = roots[keep], nrms[keep]
-    part_x = 0.028
+    part_x = 0.028 if PZ['hair'] != 'parted_west' else -0.026         # a westerner parts on his right
+    if PZ['hair'] in ('crop', 'shaved', 'bob', 'bun'):
+        return other_hair(PZ['hair'], roots, nrms, bvh, coll, mat)
     strands = []
     for root, nr in zip(roots, nrms):
         x, y, z = root

@@ -178,41 +178,52 @@ def pose(arm):
     bpy.ops.object.mode_set(mode='POSE')
     P = arm.pose.bones
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
-    # feet: his left (weight-bearing) under the body, the right a little forward and turned out
-    P['IK_foot_R'].location = (0, 0, 0)
-    rotate(arm, 'IK_foot_R', Z, -9)
+    # the stance is written for his left leg bearing the weight; m = -1 mirrors it for the right
+    from persona import P as PZ
+    m = 1 if PZ['stand'] == 'L' else -1
+    S, F = ('L', 'R') if m == 1 else ('R', 'L')
+    # feet: the standing foot under the body, the free one a little forward and turned out
+    P[f'IK_foot_{F}'].location = (0, 0, 0)
+    rotate(arm, f'IK_foot_{F}', Z, -9 * m)
     bpy.context.view_layer.update()
-    pr = P['IK_foot_R']
-    pr.matrix = Matrix.Translation(Vector((-0.012, -0.05, 0.004))) @ pr.matrix
-    rotate(arm, 'IK_foot_L', Z, 4)
-    # hips: over the left leg, the right hip dropped, turned a touch to his right
-    P['pelvis'].matrix = Matrix.Translation(Vector((0.046, 0.004, -0.017))) @ P['pelvis'].matrix
-    rotate(arm, 'pelvis', Y, -6.0)
-    rotate(arm, 'pelvis', Z, -4.0)
+    pr = P[f'IK_foot_{F}']
+    pr.matrix = Matrix.Translation(Vector((-0.012 * m, -0.05, 0.004))) @ pr.matrix
+    rotate(arm, f'IK_foot_{S}', Z, 4 * m)
+    # hips: over the standing leg, the other hip dropped, turned a touch away
+    P['pelvis'].matrix = Matrix.Translation(Vector((0.046 * m, 0.004, -0.017))) @ P['pelvis'].matrix
+    rotate(arm, 'pelvis', Y, -6.0 * m)
+    rotate(arm, 'pelvis', Z, -4.0 * m)
     # spine answers the hips: leans back over the standing leg, chest turns back, shoulders tilt the other way
-    rotate(arm, 'spine1', Y, 2.8)
-    rotate(arm, 'spine2', Y, 1.4)
-    rotate(arm, 'spine2', Z, 2.5)
-    rotate(arm, 'chest', Y, 3.6)
+    rotate(arm, 'spine1', Y, 2.8 * m)
+    rotate(arm, 'spine2', Y, 1.4 * m)
+    rotate(arm, 'spine2', Z, 2.5 * m)
+    rotate(arm, 'chest', Y, 3.6 * m)
     rotate(arm, 'chest', X, -1.5)
-    rotate(arm, 'clavicle_L', (0, -1, 0), 3.0)
-    rotate(arm, 'clavicle_R', (0, -1, 0), -1.5)
-    # head: inclined to his right, turned slightly, chin a little down
-    rotate(arm, 'neck', Y, -2.5)
-    rotate(arm, 'head', Y, -3.5)
-    rotate(arm, 'head', Z, 6.0)
+    rotate(arm, f'clavicle_{S}', (0, -1, 0), 3.0 * m)
+    rotate(arm, f'clavicle_{F}', (0, -1, 0), -1.5 * m)
+    # head: inclined toward the free side, turned slightly, chin a little down
+    rotate(arm, 'neck', Y, -2.5 * m)
+    rotate(arm, 'head', Y, -3.5 * m)
+    rotate(arm, 'head', Z, 6.0 * m)
     rotate(arm, 'head', X, 3.0)
     # arms: aimed at targets, not stepped by angles. A relaxed arm hangs at the side: the elbow close to
     # the waist, the wrist beside the thigh (just clear of the coat), palm toward the thigh, thumb forward.
     # A little asymmetry: his right arm (the free-leg side) hangs a touch further forward and more bent.
     targets = {'L': ((0.192, 0.006, 1.118), (0.232, -0.012, 0.862), -0.30),
                'R': ((-0.190, -0.004, 1.120), (-0.228, -0.060, 0.874), -0.20)}
+    if m == -1:                                       # mirrored stance: the arms swap roles
+        mir = lambda v: (-v[0], v[1], v[2])
+        targets = {'L': (mir(targets['R'][0]), mir(targets['R'][1]), targets['R'][2]),
+                   'R': (mir(targets['L'][0]), mir(targets['L'][1]), targets['L'][2])}
     for s, t in ((1, 'L'), (-1, 'R')):
         el_t, wr_t, thumb_in = targets[t]
         # the targets are relative to the shoulder, which the hips and spine have already moved
         bpy.context.view_layer.update()
         d_sh = P[f'upperarm_{t}'].head - arm.data.bones[f'upperarm_{t}'].head_local
         d_sh.x = 0.0                                  # sideways the hands stay clear of the coat, wherever the shoulder went
+        if PZ['id'] != 'chen' and t == S:
+            d_sh.x = 0.046 * m                        # ...but the coat moves with the hips toward the standing leg,
+                                                      # so that hand goes with it (the other has room already)
         aim(arm, f'upperarm_{t}', Vector(el_t) + d_sh)
         # the forearm is aimed straight at the wrist target. (Bending only about the elbow hinge cannot
         # reach a wrist beside the thigh from this upper-arm direction; the bends here are 5-12 degrees,
@@ -244,8 +255,8 @@ def pose(arm):
                 b = P[f'{fname}{i}_{t}']
                 # flex every finger about the middle finger's hinge (the index bones' roll differs, so
                 # their own x axis bent the index sideways and left it pointing)
-                m = P[f'middle{i}_{t}']
-                hinge = (m.matrix.to_3x3() @ Vector((1, 0, 0))).normalized()
+                mb = P[f'middle{i}_{t}']                  # (not m: m is the stance mirror)
+                hinge = (mb.matrix.to_3x3() @ Vector((1, 0, 0))).normalized()
                 rotate(arm, b.name, hinge, -curl[i - 1] * (1.0 if s > 0 else 1.1))
         # the thumb keeps the relaxed set it was sculpted with (rotating its base folds the web of the
         # hand); only its joints soften a little. Flexing them more swings the tip across the palm.

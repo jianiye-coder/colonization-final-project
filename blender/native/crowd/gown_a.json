@@ -1,0 +1,27 @@
+{
+ "seed": 21,
+ "age": 52,
+ "face_w": 0.97,
+ "cheek_w": 0.98,
+ "jaw_w": 0.96,
+ "nose_proj": 1.05,
+ "lip_full": 0.85,
+ "age_lines": 0.9,
+ "eye_open": 0.85,
+ "skin": [
+  0.33,
+  0.21,
+  0.15
+ ],
+ "hair": "crop",
+ "hair_grey": 0.35,
+ "outfit": "gown",
+ "cloth": [
+  0.11,
+  0.13,
+  0.16
+ ],
+ "hat": "none",
+ "stand": "R",
+ "id": "gown_a"
+}

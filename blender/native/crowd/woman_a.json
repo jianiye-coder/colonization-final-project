@@ -1,0 +1,42 @@
+{
+ "seed": 41,
+ "sex": "f",
+ "age": 20,
+ "face_w": 0.93,
+ "jaw_w": 0.86,
+ "nose_proj": 0.75,
+ "nose_w": 0.88,
+ "lip_w": 0.94,
+ "lip_full": 1.3,
+ "brow": 0.25,
+ "eye_open": 1.12,
+ "malar": 1.25,
+ "stubble": 0.0,
+ "skin": [
+  0.36,
+  0.225,
+  0.165
+ ],
+ "flush": 1.2,
+ "hair": "bob",
+ "outfit": "ao_skirt",
+ "cloth": [
+  0.3,
+  0.42,
+  0.55
+ ],
+ "cloth2": [
+  0.012,
+  0.012,
+  0.014
+ ],
+ "buttons": "cloth",
+ "hat": "none",
+ "scale": 0.92,
+ "id": "woman_a",
+ "cheek_w": 1.02,
+ "chin": 0.8,
+ "nose_root": -0.001,
+ "eye_w": 1.04,
+ "lower_fwd": -0.002
+}
