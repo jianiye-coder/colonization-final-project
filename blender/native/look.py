@@ -71,6 +71,26 @@ def write_masks(ob):
     attr = me.color_attributes.get('tint') or me.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT')
     col = np.stack([np.clip(red, 0, 1), np.clip(lip, 0, 1), np.clip(dark + 0.4 * stubble, 0, 1), np.clip(oily, 0, 1)], 1)
     attr.data.foreach_set('color', col.ravel())
+    # skin-detail regions (procedural texture is modulated by these, in the material)
+    y = P[:, 1]
+    facing = (y < -0.04) * (z > 1.48) * (z < 1.70)
+    fore = smooth01(z, 1.638, 1.648) * (1 - smooth01(z, 1.676, 1.686)) * (1 - smooth01(ax, 0.040, 0.055)) * facing
+    under = np.zeros(len(P))
+    for s in (1, -1):
+        E = F.eye_center(s)
+        under += gauss(P, E + (s * 0.002, -0.006, -0.010), 0.008)                     # below the lower lid
+        under += 0.7 * gauss(P, E + (s * 0.017, 0.002, 0.000), 0.006)                 # outer corner
+    beard = (gauss(P, (0, -0.100, 1.566), 0.010) * 0.9                               # upper lip
+             + gauss(P, (0, -0.092, 1.517), 0.016)                                    # chin
+             + 0.6 * smooth01(1.548 - z, 0.0, 0.01) * smooth01(z, 1.485, 1.50) * (1 - smooth01(ax, 0.046, 0.058))
+             * (1 - smooth01(y, -0.012, 0.004)))                                      # jaw and under the chin
+    nolip = 1 - smooth01(lip, 0.05, 0.4)
+    beard *= nolip * (1 - smooth01(z, 1.568, 1.578))
+    pores = 0.35 + 0.65 * np.clip(0.7 * gauss(P, (0, -0.103, 1.585), 0.012) + 0.8 * sum(gauss(P, (s * 0.038, -0.082, 1.580), 0.016) for s in (1, -1))
+                                  + 0.3 * gauss(P, (0, -0.092, 1.652), 0.02), 0, 1)
+    pores *= nolip
+    det = me.color_attributes.get('detail') or me.color_attributes.new('detail', 'FLOAT_COLOR', 'POINT')
+    det.data.foreach_set('color', np.stack([np.clip(fore, 0, 1), np.clip(under, 0, 1), np.clip(beard, 0, 1), np.clip(pores, 0, 1)], 1).ravel())
     sc = me.color_attributes.get('scalp') or me.color_attributes.new('scalp', 'FLOAT_COLOR', 'POINT')
     sc.data.foreach_set('color', np.repeat(np.clip(scalp, 0, 1)[:, None], 4, 1).ravel())
     log('masks written')
@@ -84,6 +104,10 @@ def node(nt, kind, loc, **inputs):
         if k in n.inputs:
             n.inputs[k].default_value = v
     return n
+
+
+def node_sep_r(nt, L, color_socket):
+    n_ = nt.nodes.new('ShaderNodeSeparateColor'); L.new(color_socket, n_.inputs['Color']); return n_.outputs['Red']
 
 
 def skin_material():
@@ -135,7 +159,6 @@ def skin_material():
     scm = node(nt, 'ShaderNodeMix', (300, 300)); scm.data_type = 'RGBA'; scm.blend_type = 'MULTIPLY'
     scm.inputs['B'].default_value = (0.30, 0.26, 0.25, 1)
     L.new(sca.outputs['Fac'], scm.inputs['Factor']); L.new(darkm.outputs['Result'], scm.inputs['A'])
-    L.new(scm.outputs['Result'], b.inputs['Base Color'])
     # subsurface: real-scale skin (a few millimetres of red scatter)
     b.inputs['Subsurface Weight'].default_value = 0.32
     b.inputs['Subsurface Radius'].default_value = (1.0, 0.42, 0.24)
@@ -154,20 +177,94 @@ def skin_material():
     L.new(n_mid.outputs['Fac'], rn.inputs[0]); rn.inputs[1].default_value = 0.12; L.new(rl.outputs['Result'], rn.inputs[2])
     rs = node(nt, 'ShaderNodeMath', (800, -300)); rs.operation = 'SUBTRACT'; rs.inputs[1].default_value = 0.06
     L.new(rn.outputs[0], rs.inputs[0]); L.new(rs.outputs[0], b.inputs['Roughness'])
-    # micro surface: pores (voronoi pits), fine creases (stretched noise), all sub-millimetre
-    vor = node(nt, 'ShaderNodeTexVoronoi', (-200, -700), Scale=1800.0, Randomness=0.9)
-    vor.feature = 'F1'
-    L.new(tc.outputs['Object'], vor.inputs['Vector'])
-    pore = node(nt, 'ShaderNodeMapRange', (0, -700), **{'From Min': 0.0, 'From Max': 0.35, 'To Min': 0.0, 'To Max': 1.0})
-    L.new(vor.outputs['Distance'], pore.inputs['Value'])
-    crease = node(nt, 'ShaderNodeTexNoise', (-200, -950), Scale=600.0, Detail=8.0, Roughness=0.7)
-    mp = node(nt, 'ShaderNodeMapping', (-400, -950)); mp.inputs['Scale'].default_value = (1.0, 1.0, 4.0)
-    L.new(tc.outputs['Object'], mp.inputs['Vector']); L.new(mp.outputs['Vector'], crease.inputs['Vector'])
-    hsum = node(nt, 'ShaderNodeMath', (200, -800)); hsum.operation = 'MULTIPLY_ADD'
-    L.new(crease.outputs['Fac'], hsum.inputs[0]); hsum.inputs[1].default_value = 0.4; L.new(pore.outputs['Result'], hsum.inputs[2])
-    bump = node(nt, 'ShaderNodeBump', (500, -700), Strength=0.22, Distance=0.00018)
-    L.new(hsum.outputs[0], bump.inputs['Height'])
+    # ---- skin detail, all procedural and in object space (metres) ----
+    da = node(nt, 'ShaderNodeAttribute', (-1400, -1300)); da.attribute_name = 'detail'
+    dsep = node(nt, 'ShaderNodeSeparateColor', (-1200, -1300)); L.new(da.outputs['Color'], dsep.inputs['Color'])
+    def math(op, a, b_=None, loc=(0, 0), clamp=False):
+        n_ = node(nt, 'ShaderNodeMath', loc); n_.operation = op; n_.use_clamp = clamp
+        for i, v in enumerate((a, b_)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n_.inputs[i].default_value = v
+            else:
+                L.new(v, n_.inputs[i])
+        return n_.outputs[0]
+    def mrange(v, f0, f1, t0, t1, loc=(0, 0)):
+        n_ = node(nt, 'ShaderNodeMapRange', loc, **{'From Min': f0, 'From Max': f1, 'To Min': t0, 'To Max': t1})
+        L.new(v, n_.inputs['Value']); return n_.outputs['Result']
+    def vor(scale, loc, feature='F1', rnd=1.0):
+        n_ = node(nt, 'ShaderNodeTexVoronoi', loc, Scale=scale, Randomness=rnd); n_.feature = feature
+        L.new(tc.outputs['Object'], n_.inputs['Vector']); return n_
+    # pores: pits about 0.6 mm apart, deeper and larger on the nose and cheeks, none on the lips
+    v_pore = vor(1500.0, (-200, -700))
+    pit = mrange(v_pore.outputs['Distance'], 0.0, 0.34, 1.0, 0.0, (0, -700))           # 1 at the pore centre
+    pit = math('POWER', pit, 1.6, (100, -700))
+    pit = math('MULTIPLY', pit, da.outputs['Alpha'], (200, -700))
+    # fine skin cells between the pores
+    v_cell = vor(4200.0, (-200, -900))
+    cell = mrange(v_cell.outputs['Distance'], 0.0, 0.5, 0.0, 1.0, (0, -900))
+    # faint forehead lines (a young man: barely there) and fine lines under the eyes and at the outer corners
+    wv = node(nt, 'ShaderNodeTexWave', (-200, -1100)); wv.wave_type = 'BANDS'; wv.bands_direction = 'Z'
+    wv.inputs['Scale'].default_value = 40.0; wv.inputs['Distortion'].default_value = 2.0
+    wv.inputs['Detail'].default_value = 2.0; wv.inputs['Detail Scale'].default_value = 3.0
+    L.new(tc.outputs['Object'], wv.inputs['Vector'])
+    fl = mrange(wv.outputs['Fac'], 0.80, 1.0, 0.0, 1.0, (0, -1100))
+    fl = math('MULTIPLY', fl, dsep.outputs['Red'], (100, -1100))
+    n_fl = node(nt, 'ShaderNodeTexNoise', (-200, -1180), Scale=35.0, Detail=2.0)       # lines come and go along their length
+    L.new(tc.outputs['Object'], n_fl.inputs['Vector'])
+    fl = math('MULTIPLY', fl, mrange(n_fl.outputs['Fac'], 0.42, 0.62, 0.0, 1.0, (0, -1180)), (150, -1150))
+    mpu = node(nt, 'ShaderNodeMapping', (-400, -1250)); mpu.inputs['Scale'].default_value = (0.25, 1.0, 1.0)
+    L.new(tc.outputs['Object'], mpu.inputs['Vector'])
+    nu = node(nt, 'ShaderNodeTexNoise', (-200, -1250), Scale=900.0, Detail=4.0, Roughness=0.6)
+    L.new(mpu.outputs['Vector'], nu.inputs['Vector'])
+    ul = mrange(nu.outputs['Fac'], 0.55, 0.75, 0.0, 1.0, (0, -1250))
+    ul = math('MULTIPLY', ul, dsep.outputs['Green'], (100, -1250))
+    # height: pores and lines are pits (negative), cells a faint tile
+    s1 = math('MULTIPLY', pit, -1.0, (300, -1400))
+    s2 = math('MULTIPLY_ADD', cell, 0.18, (450, -1400)); L.new(s1, s2.node.inputs[2])
+    s3 = math('MULTIPLY_ADD', fl, -0.14, (600, -1400)); L.new(s2, s3.node.inputs[2])
+    s4 = math('MULTIPLY_ADD', ul, -0.35, (750, -1400)); L.new(s3, s4.node.inputs[2])
+    bump = node(nt, 'ShaderNodeBump', (900, -1200), Strength=0.55, Distance=0.00022)
+    L.new(s4, bump.inputs['Height'])
     L.new(bump.outputs['Normal'], b.inputs['Normal'])
+    # colour: mottling at the millimetre scale, follicles and a faint shadow where the beard grows,
+    # a few small moles
+    n_mot = node(nt, 'ShaderNodeTexNoise', (-200, 700), Scale=380.0, Detail=3.0, Roughness=0.55)
+    L.new(tc.outputs['Object'], n_mot.inputs['Vector'])
+    mot = mrange(n_mot.outputs['Fac'], 0.35, 0.65, 0.94, 1.05, (0, 700))
+    motc = node(nt, 'ShaderNodeCombineColor', (150, 700))
+    L.new(mot, motc.inputs[0]); L.new(math('MULTIPLY', mot, 0.99, (100, 820)), motc.inputs[1]); L.new(math('MULTIPLY', mot, 0.985, (100, 880)), motc.inputs[2])
+    c1 = node(nt, 'ShaderNodeMix', (400, 450)); c1.data_type = 'RGBA'; c1.blend_type = 'MULTIPLY'; c1.inputs['Factor'].default_value = 1.0
+    L.new(scm.outputs['Result'], c1.inputs['A']); L.new(motc.outputs[0], c1.inputs['B'])
+    v_fol = vor(2300.0, (-200, 1000))
+    fol = mrange(v_fol.outputs['Distance'], 0.0, 0.16, 1.0, 0.0, (0, 1000))
+    beard = math('MULTIPLY_ADD', fol, 0.35, (150, 1000)); beard.node.inputs[2].default_value = 0.15   # base shadow + dots
+    beard = math('MULTIPLY', beard, dsep.outputs['Blue'], (300, 1000))
+    c2 = node(nt, 'ShaderNodeMix', (550, 450)); c2.data_type = 'RGBA'; c2.blend_type = 'MULTIPLY'
+    c2.inputs['B'].default_value = (0.55, 0.53, 0.56, 1)                                 # a cool shadow under the skin
+    L.new(beard, c2.inputs['Factor']); L.new(c1.outputs['Result'], c2.inputs['A'])
+    v_mole = vor(55.0, (-200, 1250))
+    mole_d = mrange(v_mole.outputs['Distance'], 0.0, 0.045, 1.0, 0.0, (0, 1250))
+    rare = mrange(node_sep_r(nt, L, v_mole.outputs['Color']), 0.90, 0.93, 0.0, 1.0, (0, 1350))
+    mole = math('MULTIPLY', mole_d, rare, (150, 1250))
+    mole = math('MULTIPLY', mole, 1.5, (250, 1250), clamp=True)
+    away = math('MULTIPLY_ADD', dsep.outputs['Green'], -4.0, (300, 1300), clamp=True); away.node.inputs[2].default_value = 1.0
+    mole = math('MULTIPLY', mole, away, (350, 1250))
+    c3 = node(nt, 'ShaderNodeMix', (700, 450)); c3.data_type = 'RGBA'
+    c3.inputs['B'].default_value = (0.11, 0.065, 0.048, 1)
+    L.new(mole, c3.inputs['Factor']); L.new(c2.outputs['Result'], c3.inputs['A'])
+    L.new(c3.outputs['Result'], b.inputs['Base Color'])
+    # roughness a little higher in the pores
+    rr = math('MULTIPLY_ADD', pit, 0.06, (900, -300)); L.new(rs.outputs[0], rr.node.inputs[2])
+    # under the hair the scalp is matte and dim: no skin sheen showing through the strands
+    rsc = node(nt, 'ShaderNodeMix', (1000, -300)); rsc.data_type = 'FLOAT'
+    L.new(sca.outputs['Fac'], rsc.inputs['Factor']); L.new(rr, rsc.inputs['A'])
+    rsc.inputs['B'].default_value = 0.8
+    L.new(rsc.outputs['Result'], b.inputs['Roughness'])
+    ssc = node(nt, 'ShaderNodeMix', (1000, -450)); ssc.data_type = 'FLOAT'
+    L.new(sca.outputs['Fac'], ssc.inputs['Factor']); ssc.inputs['A'].default_value = 0.35; ssc.inputs['B'].default_value = 0.08
+    L.new(ssc.outputs['Result'], b.inputs['Specular IOR Level'])
     return m
 
 
@@ -328,7 +425,7 @@ def hair_material(name, melanin=0.92, rough=0.32):
     h = N.new('ShaderNodeBsdfHairPrincipled')
     h.parametrization = 'MELANIN'
     h.inputs['Melanin'].default_value = melanin
-    h.inputs['Melanin Redness'].default_value = 0.05          # black hair: little red in transmission
+    h.inputs["Melanin Redness"].default_value = 0.02          # black hair: little red in transmission
     h.inputs['Roughness'].default_value = rough
     h.inputs['Radial Roughness'].default_value = 0.35
     h.inputs['Random Color'].default_value = 0.12
@@ -440,7 +537,9 @@ def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     for root, nr in zip(roots, nrms):
         x, y, z = root
         a = np.arctan2(x, -y)
-        top = z > 1.684 or nr[2] > 0.55
+        # the small side of the part (his left, above the temple) is long hair combed down toward the ear,
+        # not the short side hair; otherwise nothing covers it and the skin shows through
+        top = z > 1.684 or nr[2] > 0.55 or (x > part_x and z > 1.650 and y < 0.03)
         if top:
             # away from the part: the larger side (his right) goes across and back, the small side down to his left
             side = np.sign(x - part_x) or 1
