@@ -13,14 +13,10 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import anatomy as A  # noqa: E402
+import face as F  # noqa: E402
 from lib import activate, collection, log  # noqa: E402
 from sdf import ellipsoid, rot  # noqa: E402
 
-argv = sys.argv[sys.argv.index('--') + 1:]
-IN, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1])
-bpy.ops.wm.open_mainfile(filepath=IN)
-body = bpy.data.objects['Body']
-root = bpy.data.collections['ChenLiang']
 rng = np.random.default_rng(1925)
 
 
@@ -42,7 +38,7 @@ def write_masks(ob):
     red = np.zeros(len(P))
     for s in (1, -1):
         red += 0.55 * gauss(P, (s * 0.043, -0.076, 1.583), 0.016)                     # cheeks
-        red += 0.5 * smooth01(-A.ear(P, s), -0.004, 0.0)                              # ears
+        red += 0.5 * smooth01(-F.ear(P, s), -0.004, 0.0)                              # ears
         tag = 'L' if s > 0 else 'R'
         red += 0.35 * gauss(P, A.J[f'elbow_{tag}'] + (0, 0.03, 0), 0.02)              # elbows
         red += 0.3 * gauss(P, A.J[f'knee_{tag}'] + (0, -0.04, 0), 0.03)               # knees
@@ -52,19 +48,31 @@ def write_masks(ob):
         red += 0.25 * gauss(P, A.J[f'ball_{tag}'], 0.04)                              # toes
     red += 0.6 * gauss(P, (0, -0.1, 1.583), 0.008)                                    # nose tip
     red += 0.25 * gauss(P, (0, -0.095, 1.592), 0.02)                                  # around the nose
-    lips = np.minimum(ellipsoid(P, (0, -0.0968, 1.5548), (0.0232, 0.0036, 0.0041), rot(rx=-0.3)),
-                      ellipsoid(P, (0, -0.0950, 1.5463), (0.0208, 0.0042, 0.0050), rot(rx=0.3)))
-    lip = smooth01(-lips, -0.0009, 0.0006) * (P[:, 1] < -0.088)
+    x, z = P[:, 0], P[:, 2]
+    ax = np.abs(x); w = 0.0236
+    mz = 0.5 * (F.ASYM[1]['mouth'] + F.ASYM[-1]['mouth'])
+    zc = 1.5540 + mz + 0.0005 * (ax / w) ** 2
+    zb = 1.5582 + mz + 0.0005 * np.exp(-((ax - 0.0046) / 0.0028) ** 2) - 0.0045 * F.ss(ax, 0.006, w) ** 1.3
+    zl = 1.5462 + mz + (zc - (1.5462 + mz)) * F.ss(ax, 0.004, w) ** 1.6
+    lip = F.ss(z, zl - 0.0005, zl + 0.0005) * F.ss(z, zb + 0.0005, zb - 0.0005)
+    lip *= (1 - F.ss(ax, w - 0.001, w + 0.0005)) * (P[:, 1] < -0.075)
     dark = np.zeros(len(P))
     for s in (1, -1):
-        E = A.eye_center(s)
+        E = F.eye_center(s)
         dark += 0.6 * gauss(P, E + (s * -0.004, -0.008, -0.006), 0.009)              # under the eye
         dark += 0.35 * gauss(P, E + (0, -0.008, 0.008), 0.008)                         # upper lid
+    # scalp under the hair: darker skin, so thin places in the black hair read as shadowed roots, not
+    # a bright pink patch (same hairline as scalp_hair)
+    ang = np.arctan2(x, -P[:, 1])
+    hl = np.interp(np.abs(ang), [0, .55, .95, 1.25, 1.55, 2.0, np.pi], [1.685, 1.689, 1.670, 1.620, 1.640, 1.585, 1.565])
+    scalp = smooth01(z - hl, 0.0, 0.006) * (np.hypot(x, P[:, 1] - 0.01) < 0.11) * (z > 1.45)
     stubble = (0.5 * gauss(P, (0, -0.1, 1.562), 0.012) + 0.45 * gauss(P, (0, -0.09, 1.515), 0.02)) * (1 - lip)
     oily = 0.7 * gauss(P, (0, -0.09, 1.655), 0.03) + 0.8 * gauss(P, (0, -0.1, 1.59), 0.015)
-    attr = me.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT')
+    attr = me.color_attributes.get('tint') or me.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT')
     col = np.stack([np.clip(red, 0, 1), np.clip(lip, 0, 1), np.clip(dark + 0.4 * stubble, 0, 1), np.clip(oily, 0, 1)], 1)
     attr.data.foreach_set('color', col.ravel())
+    sc = me.color_attributes.get('scalp') or me.color_attributes.new('scalp', 'FLOAT_COLOR', 'POINT')
+    sc.data.foreach_set('color', np.repeat(np.clip(scalp, 0, 1)[:, None], 4, 1).ravel())
     log('masks written')
 
 
@@ -92,7 +100,7 @@ def skin_material():
     L.new(attr.outputs['Color'], sep.inputs['Color'])
     # tone: a warm light-medium base, broken up at three scales so it never reads as one flat colour
     base = node(nt, 'ShaderNodeRGB', (-700, 300))
-    base.outputs[0].default_value = (0.58, 0.385, 0.285, 1)
+    base.outputs[0].default_value = (0.34, 0.215, 0.15, 1)
     n_big = node(nt, 'ShaderNodeTexNoise', (-1100, 400), Scale=9.0, Detail=3.0, Roughness=0.5)
     n_mid = node(nt, 'ShaderNodeTexNoise', (-1100, 150), Scale=140.0, Detail=6.0, Roughness=0.6)
     for n_ in (n_big, n_mid):
@@ -112,30 +120,35 @@ def skin_material():
     L.new(comb.outputs[0], tone.inputs['B'])
     # regions: flush (cheeks, nose, ears, knuckles), lips, darker lids and a faint shadow of stubble
     flush = node(nt, 'ShaderNodeMix', (-250, 300)); flush.data_type = 'RGBA'
-    flush.inputs['B'].default_value = (0.62, 0.27, 0.22, 1)
+    flush.inputs['B'].default_value = (0.38, 0.17, 0.135, 1)
     fm = node(nt, 'ShaderNodeMath', (-450, 100), Value=0.42); fm.operation = 'MULTIPLY'; fm.inputs[1].default_value = 0.42
     L.new(sep.outputs['Red'], fm.inputs[0]); L.new(fm.outputs[0], flush.inputs['Factor'])
     L.new(tone.outputs['Result'], flush.inputs['A'])
     lipm = node(nt, 'ShaderNodeMix', (-50, 300)); lipm.data_type = 'RGBA'
-    lipm.inputs['B'].default_value = (0.47, 0.205, 0.18, 1)
+    lipm.inputs['B'].default_value = (0.30, 0.17, 0.14, 1)
     L.new(sep.outputs['Green'], lipm.inputs['Factor']); L.new(flush.outputs['Result'], lipm.inputs['A'])
     darkm = node(nt, 'ShaderNodeMix', (150, 300)); darkm.data_type = 'RGBA'; darkm.blend_type = 'MULTIPLY'
     darkm.inputs['B'].default_value = (0.78, 0.72, 0.74, 1)
     L.new(sep.outputs['Blue'], darkm.inputs['Factor']); L.new(lipm.outputs['Result'], darkm.inputs['A'])
-    L.new(darkm.outputs['Result'], b.inputs['Base Color'])
+    # scalp under the hair: much darker (root shadow), so thin places read dark, not as a pink patch
+    sca = node(nt, 'ShaderNodeAttribute', (-200, 450)); sca.attribute_name = 'scalp'
+    scm = node(nt, 'ShaderNodeMix', (300, 300)); scm.data_type = 'RGBA'; scm.blend_type = 'MULTIPLY'
+    scm.inputs['B'].default_value = (0.30, 0.26, 0.25, 1)
+    L.new(sca.outputs['Fac'], scm.inputs['Factor']); L.new(darkm.outputs['Result'], scm.inputs['A'])
+    L.new(scm.outputs['Result'], b.inputs['Base Color'])
     # subsurface: real-scale skin (a few millimetres of red scatter)
-    b.inputs['Subsurface Weight'].default_value = 1.0
+    b.inputs['Subsurface Weight'].default_value = 0.32
     b.inputs['Subsurface Radius'].default_value = (1.0, 0.42, 0.24)
     b.inputs['Subsurface Scale'].default_value = 0.0032
     b.subsurface_method = 'RANDOM_WALK_SKIN'
     if 'Subsurface IOR' in b.inputs:
         b.inputs['Subsurface IOR'].default_value = 1.4
-    b.inputs['Specular IOR Level'].default_value = 0.5
+    b.inputs['Specular IOR Level'].default_value = 0.35
     # roughness: drier in general, a little oilier on the T-zone, smoother on the lips
-    rmix = node(nt, 'ShaderNodeMapRange', (300, -300), **{'To Min': 0.5, 'To Max': 0.36})
+    rmix = node(nt, 'ShaderNodeMapRange', (300, -300), **{'To Min': 0.56, 'To Max': 0.46})
     L.new(attr.outputs['Alpha'], rmix.inputs['Value'])
     rl = node(nt, 'ShaderNodeMix', (500, -300)); rl.data_type = 'FLOAT'
-    rl.inputs['B'].default_value = 0.33
+    rl.inputs['B'].default_value = 0.48
     L.new(sep.outputs['Green'], rl.inputs['Factor']); L.new(rmix.outputs['Result'], rl.inputs['A'])
     rn = node(nt, 'ShaderNodeMath', (700, -300)); rn.operation = 'MULTIPLY_ADD'
     L.new(n_mid.outputs['Fac'], rn.inputs[0]); rn.inputs[1].default_value = 0.12; L.new(rl.outputs['Result'], rn.inputs[2])
@@ -173,7 +186,7 @@ def eye_material(name):
     L.new(sep.outputs['X'], xz.inputs['X']); L.new(sep.outputs['Z'], xz.inputs['Y'])
     rho = node(nt, 'ShaderNodeVectorMath', (-800, 100)); rho.operation = 'LENGTH'
     L.new(xz.outputs[0], rho.inputs[0])
-    rr = node(nt, 'ShaderNodeMath', (-600, 100)); rr.operation = 'DIVIDE'; rr.inputs[1].default_value = A.EYE_R
+    rr = node(nt, 'ShaderNodeMath', (-600, 100)); rr.operation = 'DIVIDE'; rr.inputs[1].default_value = F.EYE_R
     L.new(rho.outputs['Value'], rr.inputs[0])
     front = node(nt, 'ShaderNodeMath', (-800, -150)); front.operation = 'LESS_THAN'; front.inputs[1].default_value = 0.0
     L.new(sep.outputs['Y'], front.inputs[0])
@@ -203,7 +216,7 @@ def eye_material(name):
     vein = node(nt, 'ShaderNodeTexNoise', (-400, -350), Scale=40.0, Detail=12.0, Roughness=0.7)
     L.new(tc.outputs['Object'], vein.inputs['Vector'])
     scl = node(nt, 'ShaderNodeMix', (0, -300)); scl.data_type = 'RGBA'
-    scl.inputs['A'].default_value = (0.78, 0.74, 0.70, 1)
+    scl.inputs['A'].default_value = (0.55, 0.51, 0.46, 1)
     scl.inputs['B'].default_value = (0.70, 0.45, 0.42, 1)
     vm = node(nt, 'ShaderNodeMath', (-200, -300)); vm.operation = 'MULTIPLY'
     vr = node(nt, 'ShaderNodeMapRange', (-300, -450), **{'From Min': 0.5, 'From Max': 1.0, 'To Min': 0.0, 'To Max': 0.6})
@@ -246,9 +259,9 @@ def make_eyes(coll):
     out = []
     for s in (1, -1):
         tag = 'L' if s > 0 else 'R'
-        c = A.eye_center(s)
+        c = F.eye_center(s)
         me = bpy.data.meshes.new(f'Eye_{tag}')
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=A.EYE_R, location=(0, 0, 0))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=F.EYE_R, location=(0, 0, 0))
         e = bpy.context.active_object
         e.name = f'Eye_{tag}'
         e.rotation_euler = (np.pi / 2, 0, 0)  # poles on the optical axis, so the iris rings are round
@@ -315,7 +328,7 @@ def hair_material(name, melanin=0.92, rough=0.32):
     h = N.new('ShaderNodeBsdfHairPrincipled')
     h.parametrization = 'MELANIN'
     h.inputs['Melanin'].default_value = melanin
-    h.inputs['Melanin Redness'].default_value = 0.12
+    h.inputs['Melanin Redness'].default_value = 0.05          # black hair: little red in transmission
     h.inputs['Roughness'].default_value = rough
     h.inputs['Radial Roughness'].default_value = 0.35
     h.inputs['Random Color'].default_value = 0.12
@@ -350,12 +363,12 @@ def tangent_walk(bvh, root, n0, direction, length, k, lift, droop=0.0, jitter=0.
 def brows(bvh, coll, mat):
     strands = []
     for s in (1, -1):
-        a = A.ASYM[s]
-        for _ in range(1300):
+        a = F.ASYM[s]
+        for _ in range(700):
             t = rng.random() ** 0.9                                   # 0 medial -> 1 lateral
             x = s * (0.0115 + 0.039 * t)
-            zc = 1.6365 + a['brow_z'] + 0.0055 * np.sin(np.pi * min(t * 1.15, 1)) - 0.0035 * t
-            half = 0.0042 * (1 - t) + 0.0018
+            zc = 1.6270 + a['brow'] + 0.0030 * np.exp(-((abs(x) - 0.030) / 0.022) ** 2) - 0.0015 * t
+            half = 0.0014 * (1 - t) + 0.0012
             z = zc + rng.uniform(-half, half)
             y = -0.1
             loc, n, _, _ = bvh.ray_cast(Vector((x, y, z)), Vector((0, 1, 0)))
@@ -363,28 +376,32 @@ def brows(bvh, coll, mat):
                 continue
             root, n = np.array(loc), np.array(n)
             # medial hairs stand up and out; the rest lie outward, the lower ones a little down
-            up = 0.9 * (1 - t) ** 2
+            up = 0.35 * (1 - t) ** 2
             dirv = np.array([s * (1 - 0.5 * up), 0, up - 0.25 * t + 0.4 * (z - zc) / half * 0.3])
-            length = rng.uniform(0.0055, 0.0095) * (1.1 - 0.35 * t)
+            length = rng.uniform(0.0035, 0.0060) * (1.0 - 0.25 * t)
             strands.append(tangent_walk(bvh, root, n, dirv, length, 5, lambda q: 0.06 + 0.12 * q, jitter=0.08))
-    return build_curves('Brows', strands, 0.000055, 0.000012, coll, mat)
+    return build_curves('Brows', strands, 0.000038, 0.000008, coll, mat)
 
 
 def lashes(coll, mat):
     strands = []
     for s in (1, -1):
-        E = A.eye_center(s)
-        for upper, count, ln in ((True, 80, 0.0072), (False, 34, 0.0042)):
+        E = F.eye_center(s)
+        for upper, count, ln in ((True, 64, 0.0038), (False, 26, 0.0020)):
             for i in range(count):
                 u = (i + rng.random()) / count * 1.9 - 0.95                # across the lid, -1 medial .. 1 lateral
-                w = 0.0136
-                base = 1 - u * u
-                zc = 0.0016 * u + 0.0004
-                z = zc + (0.0055 * np.power(max(base, 0), 0.75) if upper else -0.0035 * base)
-                x = u * w
-                r = A.EYE_R + 0.0012
-                yb = -np.sqrt(max(r * r - x * x - z * z, 1e-8))
-                root = E + np.array([s * (x + 0.0004), yb, z + 0.0004])
+                u *= 0.86
+                ap = F.APERTURE
+                base = max(1 - u * u, 0)
+                medial = F.ss(-u, 0.45, 0.98)
+                z = ap['tilt'] * u + (ap['up'] * base ** 0.7 * (1 - 0.5 * medial) if upper else -ap['lo'] * base)
+                x = E[0] + s * u * ap['w']
+                zz = E[2] + z
+                pp = np.array([[x, -0.1, zz]])
+                _, yf, _ = F.loft(pp)
+                yy = F.face_target(np.array([x]), np.array([zz]), yf)[0]
+                root = np.array([x, yy - 0.0001, zz])
+                x = u * ap['w']
                 out = np.array([s * x * 0.4, -1.0, (1.0 if upper else -0.7)])  # forward, then curling up (or down)
                 L_ = ln * (0.55 + 0.45 * base) * rng.uniform(0.8, 1.1)
                 pts = [root]
@@ -395,7 +412,7 @@ def lashes(coll, mat):
                     dk /= np.linalg.norm(dk)
                     pts.append(pts[-1] + dk * L_ / 4)
                 strands.append(np.array(pts))
-    return build_curves('Lashes', strands, 0.00005, 0.000012, coll, mat)
+    return build_curves('Lashes', strands, 0.000025, 0.000004, coll, mat)
 
 
 def scalp_hair(body_ob, bvh, coll, mat, n=55000):
@@ -407,14 +424,13 @@ def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     # scalp mask: above a hairline that runs across the forehead, round the temples, over the ears, to the nape
     x, y, z = V.T
     ang = np.arctan2(x, -y)                                     # 0 front, +-pi back
-    hairline = (1.698 - 0.012 * np.clip(np.abs(ang) / 0.7, 0, 1) ** 2            # forehead with slight temple recession
-                - 0.072 * smooth01(np.abs(ang), 0.75, 1.25)                     # sideburns down in front of the ear
-                + 0.03 * smooth01(np.abs(ang), 1.25, 1.55)                      # up over the ear
-                - 0.075 * smooth01(np.abs(ang), 1.6, 2.4))                       # down to the nape
+    hairline = np.interp(np.abs(ang), [0, .55, .95, 1.25, 1.55, 2.0, np.pi],
+                         [1.685, 1.689, 1.670, 1.620, 1.640, 1.585, 1.565])
+    hairline += 0.0008 * np.sin(17 * ang + 0.7) + 0.0005 * np.sin(41 * ang - 0.9)
     head = (V[:, 2] > 1.45) & (np.hypot(x, y - 0.01) < 0.11)
     ear_gap = np.zeros(len(V), bool)
     for s in (1, -1):
-        ear_gap |= A.ear(V, s) < 0.006
+        ear_gap |= F.ear(V, s) < 0.006
     cand = np.where(head & (z > hairline) & ~ear_gap)[0]
     pick = rng.choice(cand, size=min(n, len(cand) * 8), replace=True)
     P = V[pick] + rng.normal(0, 0.0015, (len(pick), 3))
@@ -424,18 +440,26 @@ def scalp_hair(body_ob, bvh, coll, mat, n=55000):
     for root, nr in zip(roots, nrms):
         x, y, z = root
         a = np.arctan2(x, -y)
-        top = z > 1.655
+        top = z > 1.684 or nr[2] > 0.55
         if top:
             # away from the part: the larger side (his right) goes across and back, the small side down to his left
             side = np.sign(x - part_x) or 1
             dirv = np.array([0.55 * side, 0.75, -0.15]) if side < 0 else np.array([0.8, 0.25, -0.35])
+            # the part runs only from the front hairline back to the crown; behind the crown everything is
+            # combed back and down, so the part does not open a line of scalp down the back of the head
+            back = float(np.clip((y + 0.005) / 0.04, 0, 1)); back = back * back * (3 - 2 * back)
+            dirv = (1 - back) * dirv + back * np.array([-0.10 * np.tanh(x / 0.03), 1.0, -0.55])
             length = rng.uniform(0.042, 0.062) * (1.0 if z > 1.69 else 0.8)
-            lift = lambda q: 0.09 + 0.16 * np.sin(np.pi * q * 0.8)      # volume off the scalp on top
+            lift = lambda q: 0.015 + 0.08 * np.sin(np.pi * q)      # volume off the scalp on top
         else:
-            dirv = np.array([0.15 * np.sign(x), 0.35 if abs(a) > 1.6 else 0.15, -1.0])
+            # sides fall down and a little back; round the back of the head the strands lean in toward the
+            # midline (never apart), so the hair from above covers the nape instead of opening a line of scalp
+            rear = float(np.clip((abs(a) - 1.9) / 0.6, 0, 1))
+            lat = (1 - rear) * 0.15 * np.tanh(x / 0.02) - rear * 0.10 * np.tanh(x / 0.03)
+            dirv = np.array([lat, 0.35 if abs(a) > 1.6 else 0.15, -1.0])
             length = rng.uniform(0.012, 0.02) if z < 1.63 else rng.uniform(0.02, 0.034)
-            lift = lambda q: 0.04 + 0.05 * q
-        strands.append(tangent_walk(bvh, root, nr, dirv, length, 6, lift, droop=0.12, jitter=0.05))
+            lift = lambda q: 0.01 + 0.025 * np.sin(np.pi * q)
+        strands.append(tangent_walk(bvh, root, nr, dirv, length, 10, lift, droop=0.08, jitter=0.025))
     # clumping: pull tips toward a few neighbours' mean, so strands read as hair, not fur
     tips = np.array([s_[-1] for s_ in strands])
     from mathutils.kdtree import KDTree
@@ -449,10 +473,28 @@ def scalp_hair(body_ob, bvh, coll, mat, n=55000):
         c = np.mean([np.array(v[0]) for v in near], axis=0)
         w = np.linspace(0, 0.55, len(s_))[:, None]
         out.append(s_ * (1 - w) + (s_ + (c - s_[-1])) * w)
-    return build_curves('Hair', out, 0.000038, 0.000012, coll, mat)
+    # A short, close-to-scalp underlayer fills the part/crown under the long
+    # combed guides. These are individual native strands, not an opaque cap.
+    for root, nr in zip(roots, nrms):
+        direction = np.array([rng.uniform(-0.5,0.5), 0.6, -0.3])
+        out.append(tangent_walk(bvh, root, nr, direction, rng.uniform(.008,.014), 5,
+                                lambda q: .006 + .010*np.sin(np.pi*q), jitter=.10))
+    return build_curves('Hair', out, 0.000038, 0.000008, coll, mat)
 
 
 def main():
+    global body, root
+    argv = sys.argv[sys.argv.index('--') + 1:]
+    IN, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1])
+    bpy.ops.wm.open_mainfile(filepath=IN)
+    body = bpy.data.objects.get('Body') or bpy.data.objects.get('ChenLiang_HeadClay')
+    if body is None:
+        raise RuntimeError('Expected Body or ChenLiang_HeadClay')
+    root = bpy.data.collections.get('ChenLiang') or bpy.data.collections.get('ChenLiang_Clay')
+    for name in ('Eye_L', 'Eye_R', 'Cornea_L', 'Cornea_R', 'Brows', 'Lashes', 'Hair'):
+        ob = bpy.data.objects.get(name)
+        if ob:
+            bpy.data.objects.remove(ob, do_unlink=True)
     write_masks(body)
     body.data.materials.clear()
     body.data.materials.append(skin_material())
@@ -469,4 +511,5 @@ def main():
     log('saved', OUT)
 
 
-main()
+if __name__ == '__main__':
+    main()

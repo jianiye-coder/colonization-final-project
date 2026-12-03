@@ -179,7 +179,18 @@ def sample_to_vdb(parts, lo, hi, vox, path, band=0.006, block=16, post=None, log
                 i0 = np.array([bi, bj, bk]) * block
                 cpt = lo + (i0 + block / 2) * vox
                 dc = compose(parts, cpt[None], reach)
-                if dc is None or abs(dc[0]) > half * 1.74 + band:
+                if dc is None:
+                    continue
+                # density is positive INSIDE, with negative background outside.
+                # Skipping deep interior blocks leaves outside-valued holes and
+                # Volume to Mesh invents extra internal surfaces. Store inactive
+                # positive tiles for fully interior blocks instead.
+                corner = origin_ijk + i0
+                end = corner + block - 1
+                if dc[0] < -(half * 1.74 + band):
+                    grid.fill(tuple(int(v) for v in corner), tuple(int(v) for v in end), band, active=False)
+                    continue
+                if dc[0] > half * 1.74 + band:
                     continue
                 pts = lo + (i0 + off) * vox
                 d = compose(parts, pts, reach)
@@ -187,7 +198,10 @@ def sample_to_vdb(parts, lo, hi, vox, path, band=0.006, block=16, post=None, log
                     continue
                 if post is not None:
                     d = post(pts, d)
-                if np.abs(d).min() > band:
+                if np.all(d < -band):
+                    grid.fill(tuple(int(v) for v in corner), tuple(int(v) for v in end), band, active=False)
+                    continue
+                if np.all(d > band):
                     continue
                 arr = np.clip(-d, -band, band).astype(np.float32).reshape(block, block, block)
                 grid.copyFromArray(arr, ijk=tuple(int(v) for v in (origin_ijk + i0)), tolerance=0.0)

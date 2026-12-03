@@ -58,10 +58,11 @@ if not bpy.data.objects.get('Backdrop'):
         st.objects.link(o)
         aim(o, target, loc)
         return o
-    area('Key', (-1.6, -2.0, 2.4), (0, 0, 1.25), 1.6, 230, (1.0, 0.96, 0.91), 'RECTANGLE', 1.2)
-    area('Fill', (2.2, -1.6, 1.5), (0, 0, 1.2), 2.4, 60, (0.93, 0.96, 1.0))
-    area('Rim', (0.9, 1.6, 2.3), (0, 0, 1.4), 0.9, 140, (1.0, 0.98, 0.95))
-    area('Top', (0, 0, 3.4), (0, 0, 1.0), 2.0, 40, (1.0, 1.0, 1.0))
+    area('Key', (-1.6, -2.0, 2.4), (0, 0, 1.25), 1.6, 130, (1.0, 0.96, 0.91), 'RECTANGLE', 1.2)
+    area('Fill', (2.2, -1.6, 1.5), (0, 0, 1.2), 2.4, 40, (0.93, 0.96, 1.0))
+    rim = area('Rim', (0.9, 1.6, 2.3), (0, 0, 1.4), 0.9, 80, (1.0, 0.98, 0.95))
+    rim.data.spread = np.radians(50)          # a rim on the figure, not a wash across the backdrop
+    area('Top', (0, 0, 3.4), (0, 0, 1.0), 2.0, 25, (1.0, 1.0, 1.0))
     # backdrop and lights turn with the camera (a turntable in reverse), so every view is lit and backed alike
     rig = bpy.data.objects.new('StudioRig', None)
     st.objects.link(rig)

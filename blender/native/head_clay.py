@@ -13,7 +13,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import face  # noqa: E402
-from lib import aim, camera, log, mesh_from_sdf, orbit, setup_cycles  # noqa: E402
+from lib import aim, camera, collection, link, log, mesh_from_sdf, orbit, setup_cycles  # noqa: E402
 from sdf import Part  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -22,10 +22,13 @@ VOX = float(argv[1]) / 1000 if len(argv) > 1 else 0.0006
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
-coll = sc.collection
+root = collection('ChenLiang_Clay')
+coll = collection('Head', root)
 
-parts = [Part('head', face.head, (0, -0.005, 1.61), 0.155, 0.0), Part('neck', face.neck, (0, 0.012, 1.505), 0.125, 0.024)]
+parts = [Part('head', face.head, (0, -0.005, 1.61), 0.155, 0.0), Part('neck', face.neck, (0, 0.012, 1.505), 0.125, 0.016)]
 ob = mesh_from_sdf(parts, (-0.1, -0.13, 1.43), (0.1, 0.115, 1.73), VOX, 'Head', OUT, coll, band=0.004)
+ob.name = 'ChenLiang_HeadClay'
+c_eyes = collection('Eyes', root)
 
 clay = bpy.data.materials.new('Clay')
 clay.use_nodes = True
@@ -61,12 +64,16 @@ nt.links.new(mix.outputs['Result'], eb.inputs['Base Color'])
 for s in (1, -1):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=face.EYE_R, location=face.eye_center(s))
     e = bpy.context.active_object
+    e.name = 'Eye_L' if s == 1 else 'Eye_R'
+    link(e, c_eyes)
     bpy.ops.object.shade_smooth()
     e.data.materials.append(eyem)
 
 # neutral grey backdrop and photographic light
+coll = collection('Studio', root)
 bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0.9, 1.4), rotation=(np.pi / 2, 0, 0))
 bd = bpy.context.active_object
+link(bd, coll)
 bm = bpy.data.materials.new('Grey')
 bm.use_nodes = True
 bm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.18, 0.18, 0.18, 1)
@@ -105,7 +112,8 @@ sc.view_settings.look = 'None'
 T = (0, -0.022, 1.598)
 shots = [('ref', -24, 0.95, -0.005, T), ('front', 0, 0.95, 0.0, T), ('45', -45, 0.95, 0.0, T), ('side', -90, 0.95, 0.0, T), ('back', 180, 0.95, 0.0, T),
          ('features', -28, 0.42, 0.0, (0, -0.07, 1.585))]
-for name, yaw, dist, h, t in shots:
+orbit(cam, T, 0, 0.95, 0.0)
+for name, yaw, dist, h, t in ([] if '--no-render' in argv else shots):
     orbit(cam, t, yaw, dist, h)
     rig.rotation_euler.z = np.radians(yaw)
     sc.render.filepath = os.path.join(OUT, f'{name}.png')

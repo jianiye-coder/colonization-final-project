@@ -24,7 +24,15 @@ NOSE_DEV = 0.0005
 
 def eye_center(s):
     a = ASYM[s]
-    return np.array([s * (0.0318 + a['eye_x']), -0.0681, 1.6085 + a['eye_z']])
+    x, z = s * (0.0318 + a['eye_x']), 1.6085 + a['eye_z']
+    # Fit the globe to the current orbital support plane. A fixed Y inherited
+    # from a different skull left the anterior pole buried several millimetres
+    # behind the face, forcing socket-like cuts rather than wrapped eyelids.
+    p = np.array([[x, -0.1, z]])
+    _, front, _ = loft(p)
+    support = front - brows_and_cheeks(p[:, 0], p[:, 2]) - nose(p[:, 0], p[:, 2]) - lips(p[:, 0], p[:, 2])
+    y = float(support[0]) + EYE_R - 0.0020
+    return np.array([x, y, z])
 
 
 # ------------------------------------------------------------------ interpolation
@@ -54,6 +62,59 @@ def pchip(tab, x):
     t2, t3 = t * t, t * t * t
     return ((2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i]
             + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1])
+
+
+def fair_sections(xs, ys, length=0.008):
+    """Fit hand-set sections with a physical curvature penalty, not exact ripples.
+
+    Minimise integral((fit - data)^2 + length^4 * fit_second_derivative^2).
+    Nonuniform-height quadrature keeps the dense crown samples from dominating.
+    End sections stay fixed; the operation changes broad form, never skin detail.
+    """
+    xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+    h = np.diff(xs)
+    weights = np.r_[h[0] / 2, (h[:-1] + h[1:]) / 2, h[-1] / 2]
+    D = np.zeros((len(xs) - 2, len(xs)))
+    for j in range(len(xs) - 2):
+        step = (h[j] + h[j + 1]) / 2
+        D[j, j:j + 3] = (1 / h[j] / step,
+                          -(1 / h[j] + 1 / h[j + 1]) / step,
+                          1 / h[j + 1] / step)
+    system = np.diag(weights) + length ** 4 * D.T @ (weights[1:-1, None] * D)
+    rhs = weights[:, None] * ys
+    fitted = ys.copy()
+    fixed = np.array([0, len(xs) - 1])
+    rhs_inner = rhs[1:-1] - system[1:-1, fixed] @ ys[fixed]
+    fitted[1:-1] = np.linalg.solve(system[1:-1, 1:-1], rhs_inner)
+    return fitted
+
+
+def spline_table(xs, ys):
+    """C2 natural cubic loft: continuous curvature across unevenly spaced sections.
+
+    PCHIP remains appropriate for small features with strict extrema, but its
+    second-derivative jumps make horizontal highlight bands on the broad skull.
+    """
+    xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+    h = np.diff(xs)
+    mat = np.zeros((len(xs), len(xs)))
+    rhs = np.zeros_like(ys)
+    mat[0, 0] = mat[-1, -1] = 1
+    for i in range(1, len(xs) - 1):
+        mat[i, i - 1:i + 2] = (h[i - 1], 2 * (h[i - 1] + h[i]), h[i])
+        rhs[i] = 6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1])
+    return xs, ys, np.linalg.solve(mat, rhs)
+
+
+def spline(tab, x):
+    xs, ys, second = tab
+    x = np.clip(x, xs[0], xs[-1])
+    i = np.clip(np.searchsorted(xs, x) - 1, 0, len(xs) - 2)
+    h = (xs[i + 1] - xs[i])[:, None]
+    a = (xs[i + 1] - x)[:, None] / h
+    b = (x - xs[i])[:, None] / h
+    return (a * ys[i] + b * ys[i + 1]
+            + ((a ** 3 - a) * second[i] + (b ** 3 - b) * second[i + 1]) * h ** 2 / 6)
 
 
 def ss(x, e0, e1):
@@ -87,7 +148,10 @@ LEVELS = np.array(_vault + [
     [1.5065, -0.0805, -0.008, -0.032, 0.0238, 2.2,  2.0],
     [1.5035, -0.0700, -0.030, -0.045, 0.0170, 2.1,  2.0],
 ])[::-1]
-_LOFT = pchip_table(LEVELS[:, 0], LEVELS[:, 1:])
+_FAIRED = LEVELS[:, 1:].copy()
+_FACE_SECTIONS = (LEVELS[:, 0] >= 1.532) & (LEVELS[:, 0] <= 1.671)
+_FAIRED[_FACE_SECTIONS] = fair_sections(LEVELS[_FACE_SECTIONS, 0], LEVELS[_FACE_SECTIONS, 1:], length=0.012)
+_LOFT = spline_table(LEVELS[:, 0], _FAIRED)
 Z0, Z1 = LEVELS[0, 0], LEVELS[-1, 0]
 
 
@@ -95,7 +159,7 @@ def loft(P):
     """Distance to the lofted mass, and per-point parameters for the front surface."""
     z = P[:, 2]
     zc = np.clip(z, Z0, Z1)
-    yf, yb, ym, W, nf, nb = pchip(_LOFT, zc).T
+    yf, yb, ym, W, nf, nb = spline(_LOFT, zc).T
     W = np.maximum(W, 1e-4)
     x, dy = P[:, 0], P[:, 1] - ym
     front = dy < 0
@@ -157,10 +221,10 @@ def lips(x, z):
         h += 0.00014 * np.exp(-((x - cx) / 0.0019) ** 2) * band
     # vermilion: upper and lower lips, a crisp border with a faint white roll above it
     tu = np.clip((z - zc) / np.maximum(zb - zc, 1e-4), 0, 1)
-    h += 0.0018 * env_u * np.sin(np.pi * tu) ** 1.25 * (z > zc) * (z < zb)
+    h += 0.0018 * env_u * np.maximum(np.sin(np.pi * tu), 0) ** 1.25 * (z > zc) * (z < zb)
     h += 0.00025 * np.exp(-((z - zb - 0.0003) / 0.0006) ** 2) * env_u
     tl = np.clip((z - zl) / np.maximum(zc - zl, 1e-4), 0, 1)
-    h += 0.0024 * env_l * np.sin(np.pi * tl) ** 1.15 * (z > zl) * (z < zc)
+    h += 0.0024 * env_l * np.maximum(np.sin(np.pi * tl), 0) ** 1.15 * (z > zl) * (z < zc)
     # the lips meet in a fine line that deepens into the corners
     h -= 0.0010 * np.exp(-((z - zc) / 0.0004) ** 2) * (1 - ss(ax, w - 0.001, w + 0.002))
     for s in (1, -1):
@@ -177,8 +241,12 @@ def brows_and_cheeks(x, z):
     for s in (1, -1):
         a = ASYM[s]
         side = ss(s * x, -0.0015, 0.0015)
-        zb = 1.6362 + a['brow'] + 0.0022 * (ax / 0.045)
-        h += side * 0.0022 * np.exp(-((z - zb) / 0.0052) ** 2) * (0.55 + 0.45 * np.exp(-((ax - 0.025) / 0.018) ** 2)) * ss(ax, 0.064, 0.046)
+        # Two curved supraorbital forms, rather than a constant-height shelf
+        # running across the forehead. The upper transition spreads into the
+        # frontal plane; the shorter lower transition belongs to the orbit.
+        zb = 1.6270 + a['brow'] + 0.0030 * np.exp(-((ax - 0.030) / 0.022) ** 2)
+        spread = 0.0060 + 0.0040 * ss(z - zb, -0.002, 0.004)
+        h += side * 0.0017 * np.exp(-((ax - 0.028) / 0.020) ** 2 - ((z - zb) / spread) ** 2)
         h += side * 0.0016 * a['malar'] * g2(x, z, s * 0.0405, 1.5890, 0.0150, 0.0120)  # malar fullness (lean)
         h += side * 0.0018 * g2(x, z, s * 0.0560, 1.5965, 0.0095, 0.0072)              # zygoma, defined
         h += side * 0.0003 * g2(x, z, s * 0.047, 1.556, 0.012, 0.016)                 # lower cheek
@@ -221,11 +289,15 @@ def eye_surface(x, z, s):
     lat = (w - np.abs(u)) * 0.5                                     # the aperture ends at the canthi
     m = -ka * np.log(np.exp(-(vu - v) / ka) + np.exp(-(v - vl) / ka) + np.exp(-lat / ka))  # > 0 inside the aperture
     mo = np.maximum(-m, 0)
-    upper = v > (vu + vl) * 0.5
+    upper = ss(v - (vu + vl) * 0.5, -0.0010, 0.0010)
     # lid thickness grows monotonically from the margin, so the upper lid is one smooth full surface up to the
     # brow (a single lid, no crease, no puffy band); the lower lid is thinner
-    t = np.where(upper, 0.0011 + 0.0030 * ss(mo, 0.0, 0.0065), 0.0010 + 0.0017 * ss(mo, 0.0, 0.0055))
-    t = t + upper * 0.0004 * ss(mo, 0.0, 0.0012) * (1 - ss(mo, 0.0012, 0.003))   # the lash line, a little proud
+    # The lower lid is a thin lamella; making it thicken like the upper lid
+    # pushes out a half-moon pad once the globe is properly registered.
+    lower_t = 0.00065 + 0.0004 * ss(mo, 0.0, 0.0040)
+    upper_t = 0.00090 + 0.0010 * ss(mo, 0.0, 0.0065)
+    t = lower_t * (1 - upper) + upper_t * upper
+    t = t + upper * 0.00015 * ss(mo, 0.0, 0.0012) * (1 - ss(mo, 0.0012, 0.003))   # the lash line, a little proud
     y_lid = y_eye - t
     y_in = y_eye + 0.0008
     re = np.sqrt((u / (w + 0.0015)) ** 2 + ((v - 0.0005) / 0.0112) ** 2)
@@ -233,6 +305,11 @@ def eye_surface(x, z, s):
     # caruncle: a little pink mound inside the medial corner
     y_in = y_in - 0.0016 * np.exp(-((q + 0.9) / 0.07) ** 2 - (v / 0.0011) ** 2)
     k = ss(m, -0.00035, 0.00025)                                     # the rounded lid margin
+    # Close the canthi before the opening leaves the actual eyeball silhouette.
+    # Only constrain the cut, not the outer orbital blend; constraining both
+    # previously carved deep creases around the corners.
+    projected_margin = (R * R - rho2) / (2 * R)
+    k *= ss(projected_margin, -0.0001, 0.0007)
     y_t = y_lid * (1 - k) + y_in * k
     return y_t, near, k
 
@@ -241,7 +318,13 @@ def eye_blend(Y, x, z, s):
     yt, near, k = eye_surface(x, z, s)
     # inside the aperture the eye always wins; on the lids the eye-following surface fades into the face
     w = np.maximum(near, k)
-    return Y * (1 - w) + yt * w
+    # The globe determines the lid margin, not a recessed spherical socket
+    # extending across the whole orbital patch. Outside the fissure, blend
+    # against the existing brow/cheek support envelope instead of pulling
+    # that tissue backwards toward the eyeball's equator.
+    delta = yt - Y
+    forward = 0.5 * (delta - np.sqrt(delta * delta + 0.0006 ** 2))
+    return Y + w * ((1 - k) * forward + k * delta)
 
 
 def face_target(x, z, y_front):
@@ -283,7 +366,8 @@ def ear(P, s):
 
 
 def neck(P):
-    d = limb(P, (0, 0.018, 1.552), (0, 0.004, 1.428), 0.0535, 0.0605, flat=(1.12, 1.0), up=(0, 1, 0))
+    # a neck narrower than the jaw (about 11 cm across), so the jaw line reads from the front and side
+    d = limb(P, (0, 0.018, 1.552), (0, 0.004, 1.428), 0.0490, 0.0565, flat=(1.08, 1.0), up=(0, 1, 0))
     d = smin(d, ellipsoid(P, (0, -0.0395, 1.478), (0.0072, 0.0062, 0.0105)), 0.009)          # larynx
     for s in (1, -1):
         d = smin(d, capsule(P, (s * 0.05, 0.026, 1.556), (s * 0.016, -0.044, 1.426), 0.005), 0.02)

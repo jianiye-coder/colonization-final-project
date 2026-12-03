@@ -19,15 +19,7 @@ sys.path.insert(0, HERE)
 import anatomy as A  # noqa: E402
 from lib import activate, collection, log  # noqa: E402
 
-argv = sys.argv[sys.argv.index('--') + 1:]
-IN, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1])
 POSE_F, END_F = 30, 52
-bpy.ops.wm.open_mainfile(filepath=IN)
-sc = bpy.context.scene
-body = bpy.data.objects['Body']
-arm = bpy.data.objects['Armature']
-root = bpy.data.collections['ChenLiang']
-c_cloth = collection('Clothes', root)
 J = A.J
 
 
@@ -131,11 +123,11 @@ def collar(tunic):
     """A stand collar: a band around the base of the neck, open a finger's width at the front."""
     bm = bmesh.new()
     rings = []
-    for k, (z, grow) in enumerate(((1.446, 0.0), (1.468, -0.002), (1.488, -0.0035))):
+    for k, (z, grow) in enumerate(((1.446, 0.010), (1.468, 0.002), (1.488, -0.0035))):
         ring = []
         for i in range(56):
             a = np.radians(8 + i * (344 / 55))                         # gap at the front (angle 0 = front)
-            rx, ry = 0.0575 + grow, 0.053 + grow
+            rx, ry = 0.064 + grow, 0.0595 + grow                    # neck + ~5 mm ease
             x, y = np.sin(a) * rx, -np.cos(a) * ry + 0.006
             ring.append(bm.verts.new((x, y, z)))
         rings.append(ring)
@@ -159,11 +151,13 @@ def transfer_weights(ob):
     dt.use_vert_data = True
     dt.data_types_verts = {'VGROUP_WEIGHTS'}
     dt.vert_mapping = 'POLYINTERP_NEAREST'
+    bpy.ops.object.modifier_move_to_index(modifier=dt.name, index=0)
     bpy.ops.object.datalayout_transfer(modifier='weights')
     bpy.ops.object.modifier_apply(modifier='weights')
     am = ob.modifiers.new('Armature', 'ARMATURE')
     am.object = arm
     am.use_deform_preserve_volume = True
+    bpy.ops.object.modifier_move_to_index(modifier=am.name, index=0)
     ob.parent = arm
 
 
@@ -202,9 +196,9 @@ def wool_material():
     b = N['Principled BSDF']
     b.inputs['Base Color'].default_value = (0.019, 0.021, 0.030, 1)
     b.inputs['Roughness'].default_value = 0.82
-    b.inputs['Sheen Weight'].default_value = 0.6
+    b.inputs['Sheen Weight'].default_value = 0.18
     b.inputs['Sheen Roughness'].default_value = 0.4
-    b.inputs['Sheen Tint'].default_value = (0.55, 0.58, 0.68, 1)
+    b.inputs['Sheen Tint'].default_value = (0.10, 0.11, 0.14, 1)
     tc = N.new('ShaderNodeTexCoord')
     # twill: fine diagonal ribs, plus fibre noise
     mp = N.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, math.radians(45))
@@ -222,7 +216,7 @@ def wool_material():
     big = N.new('ShaderNodeTexNoise'); big.inputs['Scale'].default_value = 6
     L.new(tc.outputs['Object'], big.inputs['Vector'])
     cm = N.new('ShaderNodeMix'); cm.data_type = 'RGBA'
-    cm.inputs['A'].default_value = (0.017, 0.019, 0.027, 1); cm.inputs['B'].default_value = (0.03, 0.031, 0.038, 1)
+    cm.inputs['A'].default_value = (0.006, 0.008, 0.012, 1); cm.inputs['B'].default_value = (0.012, 0.014, 0.020, 1)
     L.new(big.outputs['Fac'], cm.inputs['Factor']); L.new(cm.outputs['Result'], b.inputs['Base Color'])
     return m
 
@@ -291,6 +285,15 @@ def shoes():
 
 
 def main():
+    global sc, body, arm, root, c_cloth
+    argv = sys.argv[sys.argv.index('--') + 1:]
+    IN, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1])
+    bpy.ops.wm.open_mainfile(filepath=IN)
+    sc = bpy.context.scene
+    body = bpy.data.objects['Body']
+    arm = bpy.data.objects['Armature']
+    root = bpy.data.collections['ChenLiang']
+    c_cloth = collection('Clothes', root)
     key_pose()
     sc.frame_set(1)
     bpy.context.view_layer.update()
@@ -349,4 +352,5 @@ def main():
     log('saved', OUT)
 
 
-main()
+if __name__ == '__main__':
+    main()
