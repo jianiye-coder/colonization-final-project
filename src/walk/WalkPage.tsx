@@ -171,6 +171,14 @@ export default function WalkPage() {
     localStorage.setItem(STORY_KEY, JSON.stringify({ as: AS, noon: story.noon, act: story.act, bhag: story.bhag, lyle: { noon: story.lyle.noon, ask: story.lyle.ask, wrote: story.lyle.wrote } }))
     murmur(0, 2); go('photo'); setPhoto(true)
   }, [go])
+  /** Pause screen: leave the street now. Whatever is under way stops; the day ends the way every day does, with the
+   * photograph and the names of the dead, then the record (choices not yet made take the record page's defaults). */
+  const endDay = useCallback(() => {
+    for (const id of timers.current.splice(0)) clearTimeout(id)
+    stopVoice(); setCue(null); setBeatId(null); setLine(0); setGateLeft(0); setCard(false); setGrey(false); setBlack(null)
+    chen.talking = false
+    toPhoto()
+  }, [toPhoto])
   const finish = useCallback(() => { // carry / stay: the street greys out, then the photograph
     setGrey(true)
     later(() => fadeThen(1200, () => { setGrey(false); toPhoto() }), 3500)
@@ -254,8 +262,8 @@ export default function WalkPage() {
   }, [card, startAfternoon])
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    ;(window as unknown as Record<string, unknown>).__story = { story, startPull, startAfternoon, go, choose: (k: string) => choose(k), advance: () => advance(), beat: () => beatId, line: () => line }
-  }, [startPull, startAfternoon, go, choose, advance, beatId, line])
+    ;(window as unknown as Record<string, unknown>).__story = { story, startPull, startAfternoon, go, end: endDay, choose: (k: string) => choose(k), advance: () => advance(), beat: () => beatId, line: () => line }
+  }, [startPull, startAfternoon, go, endDay, choose, advance, beatId, line])
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -357,6 +365,7 @@ export default function WalkPage() {
         <div className={`walk__intro${entered ? ' is-paused' : ''}`}>
           <b>{entered ? 'Paused' : `You see Nanking Road through ${WHO.name}’s eyes`}</b>
           <span className="walk__click">{entered ? 'Click to go back into the street' : 'Click anywhere to step into the street'}</span>
+          {entered && <button className="walk__end" onClick={endDay}>End the day here →</button>}
         </div>
       )}
       {!intro && (

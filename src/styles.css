@@ -261,6 +261,8 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__intro { gap: 0.5rem; padding: 1.1rem 1.5rem 1.2rem; max-width: 27rem; top: 54%; }
 .walk__intro.is-paused b { font-size: 1.15rem; }
 .walk__click { font: 600 0.78rem var(--mono) !important; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rust) !important; }
+.walk__end { pointer-events: auto; justify-self: center; margin-top: 0.5rem; padding: 0.15rem 0; background: none; border: 0; border-bottom: 1px solid var(--ink-3); font: 0.72rem var(--mono); letter-spacing: 0.06em; color: var(--ink-2); cursor: pointer; }
+.walk__end:hover { color: var(--ink); border-color: var(--ink); }
 .walk__keys { position: absolute; left: 1.1rem; bottom: 1.1rem; padding: 0.6rem 0.85rem 0.65rem; background: rgba(246, 238, 216, 0.82); border-left: 3px solid var(--ink-3); pointer-events: none; transition: opacity .3s ease; }
 .walk__keys.is-hidden { opacity: 0; } /* out of the way while a line or a choice is on screen */
 .walk__keys dl { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.8rem; margin: 0; font-size: 0.82rem; line-height: 1.5; }

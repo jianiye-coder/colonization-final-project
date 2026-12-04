@@ -190,7 +190,7 @@ npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'�
 ### 5.2 第一人称部分（`src/walk/`）
 | 文件 | 作用 |
 |---|---|
-| `WalkPage.tsx` | 页面总控：Canvas、字幕和选项、各种覆盖层（开场、目标面板、操作说明框、新手引导、招牌翻译、Bhag 的声明、Lyle 的传单和信、下午卡片、黑场、街道变灰、Aftermath）、计时器 `later()`、开发钩子。`BEATS` 把所有剧情节点合在一起；`beatOf()` 生成随选择变化的节点。 |
+| `WalkPage.tsx` | 页面总控：Canvas、字幕和选项、各种覆盖层（开场、目标面板、操作说明框、新手引导、招牌翻译、Bhag 的声明、Lyle 的传单和信、下午卡片、黑场、街道变灰、Aftermath）、计时器 `later()`、开发钩子。`BEATS` 把所有剧情节点合在一起；`beatOf()` 生成随选择变化的节点。暂停画面（Esc）有 "End the day here →"：`endDay()` 清掉计时器、字幕和配音，存下已做的选择，进入照片和死难者名单，再到 `#/record`（没做的选择用结尾页的默认值）；开发时 `__story.end()`。 |
 | `day.ts` | 共用的 `story` 状态机，加上周德生的剧本和关键坐标 |
 | `bhag.ts` / `lyle.ts` | Bhag 和 Lyle 的剧本 |
 | `scene.ts` | 每帧共享的状态（`fp`、`chen`、`crowd`）、街道边界、周德生雇车那段对话 `SCRIPT` |
