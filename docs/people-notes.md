@@ -96,6 +96,9 @@ Two variants built after their portraits on `#/select` (`public/images/portrait-
 ### Two more fixes (3 Dec 2026)
 
 - **Mr. Chen's gown showed through his waistcoat in patches** (`gown_a`): the two layers are cut from the same body with different ease and cross in places. `people_lib.cull_under()` now deletes the gown wherever the waistcoat lies within 6 cm along its normal, in front or behind, keeping one ring so the cut edge stays under the waistcoat.
+- **Heads tilted to one side when walking**: the captures carry the head rolled (woman_b 12 deg the whole way, jacket_a 9, woman_a swinging 2-12; standing, everyone is level). `clip_mocap(roll_keep=0.25)` levels the head about the forward axis and keeps a quarter of the sway. It is the default for every mocap walker, so all eight were rebuilt; walking roll is now 0.5-4 deg.
+- **woman_a's bob**: MakeHuman's bob02 alpha cards, squeezed into a 512 px tile, read as strips with gaps. `people_lib.hair_bob()` builds it as solid shells instead: the cropped shell with straight bangs (`BOB_LINE`), and a curtain from above the temples to the jaw. The curtain follows the skull with the ears left out of its outline, hangs straight below the widest point and turns in at the ends.
+- **The suits' shirts showed through in white patches** (western_a / western_b, when the arms swing): `cull_under(shirt, suit)`. Only the V and the collar of the shirt remain.
 - **woman_a's walk pushed her head forward**: capture 142_13 carries the neck 53 deg forward (about 25 standing). `clip_mocap(neck=24)` holds the neck at that tilt and lets the head alone level the gaze. Head ahead of the chest: 10.8 → 6.8 cm, the same as western_a.
 
 ## In the game (`src/walk/Population.tsx`, `PopulationCast.tsx`)

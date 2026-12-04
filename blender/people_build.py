@@ -216,6 +216,7 @@ def v_western(name, skin, age, ident, suit, hat="boater", hair=PARTED, height=0.
                 pts.append((x, min(p.y for p in near), z))
         if len(pts) > 2:
             L.surface_ribbon(P, jk, pts, 0.026, "lapel", 1, lift=0.0025, name=f"Lapel{sx}")
+    L.cull_under(P, shirt, jk)  # the shirt showed through the suit in white patches; only the V and the collar stay
     hat_and_hair(P, hat, hair, hair_color="#4a3526")
     L.cull_body(P)
     cloth(P, "shoe", shoes_c[0], 0, noise=0.03, size=64)
@@ -235,7 +236,7 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
     P.meta["drape"] = True
     P.meta["chest"] = 0.8  # a jacket over a woman's figure: hardly any bust, but not quite flat
     L.build_human(P, dict(gender=0.0, age=age, muscle=0.4, weight=weight, proportions=0.6, height=height, cupsize=0.35, firmness=0.5), ASIAN, ident,
-                  skin=dict(path=SKIN[skin], sat=0.86), eyebrows="eyebrow009", hair_mhclo="hair/bob02/bob02.mhclo" if hair == "bob" else None)
+                  skin=dict(path=SKIN[skin], sat=0.86), eyebrows="eyebrow009")
     L.remember_feet(P)
     cloth(P, "top", top, 1, noise=0.05)
     cloth(P, "binding", shade(top, 0.6), 1, noise=0.03, size=32)
@@ -249,9 +250,8 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
         L.trousers(P, "stocking", slot=0, hem=0.02, puff=0.003, ankle_tight=0.0, name="Stockings", top_z=P.knee_z + 0.06)
     else:
         L.trousers(P, "bottom", hem=0.06, puff=0.024)
-    if hair == "bob":
-        L.mh_hair(P, "hairmh", "#151210")
-        L.hair_shell(P, CROP, "#141110", "hair", thick=0.003)
+    if hair == "bob":  # solid shells now: MakeHuman's bob02 cards read as strips with gaps in the street
+        L.hair_bob(P, "#141110", "hair")
     else:
         L.hair_shell(P, [(0.0, 0.068), (0.6, 0.06), (0.96, 0.03), (1.4, -0.01), (1.92, -0.03), (2.6, -0.08), (math.pi, -0.09)], "#141110", "hair", thick=0.004)
         cloth(P, "bun", "#141110", 0, noise=0.2, size=64, stripes=(3, 0.4))

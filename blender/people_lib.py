@@ -1470,6 +1470,73 @@ def beard(P, color, tile_key, full=True, N=512):
     return h
 
 
+# a 1920s bob's hairline (angle from the face, height above the eyes): bangs to just above the brows, down
+# past the temples, low at the nape
+BOB_LINE = [(0.0, 0.03), (0.45, 0.03), (0.8, 0.018), (1.1, -0.002), (1.4, -0.03), (2.0, -0.06), (2.6, -0.08), (math.pi, -0.085)]
+
+
+def hair_bob(P, color, tile_key, curtain_key="bobhair", top=0.085, bottom=-0.07, open_face=1.05, segs=44, rows=10):
+    """A chin-length bob (woman_a) as solid shells, no alpha cards: the cropped shell over the skull with straight
+    bangs, and a curtain round the sides and back. The curtain starts close on the skull above the temples (`top`,
+    metres above the eyes) where it meets the shell, follows the head down (ears left out of its outline, so it
+    covers them rather than standing off them), hangs straight below the widest point and turns in a little at the
+    ends, at the jaw (`bottom`). `open_face`: half-angle (rad) left open round the face, so the sides frame the
+    cheeks. (MakeHuman's bob02 cards, squeezed into a 512 px tile, read as strips with gaps between them.)"""
+    hair_shell(P, BOB_LINE, color, tile_key, thick=0.005)
+    P.tile(curtain_key, kind="color", color=color, noise=0.14, size=64, grain=8, slot=3, stripes=None, slant=1.0)
+    h = P.human
+    mw = h.matrix_world
+    ears = h.vertex_groups.get("ears")
+    skull = [mw @ v.co for v in h.data.vertices if P.dom[v.index] == "head" and not (ears and any(g.group == ears.index and g.weight > 0.2 for g in v.groups))]
+    (x0, x1), (y0, y1), _ = head_bounds(P)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    eye = P.eyeL.z
+    a0 = -math.pi / 2 + open_face  # from the face (front = −y) round the back to the other cheek
+    angs = [a0 + (2 * math.pi - 2 * open_face) * i / (segs - 1) for i in range(segs)]
+    dirs = [Vector((math.cos(a), math.sin(a), 0)) for a in angs]
+
+    def outline(z):  # the skull's radius per direction at height z (0 where there is no skull, under the jaw)
+        out = [0.0] * segs
+        for p in skull:
+            if abs(p.z - z) > 0.007:
+                continue
+            q = Vector((p.x - cx, p.y - cy, 0))
+            L_ = q.length
+            if L_ < 1e-4:
+                continue
+            qn = q / L_
+            for i, d in enumerate(dirs):
+                if qn.dot(d) > 0.985 and L_ > out[i]:
+                    out[i] = L_
+        return out
+
+    zs = [eye + top + (bottom - top) * (r / (rows - 1)) for r in range(rows)]
+    bm = bmesh.new()
+    grid = []
+    hang = [0.0] * segs
+    for r, z in enumerate(zs):
+        t = r / (rows - 1)
+        o_ = outline(z)
+        row = []
+        for i, d in enumerate(dirs):
+            hang[i] = max(hang[i], o_[i])  # hangs straight below the widest point: never tucks back in under the jaw
+            rr = hang[i] + 0.009 - 0.008 * max(0.0, (t - 0.8) / 0.2) ** 2  # ends turned in a little
+            row.append(bm.verts.new((cx + d.x * rr, cy + d.y * rr, z)))
+        grid.append(row)
+    for r0, r1 in zip(grid, grid[1:]):
+        for i in range(segs - 1):
+            bm.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
+    o = new_obj("BobCurtain", bm)
+    sol = o.modifiers.new("S", "SOLIDIFY")
+    sol.thickness = 0.004
+    apply_mods(o)
+    activate(o)
+    bpy.ops.object.shade_smooth()
+    weight_all(o, "head")
+    P.add(o, curtain_key, uv="cyl", slot=3)
+    return o
+
+
 def mh_hair(P, tile_key, color):
     """A MakeHuman hair mesh (bob) with its own alpha texture, recoloured near-black."""
     o = P.mh_hair
