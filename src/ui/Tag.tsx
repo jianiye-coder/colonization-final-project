@@ -1,4 +1,4 @@
-const LABEL = { fact: 'Historical fact', interpretation: 'Interpretation', fiction: 'Fictional reconstruction' } as const
+const LABEL = { fact: 'Historical fact', interpretation: 'Interpretation', fiction: 'Fictional' } as const
 
 export default function Tag({ kind }: { kind: string }) {
   const k = (kind in LABEL ? kind : 'fiction') as keyof typeof LABEL

@@ -98,7 +98,8 @@ export default function Record() {
     <main className="page page--wide rec">
       <p className="eyebrow">After · 30 May 1925</p>
       <h1 className="rec__title">Three records of one afternoon</h1>
-      <p className="lead rec__lead">At 3.37 p.m. you were outside Louza Police Station. Three people who were not there wrote down what happened.</p>
+      <p className="lead rec__lead">What you did today changed what happened at the gate, so it changes what was written down. The three records below follow your choices.</p>
+      <p className="rec__lead2">But none of them is yours. A police sergeant, a foreign reporter and a Chinese newspaper each wrote about the same afternoon from where they stood, for their own readers. Each keeps what its writer saw and needed to say, and leaves the rest out. Read what each one calls the people at the gate, and who in each one does the shooting.</p>
       <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not. <button className="rec__deadlink" onClick={() => setDead(true)}>The dead of 30 May 1925 →</button></p>
       {dead && <Aftermath onClose={() => setDead(false)} />}
 
@@ -136,12 +137,14 @@ export default function Record() {
             <p className="rec__by">{r.author}</p>
             <div className="rec__paper">
               <header className="rec__mast">{r.masthead.map((m, j) => <p key={j}>{m}</p>)}</header>
-              {bodies[i].map((p, j) => (
-                <Fragment key={act + wrote + fire + j}>
-                  <p className={r.id === 'chinese' ? 'rec__zh' : ''}>{marked(p.text, hl)}</p>
-                  {p.gloss && <p className="rec__gl">{marked(p.gloss, hl)}</p>}
-                </Fragment>
-              ))}
+              <div className="rec__body">
+                {bodies[i].map((p, j) => (
+                  <Fragment key={act + wrote + fire + j}>
+                    <p className={r.id === 'chinese' ? 'rec__zh' : ''}>{marked(p.text, hl)}</p>
+                    {p.gloss && <p className="rec__gl">{marked(p.gloss, hl)}</p>}
+                  </Fragment>
+                ))}
+              </div>
               {r.footer && <p className="rec__sig">{r.footer}</p>}
             </div>
           </article>
@@ -220,11 +223,6 @@ export default function Record() {
             <p>{TREATY.summary}</p>
             <p className="rec__src">{TREATY.source}</p>
           </section>
-        </div>
-        <div className="ending__links">
-          {others.map((w, i) => (
-            <a key={w} className={`btn${i === 0 ? ' btn--ink' : ''}`} href={LIVES[w].href}>Live it as {LIVES[w].label} →</a>
-          ))}
         </div>
       </section>
     </main>
