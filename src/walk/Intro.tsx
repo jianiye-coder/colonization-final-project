@@ -109,7 +109,6 @@ export default function Intro({ onDone, who, part = 'all', doneLabel }: {
       <div className="intro__panel">
         <p className="intro__kicker">{s.kicker}</p>
         <h1>{s.title}</h1>
-        {i === 0 && part !== 'character' && <p className="intro__sound"><b>Turn your sound on.</b> The people you meet and the narrator speak aloud, with subtitles.</p>}
         {s.body.map((b, j) => (
           <p key={j} className="intro__p" style={{ animationDelay: `${0.25 + j * 0.35}s` }}>
             {b.text}

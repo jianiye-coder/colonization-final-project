@@ -20,6 +20,10 @@ export default function Select() {
         <p>Nanking Road runs through the International Settlement. Foreign ratepayers elect its Municipal Council. Most of its residents are Chinese, but they have no vote.</p>
         <p>Students are distributing handbills. Police are searching rickshaws. Before the afternoon is over, three people on this street will find themselves at Louza Police Station.</p>
       </section>
+      <p className="select__sound">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        <span><b>Turn your sound on.</b> The people you meet and the narrator speak aloud, with subtitles.</span>
+      </p>
       <div className="pcards">
         {playable.map((c, i) => (
           <article key={c.id} className={`pcard rise${current === c.id ? ' is-current' : ''}`} style={{ ['--d' as string]: i, ['--accent' as string]: c.accent }}>
