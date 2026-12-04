@@ -415,7 +415,7 @@ def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=F
     L.remember_feet(P)
     cloth(P, "khaki", "#9a8660", 1, noise=0.07)
     cloth(P, "khakit", "#928056", 2, noise=0.07)
-    cloth(P, "puttee", "#8e7c58", 2, noise=0.06, size=64, stripes=(7, 0.3), slant=0.6)
+    cloth(P, "puttee", "#857553", 2, noise=0.06, size=64)  # plain, a shade darker than the trousers: the slanted wrap stripes read as a spiral
     cloth(P, "leather", "#2a1f18", 4, noise=0.04, size=32)
     cloth(P, "brass", "#a8884e", 0, noise=0.04, size=32)
     # the tunic runs down over the hips and its skirt starts under it, hardly flared: before, the skirt began below

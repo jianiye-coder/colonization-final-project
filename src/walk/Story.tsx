@@ -354,7 +354,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       cop.mixer.update(dt)
       lod(cop, cop.root.position.distanceTo(camera.position))
       // crossing the line, on either side of the road
-      if (st === 'pull' && fp.pos.x > CHECKPOINT.x - 8) { story.stage = 'checkpoint'; ev.current({ kind: 'checkpoint' }) }
+      // close up (3.5 m short of him, on either side of the road): at 8 m, "He is searching them" came with the constable far down the road
+      if (st === 'pull' && fp.pos.x > CHECKPOINT.x - 3.5) { story.stage = 'checkpoint'; ev.current({ kind: 'checkpoint' }) }
     }
 
     // ---------- the afternoon

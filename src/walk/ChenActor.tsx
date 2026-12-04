@@ -111,7 +111,7 @@ export default function ChenActor() {
       else { wantYaw = Math.PI; play('Idle') }
     } else if (chen.state === 'down') { // on the plinth of the gatepost, facing the road
       wantYaw = chen.yaw = 0.7
-      chen.pos.y = 0.12 + 0.42 // seated on the plinth
+      chen.pos.y = 0.12 // on the pavement: the Sit clip itself puts the seat 0.42 m up, the plinth's top (adding 0.42 here floated him)
       play('Sit', 0.6)
     } else if (chen.state === 'pace') {
       const to = tmp.d.subVectors(target.current, chen.pos)

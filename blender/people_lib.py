@@ -2101,25 +2101,37 @@ def buttons(P, garment, n, z_hi, z_lo, tile, x=0.0, r=0.0065, bone="spine_03", n
 
 
 def puttees(P, tile, z0, z1, slot=2):
-    """Wrapped puttees from the boot top to below the knee: a tube per leg around the calf with a
-    spiral stripe from the tile, rigid on the calf bone."""
+    """Wrapped puttees from the boot top to below the knee: a tube per leg around the calf, rigid on the calf bone."""
     mw = P.human.matrix_world
     made = []
     for s in ("l", "r"):
         sgn = 1 if s == "l" else -1
-        calf = [mw @ v.co for v in P.human.data.vertices if P.dom[v.index] in (f"calf_{s}", f"thigh_{s}", f"foot_{s}") and (mw @ v.co).x * sgn > 0.02]
-        rows_pts = []
+        # the calf's own skin only (with the foot's and the thigh's, the low rows' centres slid forward onto the instep
+        # and the rows twisted round each other like a wrung cloth); centres on one straight line up the shin, and
+        # each row's outline averaged with its neighbours, so the wrap tapers smoothly
+        calf = [mw @ v.co for v in P.human.data.vertices if P.dom[v.index] == f"calf_{s}" and (mw @ v.co).x * sgn > 0.02]
         segs = 20
+        zs = [z0 + (z1 - z0) * k / 5 for k in range(6)]
+        bands = [[p for p in calf if abs(p.z - z) < 0.02] or [p for p in calf if abs(p.z - z) < 0.05] for z in zs]
+        cs = [(sum(p.x for p in b) / len(b), sum(p.y for p in b) / len(b)) for b in bands]
+        zm = sum(zs) / 6
+        fit = []
+        for i in (0, 1):  # least-squares line through the row centres
+            m = sum(c[i] for c in cs) / 6
+            slope = sum((z - zm) * (c[i] - m) for z, c in zip(zs, cs)) / sum((z - zm) ** 2 for z in zs)
+            fit.append((m, slope))
+        cen = [(fit[0][0] + fit[0][1] * (z - zm), fit[1][0] + fit[1][1] * (z - zm)) for z in zs]
+        sups = []
+        for b, (cx, cy) in zip(bands, cen):
+            dirs, sup = section_support(b, cx, cy, segs)
+            sups.append(sup)
+        sm = [[sum(sups[i][j] for i in range(max(0, k - 1), min(6, k + 2))) / (min(6, k + 2) - max(0, k - 1)) for j in range(segs)] for k in range(6)]
         bm = bmesh.new()
         rows = []
-        for k in range(6):
-            z = z0 + (z1 - z0) * k / 5
-            band = [p for p in calf if abs(p.z - z) < 0.02] or [p for p in calf if abs(p.z - z) < 0.05]
-            cx = sum(p.x for p in band) / len(band)
-            cy = sum(p.y for p in band) / len(band)
-            dirs, sup = section_support(band, cx, cy, segs)
+        for k, z in enumerate(zs):
+            cx, cy = cen[k]
             grow = 0.008 + 0.004 * (k / 5)
-            rows.append([bm.verts.new((cx + (sup[j] + grow) * d.x, cy + (sup[j] + grow) * d.y, z)) for j, d in enumerate(dirs)])
+            rows.append([bm.verts.new((cx + (sm[k][j] + grow) * d.x, cy + (sm[k][j] + grow) * d.y, z)) for j, d in enumerate(dirs)])
         for a, b in zip(rows, rows[1:]):
             for j in range(segs):
                 bm.faces.new((a[j], a[(j + 1) % segs], b[(j + 1) % segs], b[j]))
