@@ -923,3 +923,4 @@ blender -b --factory-startup --python blender/native/game_check.py -- out.png a.
 - `vite.config.js` 发布时不再删除 `people_native`，所以线上也能看到原生路人。
 - 陈良继续用 MPFB 的 `public/models/chen.glb`。试过把原生陈良导出进游戏，加了眼睛骨骼、下巴形变和眼睑罩式眨眼，Jenny 看了说"越做越奇怪"，已撤回，不要再换。Jenny 认为 MPFB 这版陈良（高帽、金扣、灰眼睛）是目前最好的。
 - **同日更正**：Jenny 看过预览后要求路人换回原来的 MPFB 模型。默认又是 MPFB 路人，原生路人只在开发模式下用 `?people=native` 才加载；`vite.config.js` 发布时重新删掉 `people_native`。原生路人的模型和导出脚本都保留在库里。
+- **陈良的脸**：Jenny 选定 `docs/screens/v2/chen-face-34.png`（10 月 23 日）那一版。`blender/chen.py` 里鼻子的参数恢复到加高鼻梁（`12d73ff`）之前的值，胸口压平的修改保留。重新生成的 `chen.glb` 和 `chen_nocap.glb` 和那张图逐像素对比，脸完全一致。重新生成用：`SHEETS=0 blender --background --factory-startup --python blender/chen.py -- OUT PREV`，再用 meshopt 压缩到 `public/models/`。
