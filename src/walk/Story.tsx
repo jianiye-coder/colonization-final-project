@@ -10,6 +10,7 @@ import { AFTERNOON_CUES, CHECKPOINT, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, 
 import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
 import { LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
 import { murmur, volley } from './sound'
+import { voiceSeconds } from './voice'
 import { rng } from '../lib/rand'
 
 export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { kind: 'gateChoice' } | { kind: 'after' } | { kind: 'rowe' }
@@ -222,7 +223,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
   }, [sim])
 
-  const fired = useRef({ stage: '', cues: 0, places: 0, lastCue: -99, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
+  const fired = useRef({ stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), q: new Quaternion() }), [])
 
   useFrame((_, rawDt) => {
@@ -325,13 +326,14 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const bhag = story.as === 'bhag'
     const cues = st === 'post' ? POST_CUES : st === 'stroll' ? STROLL_CUES
       : st === 'afternoon' ? (bhag ? LINE_CUES : lyle ? LYLE_CUES : AFTERNOON_CUES) : st === 'gate' ? (bhag ? LINE_GATE_CUES : lyle ? LYLE_GATE_CUES : GATE_CUES) : []
-    const emit = (cue: Cue) => { f.lastCue = f.clock; ev.current({ kind: 'cue', cue }) }
-    while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at) {
+    const emit = (cue: Cue) => { f.lastCue = f.clock; f.lastVoice = voiceSeconds(cue.who, cue.text); f.lastLen = Math.max(5.8, f.lastVoice + 0.8); ev.current({ kind: 'cue', cue }) }
+    // a timed line waits for the one before it to be said out (voiced lines run longer than reading time)
+    while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at && f.clock - f.lastCue >= f.lastVoice + 0.4) {
       const cue = cues[f.cues++]
       if (!(lyle && cue.who === 'Mr. Chen' && story.lyle.met)) emit(cue) // once the sergeant has stopped him, he is not beside you to translate
     }
     // Lyle's morning walk: lines as you pass places, once the door is behind you and never on top of another line
-    if (st === 'stroll' && !story.paused && f.cues >= cues.length && f.places < STROLL_PLACES.length && fp.pos.x < STROLL_PLACES[f.places].x && f.clock - f.lastCue > 5.8) emit(STROLL_PLACES[f.places++])
+    if (st === 'stroll' && !story.paused && f.cues >= cues.length && f.places < STROLL_PLACES.length && fp.pos.x < STROLL_PLACES[f.places].x && f.clock - f.lastCue > f.lastLen) emit(STROLL_PLACES[f.places++])
     if (st === 'afternoon') {
       if (t > 27 && chen.state === 'speak') chen.state = 'go'
       if (t > 27) for (const a of sim.agents) if (a.mode === 'stand' && !a.drifted) { a.mode = 'drift'; a.drifted = true; a.tx = a.x + (GATE.x - a.x) * 0.3; a.tz = Math.max(a.z + (GATE.z + 1.4 - a.z) * 0.3, a.x > -20.4 && a.x < -13.4 ? -5.9 : -8.0) }
@@ -438,7 +440,9 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       if (a.mode === 'stand' || a.mode === 'drift') {
         if (a.mode === 'drift') {
           const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz)
-          if (d > 0.05) { const s = Math.min(d, a.walkV * dt); a.x += (dx / d) * s; a.z += (dz / d) * s; play(a, 'Walk', 0.3, 1) } // the captured walk at its own pace (slowed, its long strides read as lunges) else { a.mode = 'stand'; play(a, 'Idle', 0.4, 1, true) }
+          // the captured walk at its own pace (slowed, its long strides read as lunges); on arrival, stand
+          if (d > 0.05) { const s = Math.min(d, a.walkV * dt); a.x += (dx / d) * s; a.z += (dz / d) * s; play(a, 'Walk', 0.3, 1) }
+          else { a.mode = 'stand'; play(a, 'Idle', 0.4, 1, true) }
         }
         const fx = st === 'afternoon' && t < 27 ? SPEAK.x : GATE.x, fz = st === 'afternoon' && t < 27 ? SPEAK.z : GATE.z
         const want = Math.atan2(fx - a.x, fz - a.z)

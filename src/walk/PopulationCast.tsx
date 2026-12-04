@@ -60,7 +60,8 @@ export const MODELS = [...new Set(CAST.flatMap((c) => (c.kind === 'rickshaw' && 
  * people_ink). ?people=native: the eight townspeople built with the native Blender pipeline
  * (blender/native/game_export.py → public/models/people_native/, same bones, clips, slots and LOD as the
  * models they stand in for); Old Xu, the sentries and the pullers stay as they are. Anything else: the default models. */
-const styleParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('people') : null
+// dev only: the trial models are left out of the production build (vite.config.js)
+const styleParam = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('people') : null
 export const PEOPLE_STYLE: 'comic' | 'ink' | 'real' = styleParam === 'comic' ? 'comic' : styleParam === 'ink' ? 'ink' : 'real'
 /** ?people=native keeps the 'real' rendering path; only the eight models' URLs change. */
 export const NATIVE_PEOPLE = styleParam === 'native'

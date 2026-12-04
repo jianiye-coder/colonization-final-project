@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import { BrightnessContrast, HueSaturation } from '@react-three/postprocessing'
-import { Matrix4, Vector3, type DirectionalLight } from 'three'
+import { BackSide, Color, Matrix4, ShaderMaterial, SphereGeometry, Vector3, type DirectionalLight, type Mesh } from 'three'
 import { useGame } from '../lib/store'
 
 /** A hazy late-May Shanghai day (30 May 1925): coal smoke and river damp soften the distance. */
@@ -66,6 +66,7 @@ export default function Atmosphere() {
   return (
     <>
       <color attach="background" args={[SKY]} />
+      <SkyDome sun={cfg.dir} />
       <fogExp2 attach="fog" args={[HAZE, 0.0105]} />
       <hemisphereLight args={['#e9e2cf', '#5a4c3d', 0.85]} />
       <directionalLight ref={sun} castShadow intensity={cfg.intensity} color={cfg.color}
@@ -83,6 +84,85 @@ export default function Atmosphere() {
       </Environment>
     </>
   )
+}
+
+/**
+ * The sky over the street: a dome that travels with the camera. Pale, smoky blue overhead fading to the warm
+ * coal-and-river haze at the horizon (the same colour as the fog, so the far end of the road dissolves into it),
+ * a glow around the sun, and a thin layer of fair-weather cloud drifting slowly east on the sea wind.
+ * The photographs of the afternoon show hard sun shadows, so the cloud is broken, never overcast.
+ */
+const skyGeo = new SphereGeometry(500, 48, 24)
+const skyMat = new ShaderMaterial({
+  side: BackSide, depthWrite: false, fog: false,
+  uniforms: {
+    uSun: { value: new Vector3(0, 1, 0) },
+    uTime: { value: 0 },
+    uZenith: { value: new Color('#86a3bf') },
+    uMid: { value: new Color('#bcc6c8') },
+    uHorizon: { value: new Color(HAZE).lerp(new Color('#e6dcc4'), 0.45) },
+    uSunCol: { value: new Color('#fff0d2') },
+    uCloudLit: { value: new Color('#fcf9f3') },
+    uCloudShade: { value: new Color('#97958f') },
+  },
+  vertexShader: /* glsl */ `
+    varying vec3 vDir;
+    void main() {
+      vDir = position;
+      vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      gl_Position = p.xyww; // on the far plane, behind everything
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uSun, uZenith, uMid, uHorizon, uSunCol, uCloudLit, uCloudShade;
+    uniform float uTime;
+    varying vec3 vDir;
+    float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 6; i++) { v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }
+      return v;
+    }
+    void main() {
+      vec3 d = normalize(vDir);
+      float h = max(d.y, 0.0);
+      // sky gradient: haze band at the horizon, smoky blue overhead
+      vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.22, h));
+      col = mix(col, uZenith, smoothstep(0.18, 0.9, h));
+      // the sun: a broad warm bloom in the haze, a tighter glow, and the disc
+      float s = max(dot(d, uSun), 0.0);
+      col += uSunCol * (0.22 * pow(s, 6.0) + 0.35 * pow(s, 48.0)) + uSunCol * smoothstep(0.9993, 0.9997, s) * 1.6;
+      // fair-weather cloud on a flat layer overhead, drifting
+      vec2 uv = d.xz / (h + 0.09) * 2.6 + vec2(uTime * 0.012, uTime * 0.004);
+      vec2 warp = vec2(fbm(uv * 0.6 + 1.7), fbm(uv * 0.6 + 8.3)) - 0.5;
+      float n = fbm(uv + warp * 1.4);                                     // billowing heaps, not smears
+      float horizon = smoothstep(0.03, 0.3, h);
+      float body = smoothstep(0.5, 0.6, n);                                // the heaps, with soft but definite edges
+      float wisp = smoothstep(0.42, 0.52, n) * 0.3;                        // thin veils round them
+      float cover = max(body, wisp) * horizon;
+      float thick = smoothstep(0.56, 0.8, n);                              // seen from below, thick cloud is darker
+      float lit = 0.8 + 0.2 * pow(s, 3.0);
+      vec3 cloud = mix(uCloudLit, uCloudShade, thick * 0.7) * lit + uSunCol * pow(s, 10.0) * 0.5 * (1.0 - thick);
+      col = mix(col, cloud, cover * 0.95);
+      // haze over everything near the horizon, so the far clouds sink into it
+      col = mix(col, uHorizon, (1.0 - smoothstep(0.0, 0.14, h)) * 0.7);
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+})
+
+function SkyDome({ sun }: { sun: Vector3 }) {
+  const ref = useRef<Mesh>(null)
+  useFrame(({ camera }, dt) => {
+    ref.current?.position.copy(camera.position)
+    skyMat.uniforms.uSun.value.copy(sun)
+    skyMat.uniforms.uTime.value += dt
+  })
+  return <mesh ref={ref} geometry={skyGeo} material={skyMat} frustumCulled={false} renderOrder={-1} />
 }
 
 /**

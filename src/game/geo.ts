@@ -27,13 +27,3 @@ export function merge(parts: Part[]): BufferGeometry {
   out.computeBoundingSphere()
   return out
 }
-
-const UP = new Vector3(0, 1, 0)
-/** A cylinder/capsule-like limb between two points (geometry must be centred and Y-aligned). */
-export function between(g: BufferGeometry, a: V3, b: V3, color: string, s: V3 = [1, 1, 1]): Part {
-  const va = new Vector3(...a), vb = new Vector3(...b)
-  const mid = va.clone().add(vb).multiplyScalar(0.5)
-  const dir = vb.clone().sub(va).normalize()
-  return { g, color, p: [mid.x, mid.y, mid.z], q: new Quaternion().setFromUnitVectors(UP, dir), s }
-}
-export const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])

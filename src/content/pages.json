@@ -1,21 +1,12 @@
 {
-  "landing": {
-    "title": "Nanking Road, 30 May 1925",
-    "subtitle": "One City. Different Laws. Unequal Worlds.",
-    "lede": "An interactive historical narrative set on Nanking Road, Shanghai, on 30 May 1925. Explore the street, speak to people and make choices as a British merchant, a Chinese rickshaw puller or a Sikh police constable. Then compare how your experiences appear in three reconstructed records of the same afternoon."
-  },
   "ending": {
-    "question": "If the unequal legal system were abolished tomorrow, would the unequal city disappear with it?",
-    "body": [
-      "Extraterritoriality was a legal arrangement: a court attached to a passport. But what you walked through on Nanking Road was more than a legal arrangement. It was also a rent owed to a rickshaw company, a police hierarchy recruited across an empire, a Council elected by property, and a record written in one language.",
-      "In January 1943, Britain and the United States signed away extraterritoriality. By then Shanghai had been under Japanese occupation for more than a year, and the treaty changed little that anyone on Nanking Road could see. Formal sovereignty returned in the middle of a war, while the economic structures, labour hierarchies and urban inequalities the Settlement had built did not simply end with a signature.",
-      "This project does not claim that anyone in it has \"achieved\" decolonisation. It asks you to keep apart three things that are easy to run together: the restoration of legal and political sovereignty, the transformation of economic relations, and decolonisation itself."
-    ]
+    "question": "If the unequal legal system were abolished tomorrow, would the unequal city disappear with it?"
   },
   "about": {
     "project": "Nanking Road, 30 May 1925 is an interactive historical narrative. It is set on one compressed block of Nanking Road in Shanghai's International Settlement, on 30 May 1925. You play the same afternoon as three different people, and the game shows how one city could hold several unequal legal worlds.",
     "rules": [
       "All three playable characters and all NPCs are composite characters. They are invented people built from documented roles, not real individuals, and their words are not historical testimony.",
+      "The portraits of the three playable characters on the selection page are AI-generated illustrations, made with Nano Banana. They are not photographs and do not show real people.",
       "The real historical actor who appears is Inspector Edward Everson, in the documented act of giving the order to fire.",
       "No NPC speaks for a whole group. Where institutions are described, the Sources page gives a scholarly source.",
       "The 3D street is a stylised diorama. Distances are compressed, and buildings are reference reconstructions (period-appropriate, not surveyed) or fiction (the trading house Lyle, Gresham & Co.)."

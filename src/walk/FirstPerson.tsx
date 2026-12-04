@@ -13,10 +13,10 @@ let stepPhase = 0
 
 /**
  * First-person walking (design v2 §2): click to lock the pointer, mouse to look (pitch ±75°),
- * WASD / arrows to walk at 2.1 m/s, Shift to run. Head-bob 2 cm, stepping with your speed (off with reduced motion).
+ * Arrow keys to walk at 2.1 m/s (WASD also works, unadvertised), Shift to run. Head-bob 2 cm, stepping with your speed (off with reduced motion).
  */
-/** lockMove: you can look but not walk (Bhag Singh's place in the rifle line). */
-export default function FirstPerson({ paused, lockMove = false }: { paused: boolean; lockMove?: boolean }) {
+/** lockMove: you can look but not walk (Bhag Singh's place in the rifle line). tether: walk, but only within r of a point (his post). */
+export default function FirstPerson({ paused, lockMove = false, tether }: { paused: boolean; lockMove?: boolean; tether?: { x: number; z: number; r: number } }) {
   const { camera, gl } = useThree()
 
   useEffect(() => {
@@ -71,6 +71,10 @@ export default function FirstPerson({ paused, lockMove = false }: { paused: bool
     // the street's edges, the tram, and Chen Liang are solid
     fp.pos.x = Math.max(-STREET.x, Math.min(STREET.x, fp.pos.x))
     fp.pos.z = Math.max(STREET.zMin, Math.min(STREET.zMax, fp.pos.z))
+    if (tether) {
+      const tx = fp.pos.x - tether.x, tz = fp.pos.z - tether.z, td = Math.hypot(tx, tz)
+      if (td > tether.r) { fp.pos.x = tether.x + (tx / td) * tether.r; fp.pos.z = tether.z + (tz / td) * tether.r }
+    }
     const ox = TRAM.half + 0.35 - Math.abs(fp.pos.x - nav.tramX), oz = TRAM.width + 0.35 - Math.abs(fp.pos.z - TRAM.z)
     if (ox > 0 && oz > 0) { if (ox < oz) fp.pos.x += Math.sign(fp.pos.x - nav.tramX || 1) * ox; else fp.pos.z += Math.sign(fp.pos.z - TRAM.z || 1) * oz }
     const dx = fp.pos.x - chen.pos.x, dz = fp.pos.z - chen.pos.z, d = Math.hypot(dx, dz)

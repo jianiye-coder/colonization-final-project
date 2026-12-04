@@ -21,7 +21,8 @@
 | **用途** | Jenny 的个人项目，也是 Colonizations III（Prof. Bell）的期末作业。**12 月 10 日交一个能在线打开的网址。** |
 | **技术** | React 19 + TypeScript + Vite 8 + React Three Fiber 9 + three r186 + drei + postprocessing + zustand。3D 资产全部用 Blender 5.2 的 Python 脚本生成（`blender/`）。 |
 | **进度** | 约 70–75%。三个角色的一天都能从头玩到尾，结尾三份记录也做好了。**还没做**：部署、试玩测试、Sources 页按新流程整理、1943 年的收尾、AI 使用说明、人物脸的画风定方向、街道其余部分。 |
-| **最要紧的事** | ① 推到 GitHub（目前**没有任何远程仓库**），部署到 Vercel ② 找 2–3 个人试玩 ③ 史实和图片授权核对，写 Sources 和 AI 说明 ④ 修第 10 节列的已知 bug ⑤ 画风定方向 |
+| **线上网址** | **https://nanking-road-1925.vercel.app**（12-03 首次部署，Vercel 项目 `nanking-road-1925`）。重新部署：`npm run deploy`（本地构建，把 `dist` 按 Build Output API 放进 `.vercel/output/static` 后 `vercel deploy --prebuilt --prod`，只上传构建产物，不传源码）。正式版里 `?people=` 试验画风关掉（`#/face`、`#/lineup` 测试页 12-03 已删），`people_comic/ink/manhua/native` 不打包（`vite.config.js`）。 |
+| **最要紧的事** | ① ~~部署~~（已完成）② 找 2–3 个人试玩 ③ 史实和图片授权核对，写 Sources 和 AI 说明 ④ 修第 10 节列的已知 bug ⑤ 画风定方向 |
 
 ---
 
@@ -152,14 +153,12 @@ npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'�
 | `?debug=nofx` | 关掉后期处理 |
 | `?signs=zh` | 招牌和电车牌改回中文贴图（默认是英文，2026-12-03 起） |
 | `?sun=morning` / `?sun=afternoon` | 强制太阳位置 |
-| `#/face` 页：`?shade=a\|b\|c`、`?view=`、`?sweep=1`、`?cap=0` | 陈良头部测试 |
 
 ### 开发模式下的调试钩子（只在 `import.meta.env.DEV` 时存在）
 - `window.__walk`：step、state、goto、look、faceChen、drawCalls、talk、hold/release、fp、chen、keys。
 - `window.__story`：story、startPull、startAfternoon、go、choose、advance、beat、line。
 - `window.__crowd`：下午的人群模拟。
 - `window.__pop`：路人，包括 agents、footLock、probe、place。
-- `window.__ws`：只在旧的俯瞰版 `#/diorama` 里有。
 
 ### 怎么验证
 - 以前用 `playwright-core` 加 Chrome for Testing，打开 `?nopause=1&intro=0` 的页面，用上面的钩子跳到指定阶段并截图。
@@ -182,13 +181,11 @@ npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'�
 |---|---|---|
 | `#/` | Landing | 在用 |
 | `#/walk`（`#/street` 是别名） | `walk/WalkPage` | **主游戏** |
-| `#/record` | `pages/Record` | **结尾** |
-| `#/select` | 选身份 | 在用。可玩：C1 Lyle、C2 Zhou、C3 Bhag；不可玩、标为“不在本项目内”的卡片：C4 买办、C5 越南巡捕、C6 犹太难民（2026-12-03 起不再计划开发） |
-| `#/sources` `#/essay` `#/about` `#/compare` | 内容页 | 在导航栏里，但**内容还是旧版本**，要按现在的流程更新 |
-| `#/ending` | 旧结尾，内容是 1943 年的问题 | 旧版，不在导航栏，而且要"完成两个身份"才解锁，但新流程从来不会标记完成，所以它**永远锁着** |
-| `#/diorama` | 旧的俯瞰版游戏 | 旧版 |
-| `#/lineup` | 人物排排站 | 只在开发模式可用 |
-| `#/face` | 陈良头部测试 | 开发工具，但**正式版也能打开**，部署前应该加开发模式限制 |
+| `#/record` | `pages/Record` | **结尾**（12-03 简化：记录后有醒目的换人面板，史料卡片和对照条折叠） |
+| `#/select` | 选身份 | 在用。只有三个角色：C1 Lyle、C2 Zhou、C3 Bhag，卡片顶部是 AI 肖像（Nano Banana）。**2026-12-03 起，PRD 里的 C4 买办、C5 越南巡捕、C6 犹太难民已从数据和页面中彻底删除，Jenny 明确说不在她的计划里，任何地方都不要再加回来。** |
+| `#/sources` `#/about` | 内容页 | 在导航栏里，但**内容还是旧版本**，要按现在的流程更新 |
+
+其他路由都显示 Landing。`#/compare`、`#/ending`、`#/diorama`、`#/lineup`、`#/face` **12-03 按 Jenny 的要求删了**（见 5.3）。
 
 ### 5.2 第一人称部分（`src/walk/`）
 | 文件 | 作用 |
@@ -198,25 +195,29 @@ npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'�
 | `bhag.ts` / `lyle.ts` | Bhag 和 Lyle 的剧本 |
 | `scene.ts` | 每帧共享的状态（`fp`、`chen`、`crowd`）、街道边界、周德生雇车那段对话 `SCRIPT` |
 | `Story.tsx` | 当天的 3D 部分：推进 `story.t`，生成黄包车、Rowe 警长、陈先生、吴老板、下午 26 人的人群、门口 8 人的枪队（步枪用实例化渲染）、Bhag 的第一人称步枪、Lyle 的手杖、46 张传单、散落的帽子鞋子、门柱底座 |
-| `FirstPerson.tsx` | 鼠标锁定视角加 WASD。走 2.1 m/s，按住 Shift 3.8 m/s；`lockMove` 时能看不能走；处理碰撞 |
+| `FirstPerson.tsx` | 鼠标锁定视角加方向键走路（WASD 也能用，界面只提示方向键）。走 2.1 m/s，按住 Shift 3.8 m/s；`lockMove` 时能看不能走；处理碰撞；`tether` 让 Bhag 上午能在岗位 3 米内走动（2026-12-03 起，之前完全锁住，玩家以为是 bug） |
 | `ChenActor.tsx` | 陈良，加载 `/models/chen.glb`。**动画名必须是 `Idle`、`Walk`、`Talk`**；`Sit` 是从路人 `jacket_a` 借来重新映射的。眨眼用形变 `blink_L/R`，可选 `jaw`；骨骼要有 `eye_L/R`、`head`、`pelvis` |
 | `Population*.tsx` | 早上街上的路人（行走的人、站着的人、4 辆黄包车），带脚部锁定 |
 | `Intro.tsx` | 开场三屏（上海历史、1925 年 5 月、你是谁），配三张老照片 |
 | `LouzaSection.tsx` | 老闸捕房那 60 米（x −32 到 28），`/models/louza_section.glb` |
 | `TramCar.tsx` | 电车 |
-| `Atmosphere.tsx` | 太阳、环境光、雾、调色 |
+| `TramTracks.tsx` | 两条电车轨道，铺满整条街，盖在 Blender 路口模型自带的几乎贴地的钢轨上：深色花岗岩路基带、黑色轨腹和轨槽、反光的钢轨头 |
+| `Atmosphere.tsx` | 太阳、环境光、雾、调色；天穹 `SkyDome`（跟随镜头的着色器球：天顶烟蓝到地平线暖霭的渐变，地平线色与雾一致；太阳光晕和日轮；域扭曲 fbm 积云，从下看厚处偏暗，缓慢向东飘） |
 | `sound.ts` | 全部用 Web Audio 实时合成：人群嘈杂声 `murmur`、齐射 `volley`。没有音频文件 |
+| `voice.ts` + `voices.json` | 角色台词配音（2026-12-03 起）。`scripts/voice_lines.py` 用本机离线的 Kokoro 生成 `public/audio/voice/<key>.mp3`，key 是 “说话人\|原文” 的 FNV-1a 哈希。配陈良、陈先生、Rowe、吴老板和旁白（af_heart 女声，旁白里夹的中文词跳过不念）；玩家、上海话和中文原文的台词不配。定时出现的台词会等上一句念完再出；`GATE_CHOICE_AT` 因此从 7 秒改成 10.5 秒。**改了台词文字就要重新跑这个脚本**，否则那句会变成无声。按 V 或点右上角按钮开关配音 |
 | `dead.ts` | 1925 年的照片、说明文字、13 位有名有姓的死者、出处 |
 
-`src/game/World.tsx` 虽然在旧文件夹里，但**还在用**：老闸段以外的街道都是它画的占位房子。
+`src/game/` 里只剩 `World.tsx`、`geo.ts`、`textures.ts`，都还在用：老闸段以外的街道是 `World` 画的占位房子（12-03 起只有第一人称这一种，`variant` 参数、档案亭、点地走路都删了）。
 
-### 5.3 旧代码
-旧的俯瞰版游戏只能通过 `#/diorama`、`#/ending`、`#/lineup` 进入，包括：
-- `src/game/` 下除了 World、geo、textures 以外的文件；
-- `src/ui/` 下的 Hud、Dialogue、ScenarioView、Archive；
-- `src/content/npcs.json`、`scenario.json`。
+### 5.3 旧代码（12-03 已删）
+Jenny 12-03 要求删掉所有旧的、不用的代码。删掉的有：
+- 旧的俯瞰版游戏：`src/game/` 的 Game、Crowd、Harness、Life、Npcs、Player；`src/ui/` 的 Hud、Dialogue、ScenarioView、Archive、Seal；
+- 旧页面 `pages/Compare`、`pages/Ending`，开发测试页 `pages/Lineup`、`pages/FaceTest` 和它们用的 `game/Figure`、`people.ts`、`rickshaw.ts`；
+- 内容 `content/npcs.json`、`scenario.json`、`compare.json`，`characters.json` 里的 `outfit`、`startCards`，`pages.json` 里的 `landing` 和 `ending.body` 第三段；
+- `store.ts` 只剩 `charId`、`phase`、`start`、`setPhase`（档案卡、对话、完成记录、提示条都删了）；`nav.ts` 删了 `labelLayer`、`BOUNDS`、`KIOSK`、`STATION`、`nav.target`；`textures.ts` 的 `section()`，`geo.ts` 的 `between`、`dist`；电车停车的提示（本来就没地方显示）；
+- `styles.css` 里只给这些用的规则，约 16 KB。
 
-`content/characters.json`、`pages.json`、`artifacts.json`、`places.json`、`compare.json` 还被 Select、Landing、Essay、About、Sources、Compare 这些页面用着。
+没动的：`?people=comic/ink/native` 画风试验、`blender/`、`public/models/`，它们属于角色模型那条线。要找回旧代码，看 git 里 12-03 之前的提交。
 
 ---
 
@@ -260,8 +261,16 @@ npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'�
   - 中文报（虚构的《滬聲日報》，附注释）。
   
   内容都会随你的选择变化。页面上说明了没有引用任何真实报纸的原文。
-- 可以点"跟着某个人看"的标签，对照这个人在各份记录里的样子。
-- 最后是 **Who gets to write history?**：6 张真实史料卡片，结尾一句 "This game is a record too…"，以及去玩另外两条命的链接。
+- **12-03 简化**（Jenny 嫌信息太多）：页面顺序现在是
+  1. 标题 + 一行"Or play the same afternoon as someone else ↓"（滚到换人面板）；
+  2. 你的选择按钮 + 你的记忆；
+  3. 三份记录（全文保留）+ 免责声明；
+  4. "Follow one person through all three records"：**折叠**，打开后才高亮、才出对照条；
+  5. **换人面板**（深色底，另外两个身份的大卡片：头像、身份、一句话、"Play this life →"），链接用 `LIVES`；下面一个小链接"Play this day again"；
+  6. **Who gets to write history?**：标题 + "This game is a record too…"，6 张史料卡片**折叠**在"The real records behind these three"里；
+  7. **1943**：问题 + A11 条约卡片 + 底部再放一次另外两条命和 Sources。
+- **12-03 再减一轮**：导语只留两句；选择按钮下面的提示删了（Lyle 只留"只有你能改变报纸写什么"一句）；"Who gets to write history?"下的导语段、1943 节的 `body[0]` 段都不显示了。`pages.ending.body` 随后整个删了。
+- `pages.ending` 原来的第三段（"This project does not claim… decolonisation itself"）**已删**，页面和 JSON 里都没有了。另外两段 12-03 也按 Jenny 的要求删了，`pages.ending` 现在只有 `question`。
 
 ---
 
@@ -370,14 +379,14 @@ Jenny 觉得 MPFB 做的脸"像人偶"，而且大家长得一样。试过四条
 
 ## 10. 已知 bug 与问题（11-28 读代码确认）
 
-1. **下午的太阳一直是早上的**：WalkPage 只调用了 `setPhase('morning')`，从来没有切到 `'afternoon'`。所以除非加 `?sun=afternoon`，下午的光照和早上一样；TramCar 里"下午停在 x=−6"的逻辑也从来不会触发。
-2. **人群走到位后一直在原地走路**：`Story.tsx` 第 441 行，`else { a.mode = 'stand'; play(a, 'Idle', …) }` 被写在了 `//` 注释后面，永远不会执行。走到目标位置的人会一直放 Walk 动画（这是从代码推断的，还没实际看过）。
-3. **新流程从不标记"完成"**：只有旧的 ScenarioView 会调用 `complete()`。所以 Select 页的"Filed"印章不会出现，`#/compare` 是空的，`#/ending` 永远锁着。
-4. **1943 年的收尾问题**只在锁住的旧 `#/ending` 里，新的结尾 `#/record` 里没有。proposal 要求有。
-5. **Sources、About、Essay、Compare 的内容还是旧版**。比如 About 里还写着"stylised diorama"。
+1. ~~**下午的太阳一直是早上的**~~（**12-03 已修**：WalkPage 按 stage 设 phase，`afternoon/gate/volley/after/photo` 为下午，电车也随之停到 x=−6）：WalkPage 只调用了 `setPhase('morning')`，从来没有切到 `'afternoon'`。所以除非加 `?sun=afternoon`，下午的光照和早上一样；TramCar 里"下午停在 x=−6"的逻辑也从来不会触发。
+2. ~~**人群走到位后一直在原地走路**~~（**12-03 已修**：到位后切回 Idle）：`Story.tsx` 第 441 行，`else { a.mode = 'stand'; play(a, 'Idle', …) }` 被写在了 `//` 注释后面，永远不会执行。走到目标位置的人会一直放 Walk 动画（这是从代码推断的，还没实际看过）。
+3. ~~**新流程从不标记"完成"**~~（12-03：用到"完成"的 Compare、Ending、Filed 印章都删了，不再是问题）。
+4. ~~**1943 年的收尾问题**只在锁住的旧 `#/ending` 里~~（**12-03 已修**：`#/record` 末尾新增 1943 一节，用 `pages.ending` 的问题和第一段，加 A11 条约卡片和 Bickers 出处；第三段 decolonisation 那句按 Jenny 要求删了）。
+5. **Sources、About 的内容还是旧版**。比如 About 里还写着"stylised diorama"。
 6. **没有 AI 使用说明**（见第 1 节）。
-7. `#/face` 在正式版里也能打开。
-8. TramCar 停车时发出的提示在 `/walk` 页面上没有地方显示。
+7. ~~`#/face` 在正式版里也能打开~~（12-03 已修）。
+8. ~~TramCar 停车时发出的提示在 `/walk` 页面上没有地方显示~~（12-03 删了这条提示）。
 9. 老闸段的三角面超出预算；南边那排房子还是旧的占位模型。
 10. Lyle 这一天还没经过审查，也没人实际玩过。
 11. 注释不一致：`Story.tsx` 第 495 行说门柱底座是"west gate pier"，`day.ts` 里 `GATEPOST` 说是"east pier"。

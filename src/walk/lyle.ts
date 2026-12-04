@@ -38,7 +38,7 @@ export const LYLE_INTRO = {
 /** Morning at the door (timed; Mr. Chen, the comprador's clerk, sees you off). */
 export const STROLL_CUES: Cue[] = [
   { at: 1.5, who: 'Mr. Chen', text: 'Mr. Lyle. The comprador says the Japanese mills are still shut and the dealers are holding back orders. Mr. Wu has not taken his cloth.' },
-  { at: 7.5, who: 'Mr. Chen', text: 'He asks if you would see Mr. Wu yourself, sir, at his shop by Louza. A partner calling in person: it would mean something.' },
+  { at: 10, who: 'Mr. Chen', text: 'He asks if you would see Mr. Wu yourself, sir, at his shop by Louza. A partner calling in person: it would mean something.' },
 ]
 /** Lines that come as you walk west (when you pass x; spaced out so they don't tread on each other). */
 export const STROLL_PLACES: (Cue & { x: number })[] = [
@@ -154,11 +154,11 @@ export const LYLE_AFTERNOON_CARD = {
 /** The afternoon, walking to the gate with Mr. Chen (his lines drop out once the sergeant has stopped him). */
 export const LYLE_CUES: Cue[] = [
   { at: 2, who: '', text: 'The crowd fills the road outside the station. Where you walk, it makes room. It does not do that for Mr. Chen.' },
-  { at: 4.5, who: 'Chen Liang', text: '顧正紅是工人。他在廠裏被槍殺，我們說出他的名字，他們就抓我們！', talk: true },
+  { at: 4.5, who: 'Chen Liang', text: '(in Chinese, to the crowd. You do not understand a word of it.)', talk: true },
   { at: 8.5, who: 'Mr. Chen', text: '(beside you) That is my brother. He says: Gu Zhenghong was a worker, they shot him at the mill, and when we said his name they arrested us for it.' },
-  { at: 12.5, who: 'Chen Liang', text: '他們把我們的同學關進了巡捕房。我們是來要人的！', talk: true },
-  { at: 16, who: 'Mr. Chen', text: 'They have taken his classmates into the station, and they have come to ask for them back. (quieter) Sir, you could ask. They would listen to you.' },
-  { at: 26, who: '', text: 'The crowd takes up a shout you cannot understand: 打倒帝國主義, 收回租界.' },
+  { at: 16, who: 'Chen Liang', text: '(in Chinese, louder. The crowd answers him.)', talk: true },
+  { at: 19.5, who: 'Mr. Chen', text: 'They have taken his classmates into the station, and they have come to ask for them back. (quieter) Sir, you could ask. They would listen to you.' },
+  { at: 26, who: '', text: 'The crowd takes up a shout in Chinese. You cannot understand it.' },
 ]
 export const LYLE_GATE_CUES: Cue[] = [
   { at: 1, who: '', text: 'Between the constables’ shoulders you can see the street: the student at the front of the crowd, and somewhere behind him, Mr. Chen.' },

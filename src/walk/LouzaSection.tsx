@@ -11,7 +11,7 @@ const POLES_N = [-29.5, -20.5, -11.4, -2.0, 5.4, 14.0, 22.5]
 const POLES_S = [-22.5, -9.5, 4.0, 17.5, 31.0]
 export const POLES: [number, number][] = [...POLES_N.map((x) => [x, -5.45] as [number, number]), ...POLES_S.map((x) => [x, 5.45] as [number, number])]
 
-const lang = new URLSearchParams(location.search).get('signs') === 'en' ? 'en' : 'zh'
+const lang = new URLSearchParams(location.search).get('signs') === 'zh' ? 'zh' : 'en' // English by default; ?signs=zh for the period Chinese
 
 /**
  * Nanking Road outside Louza Police Station, built in Blender (blender/street_louza.py) from the
@@ -19,7 +19,7 @@ const lang = new URLSearchParams(location.search).get('signs') === 'en' ? 'en' :
  * tower, the compound tree, Dong Chong Cycle & Motor Co. as a corner building with its splayed wing and
  * the long eave running on into the next shops, a run of shophouses on both sides, the Western blocks
  * behind, poles, dense wires and lamps (louza-v2: photo-matched, see docs/louza-v2-notes.md).
- * ?signs=en swaps the period Chinese signboards for an English atlas with the same layout.
+ * The signboards show an English atlas with the same layout; ?signs=zh keeps the period Chinese baked into the model.
  */
 export default function LouzaSection() {
   const gltf = useGLTF('/models/louza_section.glb')
@@ -44,7 +44,7 @@ export default function LouzaSection() {
   )
 }
 
-/** ?signs=en: the English atlas, same layout (loaded only when asked for). */
+/** The English atlas, same layout (skipped with ?signs=zh). */
 function EnglishSigns({ scene }: { scene: Object3D }) {
   const en = useLoader(TextureLoader, '/images/signs_en.png')
   useEffect(() => {

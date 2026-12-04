@@ -61,7 +61,7 @@ const SCREENS: Screen[] = [
     credit: 'Nanking Road, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
     body: [
       { text: 'Workers at Japanese-owned cotton mills were on strike. On 15 May, a worker named Gu Zhenghong was shot during a dispute at a mill and died of his wounds. His death helped bring workers and students into protest.', tag: 'fact' },
-      { text: 'On 30 May, police arrested student speakers on Nanking Road and took them to Louza Police Station. A crowd gathered outside. That afternoon, the police opened fire.', tag: 'fact' },
+      { text: 'On 30 May, students spoke on Nanking Road against the killing, against the arrest of other students the week before, and against new Settlement by-laws due for a vote that week. From about two o’clock the police arrested the speakers and took them to Louza Police Station. A crowd followed them to the gate, most accounts say to demand their release. At about 3.40 p.m. the police fired into it. The police said the crowd was about to rush the station. That claim was disputed at the time, and still is.', tag: 'fact' },
       { text: 'This experience begins earlier that morning. Your choices cannot prevent the historical shooting. They shape what your character does and what appears in this game’s fictional records of the afternoon.', tag: 'interpretation' },
     ],
   },
@@ -109,6 +109,7 @@ export default function Intro({ onDone, who, part = 'all', doneLabel }: {
       <div className="intro__panel">
         <p className="intro__kicker">{s.kicker}</p>
         <h1>{s.title}</h1>
+        {i === 0 && part !== 'character' && <p className="intro__sound"><b>Turn your sound on.</b> The people you meet and the narrator speak aloud, with subtitles.</p>}
         {s.body.map((b, j) => (
           <p key={j} className="intro__p" style={{ animationDelay: `${0.25 + j * 0.35}s` }}>
             {b.text}
@@ -118,7 +119,7 @@ export default function Intro({ onDone, who, part = 'all', doneLabel }: {
           <h2 id="intro-guide-title">What you will do</h2>
           <ol>{s.steps.map((step) => <li key={step}>{step}</li>)}</ol>
         </section>}
-        {isChar && <p className="intro__controls">Use a keyboard and mouse. Click the street to look around, use WASD to move, E to interact and the number keys to choose. Press Esc to release the mouse.</p>}
+        {isChar && <p className="intro__controls">Use a keyboard and mouse. Click the street to look around, use the arrow keys to move, E to interact and the number keys to choose. Press Esc to release the mouse. Sound on: the lines are spoken, and V switches the voices off.</p>}
         <div className="intro__nav">
           <span aria-label={`Introduction: page ${i + 1} of ${list.length}`}>{list.length > 1 && list.map((_, j) => <i key={j} className={j === i ? 'is-on' : ''} aria-hidden="true" />)}</span>
           {i > 0 && <button className="intro__back" onClick={() => setI(i - 1)}>← Back</button>}

@@ -1,11 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { Html } from '@react-three/drei'
-import { BoxGeometry, CylinderGeometry, InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, Vector3, type CanvasTexture, type Group } from 'three'
-import { merge, type Part, type V3 } from './geo'
-import { BAND, facade, section, sign, signAspect, type FacadeSpec } from './textures'
-import { BOUNDS, KIOSK, labelLayer, nav } from '../lib/nav'
-import { useGame } from '../lib/store'
+import { useFrame } from '@react-three/fiber'
+import { BoxGeometry, CylinderGeometry, InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, type CanvasTexture, type Group } from 'three'
+import { merge, type Part } from './geo'
+import { BAND, facade, sign, signAspect, type FacadeSpec } from './textures'
 
 type Sign = { text: string; x: number; y: number; h: number; sub?: string; bg?: string; fg?: string }
 type B = { x0: number; x1: number; side: 'n' | 's'; h: number; depth?: number; f: Omit<FacadeSpec, 'floors' | 'seed'>; floors: number; signs?: Sign[]; awning?: string; tower?: boolean; label?: string }
@@ -32,14 +29,6 @@ const BUILDINGS: B[] = [
   { x0: 30, x1: 46, side: 's', h: 9, floors: 3, f: { wall: '#ad8a66', bays: 5, style: 'shop' }, awning: '#6b2f24' },
 ]
 
-/** World-space rectangles of the story-critical signs, for the harness frameCheck(). */
-export const SIGN_RECTS = BUILDINGS.filter((b) => b.side === 'n' && b.label && b.signs?.length).map((b) => {
-  const s = b.signs![0]
-  const w = s.h * signAspectFor(s)
-  return { id: b.label!, x: (b.x0 + b.x1) / 2 + s.x, y: s.y, z: -SIDEWALK + 0.35, w, h: s.h }
-})
-function signAspectFor(s: Sign) { return signAspect(sign(s.text, { sub: s.sub, bg: s.bg, fg: s.fg })) }
-
 /**
  * A box whose `face` (BoxGeometry order: +x −x +y −y +z −z) shows the texture and whose
  * other faces sample the plain wall band at the top of the same texture: 1 material, 1 draw call.
@@ -58,36 +47,27 @@ function bandedBox(w: number, h: number, d: number, face: number, map: CanvasTex
   return g
 }
 
-/** `street` (first person): both sides as full façades. `diorama` (old top-down camera): south side cut away. */
-export default function World({ variant = 'diorama', exclude }: { variant?: 'diorama' | 'street'; exclude?: [number, number] }) {
+/** The street for #/walk: both sides as full façades, with the Louza block (`exclude`) left to the Blender section. */
+export default function World({ exclude }: { exclude: [number, number] }) {
   // `exclude`: an x-range where a Blender-built section replaces these placeholder buildings, lamps and ground
-  const outside = (x0: number, x1: number) => !exclude || x1 <= exclude[0] || x0 >= exclude[1]
+  const outside = (x0: number, x1: number) => x1 <= exclude[0] || x0 >= exclude[1]
   const buildings = BUILDINGS.map((b, i) => [b, i] as const).filter(([b]) => outside(b.x0, b.x1))
   return (
     <group>
-      {exclude ? <StreetGround exclude={exclude} /> : <Ground />}
+      <StreetGround exclude={exclude} />
       <group userData={{ part: 'buildings' }}>
-        {buildings.map(([b, i]) => b.side === 's' && variant === 'diorama' ? <CutBuilding key={i} b={b} /> : <Building key={i} b={b} seed={i} />)}
+        {buildings.map(([b, i]) => <Building key={i} b={b} seed={i} />)}
         <Decor exclude={exclude} />
       </group>
       <Lamps exclude={exclude} />
-      {variant === 'diorama' && <Kiosk />}
       <BundEnd />
     </group>
   )
 }
 
-const GROUND = merge([
-  { g: new PlaneGeometry(140, 70), color: '#8d8270', r: [-Math.PI / 2, 0, 0] },
-  ...[-1, 1].flatMap((s): Part[] => [
-    { g: new PlaneGeometry(100, 3.6), color: '#b9ab8d', p: [0, 0.06, s * 6.8], r: [-Math.PI / 2, 0, 0] },
-    { g: new BoxGeometry(100, 0.14, 0.18), color: '#7b7262', p: [0, 0.06, s * 5] },
-  ]),
-  ...[-1.7, 1.7].flatMap((z) => [z - 0.5, z + 0.5]).map((z): Part => ({ g: new BoxGeometry(110, 0.03, 0.06), color: '#6b645a', p: [0, 0.02, z] })),
-])
 const groundMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
 
-/** Ground for the first-person street: pavements at 0.12 m, and nothing inside the Blender section's range. */
+/** Ground for the first-person street: pavements at 0.12 m, and nothing inside the Blender section's range. The tram tracks are src/walk/TramTracks.tsx. */
 function StreetGround({ exclude }: { exclude: [number, number] }) {
   const geo = useMemo(() => {
     const segs: [number, number][] = [[-70, exclude[0]], [exclude[1], 70]]
@@ -98,22 +78,10 @@ function StreetGround({ exclude }: { exclude: [number, number] }) {
         parts.push({ g: new BoxGeometry(L, 0.15, 3.6), color: '#b3a994', p: [c, 0.045, s * 6.8] })
         parts.push({ g: new BoxGeometry(L, 0.16, 0.18), color: '#9e9a90', p: [c, 0.05, s * 5] })
       }
-      for (const z of [-1.7, 1.7].flatMap((z) => [z - 0.5, z + 0.5])) parts.push({ g: new BoxGeometry(L, 0.03, 0.06), color: '#4a4540', p: [c, 0.0, z] })
     }
     return merge(parts)
   }, [exclude])
   return <mesh geometry={geo} material={groundMat} receiveShadow userData={{ part: 'ground' }} />
-}
-
-function Ground() {
-  const onDown = (e: ThreeEvent<PointerEvent>) => {
-    if (useGame.getState().panel) return
-    e.stopPropagation()
-    nav.target = new Vector3(
-      Math.max(-BOUNDS.x, Math.min(BOUNDS.x, e.point.x)), 0,
-      Math.max(-BOUNDS.z, Math.min(BOUNDS.z, e.point.z)))
-  }
-  return <mesh geometry={GROUND} material={groundMat} receiveShadow onPointerDown={onDown} userData={{ part: 'ground' }} />
 }
 
 function Building({ b, seed }: { b: B; seed: number }) {
@@ -139,17 +107,6 @@ function Building({ b, seed }: { b: B; seed: number }) {
       })}
     </group>
   )
-}
-
-/** South side faces away from the camera, so it is a cut section, like an architectural model. */
-function CutBuilding({ b }: { b: B }) {
-  const depth = b.depth ?? 8
-  const w = b.x1 - b.x0
-  const { geo, mat } = useMemo(() => {
-    const map = section(b.signs?.[0]?.text ?? '', b.f.wall, w, depth)
-    return { geo: bandedBox(w - 0.15, CUT, depth, 2, map), mat: new MeshStandardMaterial({ map, roughness: 0.95 }) }
-  }, [b, w, depth])
-  return <mesh geometry={geo} material={mat} position={[(b.x0 + b.x1) / 2, CUT / 2, SIDEWALK + depth / 2]} castShadow receiveShadow />
 }
 
 /** Cornices, awnings and the Sincere tower: one vertex-coloured mesh for the whole street. */
@@ -208,29 +165,6 @@ function Lamps({ exclude }: { exclude?: [number, number] }) {
         <sphereGeometry args={[0.15, 12, 8]} />
         <meshStandardMaterial color="#f4e2b0" emissive="#b8923e" emissiveIntensity={0.35} />
       </instancedMesh>
-    </group>
-  )
-}
-
-const KIOSK_GEO = merge([
-  { g: new BoxGeometry(1.8, 2.2, 1.2), color: '#3d4a3a', p: [0, 1.1, 0] },
-  { g: new BoxGeometry(2.2, 0.15, 1.6), color: '#2b2420', p: [0, 2.35, 0] },
-  ...[-0.5, 0, 0.5].map((x): Part => ({ g: new PlaneGeometry(0.38, 0.5), color: '#e9e0c9', p: [x, 0.9, -0.62] as V3, r: [0, Math.PI, 0] })),
-])
-
-function Kiosk() {
-  const nearest = useGame((s) => s.nearest)
-  const open = useGame((s) => s.open)
-  return (
-    <group position={[KIOSK.x, 0, KIOSK.z]} userData={{ part: 'kiosk' }}>
-      <mesh geometry={KIOSK_GEO} material={decorMat} castShadow onClick={(e) => { e.stopPropagation(); open({ kind: 'archive', tab: 'cards' }) }} />
-      <mesh position={[0, 1.6, -0.62]} rotation-y={Math.PI}><planeGeometry args={[1.6, 0.75]} /><meshStandardMaterial map={sign('ARCHIVE', { sub: 'READ THE RECORD', bg: '#efe4c8', fg: '#231b13' })} /></mesh>
-      <Html position={[0, 3.1, 0]} center distanceFactor={16} zIndexRange={[5, 0]} portal={labelLayer as React.RefObject<HTMLElement>}>
-        <div className={`wlabel${nearest === 'kiosk' ? ' is-near' : ''}`}>
-          <b>Archive Station</b><span>cards &amp; places</span>
-          {nearest === 'kiosk' && <kbd>E · Open</kbd>}
-        </div>
-      </Html>
     </group>
   )
 }

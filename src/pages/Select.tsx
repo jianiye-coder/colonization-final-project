@@ -1,9 +1,8 @@
-import { characters, type CharId } from '../lib/content'
+import { useState } from 'react'
+import { playable, type CharId, type Playable } from '../lib/content'
 import { useGame } from '../lib/store'
-import Seal from '../ui/Seal'
 
 export default function Select() {
-  const completed = useGame((s) => s.completed)
   const current = useGame((s) => s.charId)
   const start = useGame((s) => s.start)
   // all three lives are first person (#/walk); whose day it is is read from the URL once, so this is a full load
@@ -11,7 +10,6 @@ export default function Select() {
     start(id)
     location.href = id === 'C3' ? '?as=bhag#/walk' : id === 'C1' ? '?as=lyle#/walk' : location.pathname + '#/walk'
   }
-  const n = Object.keys(completed).length
 
   return (
     <main className="page page--wide">
@@ -22,37 +20,49 @@ export default function Select() {
         <p>Nanking Road runs through the International Settlement. Foreign ratepayers elect its Municipal Council. Most of its residents are Chinese, but they have no vote.</p>
         <p>Students are distributing handbills. Police are searching rickshaws. Before the afternoon is over, three people on this street will find themselves at Louza Police Station.</p>
       </section>
-      <p className="lead">{n === 0
-        ? 'For a first visit, we suggest Edward Lyle, the British merchant. You can begin with any character.'
-        : n === 1
-          ? 'You have lived one version of this day. Choose another character to see the same street differently.'
-          : 'You have lived multiple versions of this day. Revisit a character, or choose another to compare what you see.'}</p>
-      <div className="dossiers">
-        {characters.map((c, i) => c.locked ? (
-          <article key={c.id} className="dossier dossier--locked rise" style={{ ['--d' as string]: i }}>
-            <header className="dossier__head"><Seal char={c} dim /><div><p className="dossier__no">File {c.id} · {c.locked}</p><h2>{c.role}</h2><p className="dossier__zh">{c.lockNote ? 'Not yet playable' : ''}</p></div></header>
-            <p className="dossier__note">{c.lockNote}</p>
-          </article>
-        ) : (
-          <article key={c.id} className={`dossier rise${current === c.id ? ' is-current' : ''}`} style={{ ['--d' as string]: i }}>
-            {completed[c.id as CharId] && <span className="stamp">Filed</span>}
-            <header className="dossier__head">
-              <Seal char={c} />
-              <div><p className="dossier__no">File {c.id} · Composite character</p><h2>{c.role}</h2><p className="dossier__zh">{c.name}, {c.age}</p></div>
-            </header>
-            <dl className="dossier__fields">
-              <dt>From</dt><dd>{c.origin}</dd>
-              <dt>Work</dt><dd>{c.work}</dd>
-              <dt>Before the law</dt><dd>{c.legal}</dd>
-              <dt>In the city</dt><dd>{c.civic}</dd>
-            </dl>
-            <p className="dossier__q">“{c.question}”</p>
-            <button className="btn btn--ink btn--block" onClick={() => enter(c.id as CharId)}>
-              {`Enter as ${c.name?.split(' ')[0]}`} →
-            </button>
+      <div className="pcards">
+        {playable.map((c, i) => (
+          <article key={c.id} className={`pcard rise${current === c.id ? ' is-current' : ''}`} style={{ ['--d' as string]: i, ['--accent' as string]: c.accent }}>
+            <Portrait c={c} />
+            <div className="pcard__body">
+              <dl className="pcard__facts">
+                <div><dt>Tried by</dt><dd>{c.court}</dd></div>
+                <div><dt>Council vote</dt><dd className={c.vote === 'None' ? 'is-none' : 'is-yes'}>{c.vote}</dd></div>
+                <div><dt>Today</dt><dd>{c.goal}</dd></div>
+              </dl>
+              <details className="pcard__more">
+                <summary>Read the full file</summary>
+                <dl>
+                  <dt>Work</dt><dd>{c.work}</dd>
+                  <dt>Before the law</dt><dd>{c.legal}</dd>
+                  <dt>In the city</dt><dd>{c.civic}</dd>
+                </dl>
+              </details>
+              <button className="btn btn--ink btn--block pcard__go" onClick={() => enter(c.id as CharId)}>
+                {`Enter as ${c.name.split(' ')[0]}`} →
+              </button>
+            </div>
           </article>
         ))}
       </div>
+      <p className="pcards__credit">Portraits: AI-generated illustrations of composite characters by Nano Banana.</p>
+
     </main>
+  )
+}
+
+/** The character's portrait, with name and role over its foot. Until the image exists, a toned plate with the monogram. */
+function Portrait({ c }: { c: Playable }) {
+  const [missing, setMissing] = useState(false)
+  return (
+    <figure className={`pcard__portrait${missing ? ' is-missing' : ''}`}>
+      {missing ? <span className="pcard__mono" aria-hidden="true">{c.seal}</span>
+        : <img src={c.portrait} alt={`Portrait of ${c.name}, ${c.role.toLowerCase()} (illustration)`} onError={() => setMissing(true)} />}
+      <figcaption className="pcard__ident">
+        <p className="pcard__role">{c.role}</p>
+        <h2>{c.name}</h2>
+        <p className="pcard__meta">Age {c.age} · From {c.home} · In Shanghai since {c.since}</p>
+      </figcaption>
+    </figure>
   )
 }

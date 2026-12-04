@@ -243,6 +243,10 @@ def build_human(P, macros, race, identity=(), skin=None, eyebrows="eyebrow001", 
     delete_verts(human, lambda v: any(g.group == gi and g.weight > 0.5 for g in v.groups))  # drop helpers
     P.bones = {b.name for b in rig.data.bones}
     P.dom = dominant_groups(human, P.bones)
+    # the body under the clothes is culled, but every garment is cut from it: straighten its chest first, so
+    # the cloth comes out without a bust and no skin is left to poke through where the cloth was pulled in
+    if P.meta.get("chest", 1.0) * float(os.environ.get("PEOPLE_CHEST", "1")) > 0:
+        straighten_chest(human, P, P.meta.get("chest", 1.0) * float(os.environ.get("PEOPLE_CHEST", "1")))
     eye_bones(P)
     # skin tile from a MakeHuman texture with an optional tone change
     male = macros.get("gender", 1.0) > 0.5
@@ -311,7 +315,7 @@ def arm_t(P, v, bone):
     return (v - h).dot(d) / d.length_squared
 
 
-def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), decimate=0.55, flatten=None, smooth=0, drape=None):
+def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), decimate=0.55, flatten=None, smooth=0, drape=None, chest=0.0):
     """A garment cut from the body: keep(dom_group, world_pos) -> bool, offset(world_pos, dom) -> metres."""
     g = copy_body(P, name)
     dom = P.dom
@@ -356,6 +360,8 @@ def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), 
                 bmesh.ops.smooth_vert(bm, verts=sel, factor=0.6, use_axis_x=False, use_axis_y=True, use_axis_z=False)
             bm.to_mesh(g.data)
             bm.free()
+    if chest:
+        straighten_chest(g, P, chest)
     if iron_groups:
         membrane(g, getattr(P, "nipples", []))
     if decimate and decimate < 1:
@@ -369,6 +375,84 @@ def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), 
     clear_custom_normals(g)
     P.add(g, tile, slot=slot)
     return g
+
+
+ARMS = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")  # everything else on the front of the torso is chest
+
+
+def straighten_chest(g, P, amount, bin_w=0.01, half_w=0.17):
+    """A coat seen from the side runs almost straight from below the collar to the belly: cloth cut from the
+    body otherwise keeps the round of the chest, and in profile or raking sun every figure reads as having
+    a bust. On the front of the torso, every point is pulled toward the straight line from the front of the
+    upper chest to the front of the waist above and below it, out of its hollows as well as back from its
+    rounds (amount: 1 = straight, 0 = as cut). Those two ends are measured in thin columns and smoothed
+    across the chest, so neighbouring columns agree and no ridge is left between them; the moved verts are
+    then relaxed front-to-back so the fall stays soft."""
+    mw = g.matrix_world
+    nm = mw.to_3x3()
+    z_top, z_bot = P.neck_base - 0.07, P.pelvis_top + 0.1
+    gdom = dominant_groups(g, P.bones)
+    pts = []
+    for v in g.data.vertices:
+        p = mw @ v.co
+        # the front half of the torso by position, not by facing: the underside of the chest faces down, and
+        # it is exactly the hollow that has to be filled
+        if not any(k in gdom[v.index] for k in ARMS) and abs(p.x) < half_w and p.y < -0.02 and (nm @ v.normal).y < 0.3 and z_bot - 0.02 < p.z < z_top + 0.02:
+            pts.append((v, p))
+    n = int(round(2 * half_w / bin_w)) + 1
+    xb = [-half_w + k * bin_w for k in range(n)]
+
+    def edge(z0):  # the front of the cloth at height z0, per column (the figure faces −y), gaps filled, smoothed
+        ys = [None] * n
+        for v, p in pts:
+            if abs(p.z - z0) < 0.015:
+                k = int(round((p.x + half_w) / bin_w))
+                ys[k] = p.y if ys[k] is None else min(ys[k], p.y)
+        known = [k for k in range(n) if ys[k] is not None]
+        if not known:
+            return None
+        for k in range(n):
+            if ys[k] is None:
+                lo = max([q for q in known if q < k], default=None)
+                hi = min([q for q in known if q > k], default=None)
+                ys[k] = ys[hi] if lo is None else ys[lo] if hi is None else ys[lo] + (ys[hi] - ys[lo]) * (k - lo) / (hi - lo)
+        for _ in range(3):
+            ys = [(ys[max(0, k - 1)] + 2 * ys[k] + ys[min(n - 1, k + 1)]) / 4 for k in range(n)]
+        return ys
+
+    top, bot = edge(z_top), edge(z_bot)
+    if top is None or bot is None:
+        return []
+
+    def at(arr, x):
+        f = min(n - 1.0, max(0.0, (x + half_w) / bin_w))
+        k = min(n - 2, int(f))
+        return arr[k] + (arr[k + 1] - arr[k]) * (f - k)
+
+    moved = []
+    for v, p in pts:
+        t = (z_top - p.z) / (z_top - z_bot)
+        if not 0.0 < t < 1.0:
+            continue
+        line = at(top, p.x) + (at(bot, p.x) - at(top, p.x)) * t
+        # eased in at the band's ends and toward the sides so there is no step
+        w = amount * min(1.0, 4 * t, 4 * (1 - t)) * min(1.0, (half_w - abs(p.x)) / 0.05)
+        if w > 0 and abs(line - p.y) > 1e-4:
+            v.co = mw.inverted() @ Vector((p.x, p.y + (line - p.y) * w, p.z))
+            moved.append(v.index)
+    if moved:
+        bm = bmesh.new()
+        bm.from_mesh(g.data)
+        bm.verts.ensure_lookup_table()
+        sel = [bm.verts[i] for i in moved if not bm.verts[i].is_boundary]
+        sel = list({e.other_vert(v) for v in sel for e in v.link_edges if not e.other_vert(v).is_boundary} | set(sel))
+        # only a light pass: the cross-section is round, and a long front-to-back relax drags the straightened
+        # front back toward the sides, which raised a new ridge over the nipples
+        for _ in range(3):
+            bmesh.ops.smooth_vert(bm, verts=sel, factor=0.5, use_axis_x=False, use_axis_y=True, use_axis_z=False)
+        bm.to_mesh(g.data)
+        bm.free()
+    return moved
 
 
 def membrane(g, centres, r=0.065, iterations=90):
@@ -475,6 +559,8 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
         return pt + hem + hem_curve * min(1.0, abs(x) / 0.18) ** 2
 
     def keep(gname, p, i):
+        if gname in ("thigh_l", "thigh_r"):  # the sides of the hips above the hem: without them the hem has notches
+            return p.z >= hem_z(p.x)
         if gname not in UPPER or p.z > ct:
             return False
         if gname == "neck_01":
@@ -498,7 +584,11 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
         return puff + 0.004 + fl
 
     ct2 = ct if collar else nb + 0.005
-    fl = flatten_boundary(lambda co: ct2 if co.z > ct2 - 0.03 and abs(co.y) < 0.2 else None, below=False)
+    fl0 = flatten_boundary(lambda co: ct2 if co.z > ct2 - 0.03 and abs(co.y) < 0.2 else None, below=False)
+
+    def fl(g):  # a straight collar, and a straight hem
+        fl0(g)
+        snap_hem(g, P, hem_z)
     if vneck:
         def fl2(g, fl=fl):
             fl(g)
@@ -516,10 +606,48 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
         fl = fl2
     # sleeveless garments keep full resolution: decimating them leaves ragged armholes
     dec = decimate if decimate is not None else (1.0 if sleeve < 0 else 0.55)
-    g = cut(P, name, keep, off, tile, slot, flatten=fl, smooth=P.meta.get("cloth_smooth", 8), drape=(nb - 0.08, pt - 0.1) if P.meta.get("drape") else None, decimate=dec)
+    g = cut(P, name, keep, off, tile, slot, flatten=fl, smooth=P.meta.get("cloth_smooth", 8), drape=(nb - 0.08, pt - 0.1) if P.meta.get("drape") else None, decimate=dec,
+            chest=P.meta.get("chest", 1.0) * float(os.environ.get("PEOPLE_CHEST", "1")))  # PEOPLE_CHEST=0: as cut (trials)
+    snap_hem(g, P, hem_z)  # again: decimation can lift a few hem verts back off the line
     if ring:
         stand_collar(P, g, tile, slot)
     return g
+
+
+HEM_GROUPS = ("pelvis", "spine_01", "spine_02", "thigh_l", "thigh_r")
+
+
+def snap_hem(g, P, hem_z, margin=0.07):
+    """Cut along mesh edges, a hem zigzags up and down by centimetres, and where it rides up the trousers or
+    the hem skirt below no longer overlap it: the hem reads as torn. Snap every open edge of the torso (not
+    the cuffs) that lies within `margin` of the hem line onto it, then even it out round the body."""
+    mw = g.matrix_world
+    inv = mw.inverted()
+    gdom = dominant_groups(g, P.bones)
+    bm = bmesh.new()
+    bm.from_mesh(g.data)
+    bm.verts.ensure_lookup_table()
+    hem = set()
+    for e in bm.edges:
+        if e.is_boundary:
+            for v in e.verts:
+                p = mw @ v.co
+                if gdom[v.index] in HEM_GROUPS and p.z < hem_z(p.x) + margin:
+                    hem.add(v)
+    for v in hem:
+        p = mw @ v.co
+        v.co = inv @ Vector((p.x, p.y, hem_z(p.x)))
+    # the snapped loop keeps the zigzag in plan (in and out); relax it along the loop, in x and y only
+    for _ in range(6):
+        new = {}
+        for v in hem:
+            nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary and e.other_vert(v) in hem]
+            if len(nb) == 2:
+                new[v] = (v.co + nb[0].co + nb[1].co) / 3
+        for v, c in new.items():
+            v.co.x, v.co.y = c.x, c.y
+    bm.to_mesh(g.data)
+    bm.free()
 
 
 def stand_collar(P, garment, tile, slot, height=0.032):

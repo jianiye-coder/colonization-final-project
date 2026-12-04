@@ -108,15 +108,15 @@ export const AFTERNOON_CUES: Cue[] = [
   { at: 2, who: '', text: 'The pavement outside the station is packed. Somewhere ahead, a voice you know.' },
   { at: 7, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
   { at: 14, who: 'Chen Liang', text: 'They have taken our classmates into that station. We are here to ask for them back.', talk: true },
-  { at: 21, who: '', text: 'The crowd takes up the shout. 打倒帝國主義: Down with imperialism. 收回租界: Take back the Settlement.' },
+  { at: 21, who: '', text: 'The crowd takes up the shout: “Down with imperialism! Take back the Settlement!”' },
   { at: 27, who: '', text: 'Chen Liang steps down and pushes toward the gate. The crowd moves with him, and you with it.' },
 ]
 export const GATE_CUES: Cue[] = [
   { at: 1, who: '', text: 'At the gate stands a line of about two dozen constables, Sikh and Chinese, with rifles. British officers are with them.' },
 ]
-export const GATE_CHOICE_AT = 7 // seconds into the gate stage
+export const GATE_CHOICE_AT = 10.5 // seconds into the gate stage (after the narrated opening line has been said)
 export const GATE_CHOICE: Beat = {
-  lines: [{ who: '', text: 'A British inspector shouts something. You catch 停, stop, and nothing else over the noise. Behind you, people are still pushing forward.', tag: 'fiction' }],
+  lines: [{ who: '', text: 'A British inspector shouts something. Over the noise you catch one word, “Stop,” and nothing else. Behind you, people are still pushing forward.', tag: 'fiction' }],
   choices: [
     { key: '1', label: 'Stay with the crowd at the gate', next: 'stay' },
     { key: '2', label: 'Get back to your rickshaw and pull out', next: 'flee' },

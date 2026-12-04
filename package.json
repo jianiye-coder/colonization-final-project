@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "npm run build && rm -rf .vercel/output && mkdir -p .vercel/output && cp -R dist .vercel/output/static && echo '{\"version\":3}' > .vercel/output/config.json && npx -y vercel@latest deploy --prebuilt --prod --yes"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

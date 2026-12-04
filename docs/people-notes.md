@@ -67,6 +67,19 @@ verified against a primary source; private carts are dark lacquer.
   skins, bob02 hair, eyebrow005/009, low-poly eyes. Punjabi complexion: the middle-aged caucasian skin toned
   warm brown. Turbans, beards, hats, puttees and the cart are hand-modelled.
 
+### Chests and hems (3 Dec 2026)
+
+- **No busts.** Garments are cut from the body and pushed out along its normals, so they kept the round of the
+  pectorals and the nipples, and every figure read as having a bust. `people_lib.straighten_chest()` now pulls the
+  front of the torso, both ways, onto the straight line from the upper chest (neck base − 7 cm) to the waist (pelvis
+  + 10 cm). The two ends are measured in 1 cm columns and smoothed across the chest, so neighbouring columns agree
+  (independent 2 cm columns left a 7 mm ridge right over the nipples). It runs on the **body** in `build_human`,
+  before any garment is cut, so no skin pokes through, and again on each `jacket()`. The relax afterwards stays
+  light (3 passes front-to-back). 40 passes dragged the front back toward the sides and raised a new ridge.
+  - Amount: men 1.0; women `P.meta["chest"] = 0.8` (hardly any bust, not quite flat). `PEOPLE_CHEST=0` builds as cut, for comparison.
+  - `chen.py` calls the same function on Chen Liang's body before the tunic is cut, and lays `membrane()`s over his navel and nipples (the navel had folded into a star, which became a hole once the chest was straightened).
+- **Straight hems.** A hem cut along mesh edges zigzags by centimetres, and where it rode up it left holes above the hem skirt or the trousers: the hems read as torn. `snap_hem()` snaps the torso's open edges within 7 cm of the hem line onto it, and relaxes the loop in plan. It runs before smoothing and again after decimation. Cuffs are left alone. `jacket()` also keeps the thigh-weighted skin at the sides of the hips above the hem, which had been cut out as notches.
+
 ## In the game (`src/walk/Population.tsx`, `PopulationCast.tsx`)
 
 - `useGLTF` per model, `SkeletonUtils.clone` per person, its own `AnimationMixer`; one clip at full weight

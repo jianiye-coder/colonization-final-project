@@ -91,24 +91,3 @@ export const signAspect = (t: CanvasTexture) => {
   const c = t.image as HTMLCanvasElement
   return c.width / c.height
 }
-
-/** Cut-away section seen from above (the diorama's removed "fourth wall"): a hatched,
- *  darker roof so it never outshines the street, with a small name plaque on the street edge. */
-export function section(name: string, wall: string, wUnits: number, dUnits: number) {
-  const PX = 48, W = Math.round(wUnits * PX), H = Math.round(dUnits * PX)
-  return tex(`sec:${name}:${wall}:${W}:${H}`, W, H + BAND, (g) => {
-    g.fillStyle = wall; g.fillRect(0, 0, W, BAND)
-    g.translate(0, BAND)
-    g.fillStyle = '#9f9272'; g.fillRect(0, 0, W, H)
-    g.strokeStyle = 'rgba(60,48,32,0.35)'; g.lineWidth = 2
-    for (let x = -H; x < W; x += 14) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + H, 0); g.stroke() }
-    g.strokeStyle = 'rgba(35,27,19,0.55)'; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4)
-    if (name) {
-      g.font = `700 26px ${SERIF}`
-      const tw = g.measureText(name).width + 28
-      g.fillStyle = '#efe4c8'; g.fillRect(W / 2 - tw / 2, 12, tw, 38)
-      g.strokeStyle = '#231b13'; g.lineWidth = 2; g.strokeRect(W / 2 - tw / 2, 12, tw, 38)
-      g.fillStyle = '#231b13'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, W / 2, 32)
-    }
-  })
-}

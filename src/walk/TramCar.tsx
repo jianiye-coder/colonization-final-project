@@ -6,27 +6,25 @@ import { TRAM, nav } from '../lib/nav'
 import { useGame } from '../lib/store'
 
 const TRAM_SPEED = 3.2
-const tram = { v: TRAM_SPEED, clearFor: 0, bellAt: -99 }
-const lang = new URLSearchParams(location.search).get('signs') === 'en' ? 'en' : 'zh'
+const tram = { v: TRAM_SPEED, clearFor: 0 }
+const lang = new URLSearchParams(location.search).get('signs') === 'zh' ? 'zh' : 'en' // English by default; ?signs=zh for the period Chinese
 
-/** Start state, as resetLife does for the diorama's tram (nav.tramX is shared between the two routes). */
-export function resetTram() { nav.tramX = -30; tram.v = TRAM_SPEED; tram.clearFor = 0; tram.bellAt = -99 }
+/** Start state. */
+export function resetTram() { nav.tramX = -30; tram.v = TRAM_SPEED; tram.clearFor = 0 }
 
 /**
  * The walk's tram (#/walk): a Brush-built four-wheel single-deck motor car of the Shanghai Electric
  * Construction Co., c.1925, built in Blender (blender/tram.py: saloon, end platforms, clerestory roof,
- * trolley pole up to the contact wire, roof boards). Same movement and stop logic as `Tram` in
- * src/game/Life.tsx: it runs east along the south track, eases to a stop when the player is in the box
- * ahead of its front dash, rings once (toast), and moves off 1 s after the way is clear; in the afternoon
+ * trolley pole up to the contact wire, roof boards). It runs east along the south track, eases to a stop when the player is in the box
+ * ahead of its front dash, and moves off 1 s after the way is clear; in the afternoon
  * it stands east of the crowd. No occlusion fade: in first person the camera is the player.
- * Its state resets on mount. ?signs=en swaps the boards for English ones. (The stop toast goes to the
- * store; /walk has no toast display yet.)
+ * Its state resets on mount. The boards are English (?signs=zh for the Chinese ones).
  */
 export default function TramCar() {
   const g = useRef<Group>(null)
   const gltf = useGLTF('/models/tram.glb')
   const phase = useGame((s) => s.phase)
-  // fresh state on every visit: a new Canvas restarts its clock, and /diorama may have left nav.tramX elsewhere
+  // fresh state on every visit: a new Canvas restarts its clock
   useEffect(() => { if (useGame.getState().phase !== 'afternoon') resetTram() }, [])
   const scene = useMemo(() => {
     gltf.scene.traverse((o) => {
@@ -39,7 +37,7 @@ export default function TramCar() {
   }, [gltf])
   useEffect(() => { if (phase === 'afternoon') { nav.tramX = -6; tram.v = 0 } }, [phase])
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const p = nav.player
     if (useGame.getState().phase === 'afternoon') {
@@ -53,10 +51,6 @@ export default function TramCar() {
       // ease (≈0.6 s to stop from full speed)
       const acc = TRAM_SPEED / 0.6
       tram.v += Math.max(-acc * dt, Math.min(acc * dt, want - tram.v))
-      if (blocked && tram.v < 0.5 && clock.elapsedTime - tram.bellAt > 12) {
-        tram.bellAt = clock.elapsedTime
-        useGame.getState().toast('Clang! The tram stops for you.')
-      }
       nav.tramX += tram.v * dt
       if (nav.tramX > 60) nav.tramX = -60
     }
@@ -70,7 +64,7 @@ export default function TramCar() {
   )
 }
 
-/** ?signs=en: English roof and route boards (loaded only when asked for). */
+/** English roof and route boards (skipped with ?signs=zh). */
 function EnglishBoards({ scene }: { scene: Object3D }) {
   const en = useLoader(TextureLoader, '/images/tram_boards_en.png')
   useEffect(() => {

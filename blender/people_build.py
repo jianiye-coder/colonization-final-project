@@ -224,6 +224,7 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
     P = L.Person(name)
     P.meta["cloth_smooth"] = 16
     P.meta["drape"] = True
+    P.meta["chest"] = 0.8  # a jacket over a woman's figure: hardly any bust, but not quite flat
     L.build_human(P, dict(gender=0.0, age=age, muscle=0.4, weight=weight, proportions=0.6, height=height, cupsize=0.35, firmness=0.5), ASIAN, ident,
                   skin=dict(path=SKIN[skin], sat=0.86), eyebrows="eyebrow009", hair_mhclo="hair/bob02/bob02.mhclo" if hair == "bob" else None)
     L.remember_feet(P)

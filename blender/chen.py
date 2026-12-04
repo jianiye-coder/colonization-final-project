@@ -305,6 +305,22 @@ def tunic(human, neck_base, pelvis_top, bones, collar_top):
         flare = 0.045 * min(1.0, max(0.0, (pelvis_top + 0.06 - z) / 0.14))  # the jacket hangs off the hips
         v.co += v.normal * ((0.016 + flare) if z < neck_base - 0.03 else 0.006 + 0.008 * max(0.0, (neck_base - z) / 0.03))
     iron(t)  # after the puff: the offset follows the skin's normals, which radiate from the nipple poles
+    # the navel is a pole too: the puff along its radiating normals folds the cloth into a star (a hole, once
+    # the chest is straightened); a membrane over it, pinned at its rim, as for the crowd's nipples
+    import people_lib
+    tw = t.matrix_world
+    mid = [tw @ v.co for v in t.data.vertices if abs((tw @ v.co).x) < 0.012 and pelvis_top - 0.02 < (tw @ v.co).z < pelvis_top + 0.16 and (tw @ v.co).y < 0]
+    if mid:
+        navel = max(mid, key=lambda p: p.y)  # the deepest point down the front midline
+        people_lib.membrane(t, [navel], r=0.045, iterations=120)
+    # and over the nipples, where ironing alone leaves a small crater
+    ng = human.vertex_groups.get("nipple")
+    if ng:
+        hw = human.matrix_world
+        for sgn in (1, -1):
+            pts = [hw @ v.co for v in human.data.vertices if (hw @ v.co).x * sgn > 0 and any(x.group == ng.index and x.weight > 0.3 for x in v.groups)]
+            if pts:
+                people_lib.membrane(t, [sum(pts, Vector()) / len(pts)])
     for m in list(t.modifiers):
         if m.type != "ARMATURE":
             t.modifiers.remove(m)
@@ -1030,6 +1046,12 @@ def main():
     delete_verts(human, lambda v: any(g.group == gi and g.weight > 0.5 for g in v.groups))
     bones = {b.name for b in rig.data.bones}
     collar_top = neck_base + 0.028
+    # straighten the chest before the tunic is cut from it (people_lib.straighten_chest, as for the crowd):
+    # otherwise the cloth keeps the round of the pectorals and the nipples, and he reads as having a bust
+    sys.path.insert(0, HERE)
+    from types import SimpleNamespace
+    import people_lib
+    people_lib.straighten_chest(human, SimpleNamespace(neck_base=neck_base, pelvis_top=pelvis_top, bones=bones), 1.0)
     t = tunic(human, neck_base, pelvis_top, bones, collar_top)
     tr = trousers(human, bones, pelvis_top + 0.06, ankle_z)
     sh = shoes(human, bones, ankle_z)

@@ -84,11 +84,11 @@ export const LINE_CUES: Cue[] = [
   { at: 2, who: '', text: 'From the gateway the street is a wall of faces. The students are at the front.' },
   { at: 8, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
   { at: 15, who: '', text: 'It is the student from the rickshaw. He sees you in the line. He does not stop speaking.' },
-  { at: 21, who: '', text: 'Someone near the front shouts 紅頭阿三 at you: “red-head Ah San,” red for the turban. It is what Shanghai calls the Indian constables, and not kindly. It is not the first time today.' },
+  { at: 21, who: '', text: 'Someone near the front shouts at you: “Red-head Ah San,” red for the turban. It is what Shanghai calls the Indian constables, and not kindly. It is not the first time today.' },
   { at: 27, who: '', text: 'The crowd presses toward the gate.' },
 ]
 export const LINE_GATE_CUES: Cue[] = [
-  { at: 1, who: '', text: 'The inspector beside you shouts. You catch 停, stop. Afterwards he will testify that he shouted, in Shanghainese: “Stop! If you do not stop, I will shoot!”' },
+  { at: 1, who: '', text: 'The inspector beside you shouts. You catch one word: “Stop.” Afterwards he will testify that he shouted, in Shanghainese: “Stop! If you do not stop, I will shoot!”' },
 ]
 export const ORDER: Beat = {
   lines: [{ who: '', text: 'Seconds later, he gives the order to fire.', tag: 'fact' }],

@@ -53,7 +53,7 @@ export const SCRIPT: Record<string, Beat> = {
   },
   ask: {
     lines: [
-      { who: 'Chen Liang', text: 'Words. The name of a worker shot at a Japanese mill two weeks ago — Gu Zhenghong.', tag: 'fiction', talk: true },
+      { who: 'Chen Liang', text: 'Just words. The name of a worker shot at a Japanese mill two weeks ago — Gu Zhenghong.', tag: 'fiction', talk: true },
       { who: 'Chen Liang', text: 'People should know it. That is all. Will you take me or not?', tag: 'fiction', talk: true },
       { who: '', text: 'Gu Zhenghong was shot at the Naigai Wata mill on 15 May 1925 and died of his wounds. Students spoke about his death across the city in the following weeks.', tag: 'fact' },
     ],
