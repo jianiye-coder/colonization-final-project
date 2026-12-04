@@ -315,6 +315,46 @@ def arm_t(P, v, bone):
     return (v - h).dot(d) / d.length_squared
 
 
+def on_arm(P, p, t0=0.0, r=0.085):
+    """Is a world point on the upper arm beyond the fraction t0 of the bone (0 = the shoulder joint), within r
+    of its axis? The side is the one whose upper arm is on the point's side of the body."""
+    for bone in ("upperarm_l", "upperarm_r"):
+        b = P.rig.data.bones[bone]
+        h, t = P.rig.matrix_world @ b.head_local, P.rig.matrix_world @ b.tail_local
+        if (h.x > 0) != (p.x > 0):
+            continue
+        d = t - h
+        s = (p - h).dot(d) / d.length_squared
+        return s > t0 and (p - (h + d * s)).length < r
+    return False
+
+
+def relax_armholes(g, P, iters=24):
+    """The armholes of a sleeveless garment, cut along mesh edges, zigzag by a centimetre or two and read as
+    torn: smooth each open loop above the hem and below the neck along itself."""
+    mw = g.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(g.data)
+    loop = set()
+    for e in bm.edges:
+        if e.is_boundary:
+            for v in e.verts:
+                p = mw @ v.co
+                if P.pelvis_top + 0.05 < p.z < P.neck_base - 0.035 and abs(p.x) > 0.06:
+                    loop.add(v)
+    for _ in range(iters):
+        new = {}
+        for v in loop:
+            nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary and e.other_vert(v) in loop]
+            if len(nb) == 2:
+                new[v] = (v.co * 2 + nb[0].co + nb[1].co) / 4
+        for v, c in new.items():
+            v.co = c
+    bm.to_mesh(g.data)
+    bm.free()
+    return len(loop)
+
+
 def cut(P, name, keep, offset, tile, slot, iron_groups=("nipple", "nippleTip"), decimate=0.55, flatten=None, smooth=0, drape=None, chest=0.0):
     """A garment cut from the body: keep(dom_group, world_pos) -> bool, offset(world_pos, dom) -> metres."""
     g = copy_body(P, name)
@@ -563,10 +603,12 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
             return p.z >= hem_z(p.x)
         if gname not in UPPER or p.z > ct:
             return False
+        if sleeve < 0 and not collar and p.z > nb + 0.005:
+            return False  # a waistcoat: a level neckline whatever bone the skin follows (the chest's ran up the neck in tongues)
         if gname == "neck_01":
             return p.z < ct if collar else p.z < nb + 0.005
-        if sleeve < 0 and (gname in ("lowerarm_l", "lowerarm_r") or (gname in ("upperarm_l", "upperarm_r") and arm_t(P, p, gname) > 0.08)):
-            return False  # sleeveless (waistcoat): stop at the shoulder, along the arm's edge loops
+        if sleeve < 0 and (gname in ("lowerarm_l", "lowerarm_r") or on_arm(P, p)):
+            return False  # sleeveless (waistcoat): cut round the arm at the shoulder joint (by shape, not by weight group)
         if gname in ("lowerarm_l", "lowerarm_r") and arm_t(P, p, gname) > sleeve:
             return False
         if gname in ("pelvis", "spine_01", "spine_02") and p.z < hem_z(p.x):
@@ -579,16 +621,20 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
 
     def off(p, gname):
         fl = flare * min(1.0, max(0.0, (pt + 0.06 - p.z) / 0.14))
-        if p.z > nb - 0.03:
-            return 0.006 + 0.008 * max(0.0, (nb - p.z) / 0.03)
+        if p.z > nb - 0.03:  # (a waistcoat 6 mm further out: at the same ease it and the gown cut through each other)
+            return 0.006 + 0.008 * max(0.0, (nb - p.z) / 0.03) + (0.006 if sleeve < 0 else 0.0)
+        if sleeve < 0 and gname in ("upperarm_l", "upperarm_r", "clavicle_l", "clavicle_r"):
+            return min(puff, 0.022) + 0.004  # a waistcoat's shoulders: just over the gown, not standing off like a cape
         return puff + 0.004 + fl
 
     ct2 = ct if collar else nb + 0.005
     fl0 = flatten_boundary(lambda co: ct2 if co.z > ct2 - 0.03 and abs(co.y) < 0.2 else None, below=False)
 
-    def fl(g):  # a straight collar, and a straight hem
+    def fl(g):  # a straight collar, and a straight hem (and smooth armholes)
         fl0(g)
         snap_hem(g, P, hem_z)
+        if sleeve < 0:
+            relax_armholes(g, P)
     if vneck:
         def fl2(g, fl=fl):
             fl(g)
@@ -936,18 +982,21 @@ def _skirt_panels(P, o, gp, K, cx, cy, z0, hem_z, ring_pts, segs, dirs, leg_pad)
     P.meta["skirt_panels"] = dict(K=K, cx=cx, cy=cy, z0=z0, zk=zk, band=band, hem_z=hem_z, rings=rings, legs=legs)
 
 
-def cull_under(P, under, over, reach=0.06):
+def cull_under(P, under, over, reach=0.06, keep_fn=None):
     """Delete the part of a garment that another garment covers (a gown under a waistcoat). Cut from the
     same body with different ease, the two layers cross in places and the inner one shows through in
     patches; hidden cloth need not exist. A vertex is covered if the outer garment lies within `reach`
     along its normal, in front or behind (so the patches that poke through go too). One ring of margin
-    is kept, so the cut edge stays tucked under the outer garment."""
+    is kept, so the cut edge stays tucked under the outer garment. keep_fn(world_pos) -> True keeps a vertex
+    whatever (cloth that shows beyond the outer garment's edges: a gown's collar above a waistcoat)."""
     bvh = BVHTree.FromObject(over, bpy.context.evaluated_depsgraph_get())
     mw = under.matrix_world
     nm = mw.to_3x3()
     covered = set()
     for v in under.data.vertices:
         p, n = mw @ v.co, (nm @ v.normal).normalized()
+        if keep_fn and keep_fn(p):
+            continue
         if bvh.ray_cast(p, n, reach)[0] is not None or bvh.ray_cast(p, -n, reach)[0] is not None:
             covered.add(v.index)
     bm = bmesh.new()

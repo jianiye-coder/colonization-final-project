@@ -164,7 +164,8 @@ def v_gown(name, skin, age, ident, gown, hat=None, hair=CROP, vest=None, seed=0,
     cloth(P, "binding", shade(gown, 0.7), 1, noise=0.03, size=32)
     cloth(P, "trousers", "#2a2a2e", 2)
     g = L.jacket(P, "gown", hem=-0.06, sleeve=1.0, puff=0.016, flare=0.03, ring=True)
-    L.dajin(P, g, "binding", 1)
+    if not vest:  # under a waistcoat the 大襟 is hidden, and where it ran out to the armpit it read as a tear
+        L.dajin(P, g, "binding", 1)
     # the panels swing the cloth clear of the legs, so the gown no longer needs the old wide rest flare (0.13 / 0.08)
     L.skirt(P, "gown", slot=1, top=-0.035, hem_z=hem, flare_front=float(os.environ.get("GFF", "0.07")), flare_side=float(os.environ.get("GFS", "0.05")),
             thigh_follow=float(os.environ.get("GF", "0.55")), panels=8, leg_pad=float(os.environ.get("GLP", "0.02")))
@@ -172,7 +173,9 @@ def v_gown(name, skin, age, ident, gown, hat=None, hair=CROP, vest=None, seed=0,
     if vest:
         cloth(P, "vest", vest, 4, noise=0.05)
         vo = L.jacket(P, "vest", slot=4, hem=-0.07, sleeve=-1.0, puff=0.038, flare=0.04, collar=False, name="Vest")
-        L.cull_under(P, g, vo)  # the gown under the waistcoat showed through it in patches
+        # the gown under the waistcoat showed through it in patches; its collar above the waistcoat's neckline and
+        # its sleeves beyond the armholes stay whole (culled there, they were left ragged)
+        L.cull_under(P, g, vo, keep_fn=lambda p: p.z > P.neck_base or L.on_arm(P, p, t0=0.06, r=0.075))
     hat_and_hair(P, hat, hair)
     L.cull_body(P)
     finish_shoes(P, "cloth")

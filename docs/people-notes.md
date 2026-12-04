@@ -78,6 +78,12 @@ verified against a primary source; private carts are dark lacquer.
   light (3 passes front-to-back). 40 passes dragged the front back toward the sides and raised a new ridge.
   - Amount: men 1.0; women `P.meta["chest"] = 0.8` (hardly any bust, not quite flat). `PEOPLE_CHEST=0` builds as cut, for comparison.
   - `chen.py` calls the same function on Chen Liang's body before the tunic is cut, and lays `membrane()`s over his navel and nipples (the navel had folded into a star, which became a hole once the chest was straightened).
+- **A tidy waistcoat (gown_a, 马甲).** It read as torn in rags: the armholes followed the weight groups and zigzagged,
+  the shoulders stood off 4 cm like a cape, and the gown under it was culled in ragged patches at the neck and
+  sleeves. Now `jacket(sleeve=-1)` cuts round the arm by shape at the shoulder joint (`on_arm`) and smooths the
+  armholes (`relax_armholes`), keeps the shoulders just over the gown, cuts a level neckline 6 mm over the gown's,
+  and `cull_under(keep_fn=...)` leaves the gown whole above the neckline and beyond the armholes. Under a waistcoat
+  the 大襟 binding is not drawn (it ran out to the armpit and read as a tear).
 - **Straight hems.** A hem cut along mesh edges zigzags by centimetres, and where it rode up it left holes above the hem skirt or the trousers: the hems read as torn. `snap_hem()` snaps the torso's open edges within 7 cm of the hem line onto it, and relaxes the loop in plan. It runs before smoothing and again after decimation. Cuffs are left alone. `jacket()` also keeps the thigh-weighted skin at the sides of the hips above the hem, which had been cut out as notches.
 
 ### Zhou Desheng and Bhag Singh as the others see them (3 Dec 2026)
