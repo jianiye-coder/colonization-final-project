@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import { AnimationClip, AnimationMixer, Bone, LoopRepeat, Mesh, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three'
 import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp } from './scene'
 import { GATE, SPEAK, story } from './day'
-import { modelUrl } from './PopulationCast'
+import { PEOPLE_V } from './PopulationCast'
 
 /**
  * The street walkers' Sit clip, fitted to Chen Liang: rotations only, so his bones keep their own lengths,
@@ -36,7 +36,8 @@ const HEAD_LIMIT = (55 * Math.PI) / 180
  */
 export default function ChenActor() {
   const gltf = useGLTF('/models/chen.glb')
-  const sitter = useGLTF(modelUrl('jacket_a')) // for its Sit clip
+  // for its Sit clip: always the MPFB walker, whose rest pose is Chen's (the native models have their own bind pose)
+  const sitter = useGLTF(`/models/people/jacket_a.glb?v=${PEOPLE_V}`)
   const { camera } = useThree()
   const root = useRef<Object3D>(null)
 

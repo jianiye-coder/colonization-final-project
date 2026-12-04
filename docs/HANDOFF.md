@@ -859,3 +859,51 @@ python3 blender/native/build_crowd.py woman_a --from rig --jobs 2
 - 西装没有真正的翻领，衬衫领是借用学生装的立领；
 - 拇指虎口近看有小折痕；
 - 这些都是静态展示模型，还不能进游戏：没有动画，没有减面和烘焙，袖子只适用于这一个站姿。
+
+### A.14 原生路人进游戏（2026-12-03，接 A.13）
+原生路人现在可以在游戏里看：开发模式下打开 `/?people=native#/walk`，8 个普通路人换成原生版本。老徐、两个巡捕、车夫不变，陈良也还是 MPFB 版。默认仍是原来的 MPFB 模型。
+
+**命令**（先用 `build_crowd.py` 生成 `assets-src/native_human/crowd/<id>.blend`）：
+```
+python3 blender/native/build_game.py              # 8 个人依次导出并做 meshopt 压缩，约 25 分钟
+python3 blender/native/build_game.py woman_a      # 只导一个
+blender -b --factory-startup --python blender/native/game_check.py -- out.png a.glb b.glb   # 渲染 Idle + 一个走路周期（只能读未压缩的 GLB）
+```
+- 输出到 `public/models/people_native/<variant>.glb`：laborer_a→jacket_a，laborer_b→jacket_b，gown_a/b、western_a/b、woman_a/b 同名。日志在 `docs/screens/native/crowd/<id>/game.log`。
+- **一次只跑一个**。两个 GPU 烘焙同时跑，每个从 2.6 分钟变成 28 分钟。
+
+**`game_export.py` 做了什么**：
+1. **减面**：每个可见部件按工作室渲染里的放松站姿取出，逐件减面。头从 120 万面减到 7200 面，全身约 2.4–2.6 万面，和 MPFB 路人相当；LOD1 是全身的 20%。长衫和裤子减面前先做 Laplacian 平滑，否则 SDF 壳上的细波纹会被减面放大成竖条纹。
+2. **头发**：较长的发型（发梢离头皮 p75 > 12 mm）用发丝点云做一个 2.5 mm 体素的发壳；寸头和光头直接烘焙在头皮上。
+3. **权重**：每个部件按距离取自己原模型的权重。脖子下段渐变到身体的权重。上衣袖子原来只跟着胸骨走（只适合一个姿势），现在用 `tailored` 的袖子判定，改成取手臂皮肤的权重。长衫下摆和女式长裙用 8 片两段的裙片骨骼（`skirt_k`、`skirt_k_lo`），和 MPFB 的做法一样；裙片的摆动动画来自源模型。
+4. **贴图**：只烘焙一张 2048 的反照率图集，方法是把所有材质临时改成发光后烘焙。Cycles 不能用 Hair Curves 作烘焙源，所以头发、眉毛、睫毛先用几何节点转成细管。法线贴图和粗糙度试过，都去掉了：街上的距离下，毛孔和布纹只会变成摩尔纹，薄壳还会翻面。`_slot` 换色槽的底色取烘焙结果的中位数。
+5. **骨骼**：摆好的姿势直接当绑定姿势（衣服本来就是按这个姿势做的）。去掉 IK 辅助骨，骨骼改用街上模型的名字（`thigh_l`、`calf_l`、`foot_l`、`ball_l`、`head`、`spine_01..03` 等），`PopulationFeet` 的脚锁可以直接用。
+6. **动画**：从对应的 MPFB GLB 取 Idle、IdleB、Walk、WalkB、Run、Sit，按骨骼方向重定向。两套骨骼在各自的中性 rest 姿势下对齐，所以陈良式的站姿和胯部转动不会带进走路。骨盆位移按髋高比例缩放（例如 0.887 / 0.838），extras 里的 `walks` 速度也按同样比例缩放，接触标记不变。手指保持绑定时的放松弯曲：MPFB 的手形套上来像爪子。
+
+**独立审查后修的问题**：
+- 减面时拷贝出来的网格带着原模型的旧权重，导致袖子只跟手臂走一半、长衫膝下一半钉在骨盆上。现在先清空再重建权重。
+- 长衫袖口沾了裙片权重。
+- 下巴和下唇按高度混进了脖子的权重。现在脸前部全部跟头走。
+- 坐姿的骨盆被髋高比例放大，woman_b（比例 1.22）会浮在车座上方约 10 cm。现在坐姿时髋关节对齐源模型。
+- 黑发烘焙成了红棕色。
+- `game_check.py` 在第二个模型以后渲染的是第一个人的动画。
+- `build_game.py` 失败时会留下不完整的 GLB。
+
+**游戏这边**：
+- `PopulationCast.tsx`：新增 `NATIVE_PEOPLE` 和 `NATIVE_MODELS`。渲染仍走 'real' 路线，所以不会触发水墨描边。
+- `ChenActor.tsx`：陈良坐车用的 Sit 动画固定读 MPFB 的 `people/jacket_a.glb`，因为原生模型的绑定姿势和陈良的骨骼不同。
+- 另一个会话的 `vite.config.js` 在正式构建时会删掉 `people_native`，所以**部署版里没有原生路人**。要换成默认，需要改那里，并把 `modelUrl` 的默认值改掉。
+
+**看过的场景**：
+- 早上的人行道：走路、绕行、长衫下摆摆动，腿不穿出；
+- 车上坐着的西洋乘客（Sit）；
+- 店门口站着的人（IdleB，双手交握）；
+- 下午 Louza 门口的人群（换色正常）。
+
+下午人群场景 174 次绘制调用、85 万面。
+
+**已知不足**：
+- 脸在近处偏暗、偏平：没有法线贴图，皮肤只有反照率；
+- UV 用的是 Smart UV，碎块多，脸的分辨率大约 500 像素；
+- CAST 的 `who` 描述里有瓜皮帽、毡帽、草帽、马甲，原生路人都没有；
+- 陈良本人还没导出（`chen.glb` 要 Idle、Walk、Talk，还有眼睛骨骼和下巴形变，比路人多一步）。
