@@ -935,3 +935,4 @@ blender -b --factory-startup --python blender/native/game_check.py -- out.png a.
 - 改过的旁白已经用 `python3 scripts/voice_lines.py` 重新配音（新的 mp3 和 `voices.json` 一起提交）。
 - 同一天按 Jenny 要求去掉了路面上的三个铸铁井盖（`street_louza.py`，近乎黑色，看上去像洞），`louza_section.glb` 重新生成并压缩，只有 `Louza_iron` 少了 180 个三角面。
 - 截图在 side-session notes 的 `volley-fallen-shots/`。
+- **陈良的领口**（2026-12-04）：用原生陈良的立领做法（`blender/native/cloth.py` 的 `collar`），放到 MPFB 陈良身上。上衣停在领口线，不再顺着脖子往上长（那样正面开口很宽、边缘是锯齿）。领子单独做一圈：三层，领脚往外撑 12 mm 压住上衣领口，中间贴着脖子留约 5 mm 余量，上口往里收 3 mm；正面留一道窄口，布厚 2.2 mm，细分一次。领脚一半跟胸口骨骼、一半跟脖子骨骼，转头时接缝不会裂开。`chen.py` 里的 `collar()` 原本写了但没调用，现在接回主流程。脸部和 `chen-face-34.png` 逐像素一致。
