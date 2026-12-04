@@ -78,6 +78,13 @@ verified against a primary source; private carts are dark lacquer.
   light (3 passes front-to-back). 40 passes dragged the front back toward the sides and raised a new ridge.
   - Amount: men 1.0; women `P.meta["chest"] = 0.8` (hardly any bust, not quite flat). `PEOPLE_CHEST=0` builds as cut, for comparison.
   - `chen.py` calls the same function on Chen Liang's body before the tunic is cut, and lays `membrane()`s over his navel and nipples (the navel had folded into a star, which became a hole once the chest was straightened).
+- **The Chinese constables look like police, and like three men** (constable, constable_b, constable_c). Next to Chen
+  Liang's black student tunic and cap they read as students. From SMP photographs of Chinese constables (Sept 1924,
+  hpcbristol.net Hn06-086; 1929, Bi-s058): breeches into dark puttees and ankle boots instead of long trousers, pale
+  metal numerals on both sides of the stand collar (`collar_numerals`: plates, the digits do not read at street
+  distance), a round badge on the upper left sleeve (`sleeve_badge`: its design is unknown, so a plain disc). Not added:
+  cross-straps and whistle chains (seen in 1929, unsure for 1925) and summer khaki (no source dates the changeover).
+  constable_b is older, rounder and heavier, constable_c young and lean; the line at the gate is a, b, c, b.
 - **The Sikh constables (sikh, bhag): shorter, and one uniform.** Height 0.8 → 0.52: their eyes were at 2.02 m, a head
   above the Chinese constable (1.57) at the gate; now 1.64, the dastar above that. The tunic runs to 7.5 cm below the
   pelvis and its skirt starts under it, hardly flared (it began below the hem and wider, and read as a separate

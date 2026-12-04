@@ -447,14 +447,94 @@ def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=F
     return P
 
 
-def v_constable():
+def _plate(P, centre, u, v, n, w, h, t, tile, bone, name, slot=0):
+    """A thin flat plate (w along u, h along v, t along n) on a garment: collar numerals, a sleeve badge."""
+    import bmesh
+    bm = bmesh.new()
+    vs = [bm.verts.new(centre + u * (a * w / 2) + v * (b * h / 2) + n * (c * t / 2)) for c in (-1, 1) for b in (-1, 1) for a in (-1, 1)]
+    for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        bm.faces.new([vs[i] for i in f])
+    o = L.new_obj(name, bm)
+    L.weight_all(o, bone)
+    P.add(o, tile, uv="flat", slot=slot)
+    return o
+
+
+def _disc(P, centre, u, v, n, r, t, tile, bone, name, segs=16, slot=0):
+    import bmesh
+    bm = bmesh.new()
+    rings = [[bm.verts.new(centre + (u * math.cos(2 * math.pi * k / segs) + v * math.sin(2 * math.pi * k / segs)) * r + n * c) for k in range(segs)] for c in (0.0, t)]
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[1])
+    for k in range(segs):
+        bm.faces.new((rings[0][k], rings[0][(k + 1) % segs], rings[1][(k + 1) % segs], rings[1][k]))
+    o = L.new_obj(name, bm)
+    L.weight_all(o, bone)
+    P.add(o, tile, uv="flat", slot=slot)
+    return o
+
+
+def collar_numerals(P, garment, tile):
+    """Pale metal numerals on both sides of the stand collar, as small plates (the digits do not read at street
+    distance): halfway up the collar, 55 deg from the front, on the outermost cloth there (the tunic's collar or
+    the collar ring over it)."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    cloths = [o for o in (garment, bpy.data.objects.get(garment.name + "Collar")) if o is not None]
+    trees = [(o, BVHTree.FromObject(o, dg)) for o in cloths]
+    mw = P.human.matrix_world
+    z = P.collar_top - 0.016
+    band = [mw @ v.co for v in P.human.data.vertices if P.dom[v.index] == "neck_01" and abs((mw @ v.co).z - z) < 0.008]
+    cx = sum(p.x for p in band) / len(band)
+    cy = (min(p.y for p in band) + max(p.y for p in band)) / 2
+    a = math.radians(55)
+    for sgn in (1, -1):
+        d = Vector((sgn * math.sin(a), -math.cos(a), 0))
+        best = None
+        for o, t in trees:
+            inv = o.matrix_world.inverted()
+            hit = t.ray_cast(inv @ (Vector((cx, cy, z)) + d * 0.3), (inv.to_3x3() @ -d).normalized())
+            if hit[0] is not None:
+                q = o.matrix_world @ hit[0]
+                if best is None or (q - Vector((cx, cy, z))).length > (best - Vector((cx, cy, z))).length:
+                    best = q
+        if best is None:
+            continue
+        u = Vector((0, 0, 1)).cross(d).normalized()
+        _plate(P, best + d * 0.0018, u, Vector((0, 0, 1)), d, 0.024, 0.012, 0.003, tile, "neck_01", f"Numerals{sgn}")
+
+
+def sleeve_badge(P, garment, tile):
+    """A round badge on the upper left sleeve (its design is not known: a plain disc), on the cloth a third of the
+    way down from the shoulder, facing out."""
+    from mathutils.bvhtree import BVHTree
+    b = next(P.rig.data.bones[n] for n in ("upperarm_l", "upperarm_r") if (P.rig.matrix_world @ P.rig.data.bones[n].head_local).x > 0)
+    h, t = P.rig.matrix_world @ b.head_local, P.rig.matrix_world @ b.tail_local
+    axis = (t - h).normalized()
+    out = axis.cross(Vector((0, 1, 0))).normalized()
+    if out.x < 0:
+        out = -out
+    p = h + (t - h) * 0.32
+    bvh = BVHTree.FromObject(garment, bpy.context.evaluated_depsgraph_get())
+    inv = garment.matrix_world.inverted()
+    hit = bvh.ray_cast(inv @ (p + out * 0.3), (inv.to_3x3() @ -out).normalized())
+    if hit[0] is None:
+        return None
+    c = garment.matrix_world @ hit[0]
+    return _disc(P, c + out * 0.001, axis, out.cross(axis).normalized(), out, 0.021, 0.003, tile, b.name, "SleeveBadge")
+
+
+CONSTABLE_A = [("head/head-square", 0.3), ("chin/chin-width-incr", 0.25), ("chin/chin-prominent-incr", 0.15), ("nose/nose-scale-horiz-incr", 0.15), ("eyebrows/eyebrows-angle-down", 0.2), ("mouth/mouth-scale-horiz-decr", 0.1)]
+
+
+def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weight=0.45, skin="young_asian", tone="#bf9474"):
     """Chinese constable of the SMP (composite): dark-blue serge tunic with a stand collar and brass buttons,
-    belt, dark-blue trousers, black shoes, peaked cap with the Settlement badge. On watch."""
-    P = L.Person("constable")
+    belt, dark-blue trousers, black shoes, peaked cap with the Settlement badge. On watch.
+    constable_b / constable_c: the same uniform on other men, so the line at the gate is not one face four times."""
+    P = L.Person(name)
     P.meta["cap_color"] = "#1f2638"
-    L.build_human(P, dict(gender=1.0, age=0.52, muscle=0.58, weight=0.45, proportions=0.6, height=0.55), ASIAN,
-                  [("head/head-square", 0.3), ("chin/chin-width-incr", 0.25), ("chin/chin-prominent-incr", 0.15), ("nose/nose-scale-horiz-incr", 0.15), ("eyebrows/eyebrows-angle-down", 0.2), ("mouth/mouth-scale-horiz-decr", 0.1)],
-                  skin=dict(path=SKIN["young_asian"], tone="#bf9474", sat=0.84))
+    L.build_human(P, dict(gender=1.0, age=age, muscle=0.58, weight=weight, proportions=0.6, height=height), ASIAN, ident,
+                  skin=dict(path=SKIN[skin], tone=tone, sat=0.84))
     L.remember_feet(P)
     cloth(P, "serge", "#1f2638", 1, noise=0.05)
     cloth(P, "serget", "#1c2233", 2, noise=0.05)
@@ -466,7 +546,16 @@ def v_constable():
     b, fy = L.belt(P, j, bz, "leather")
     L.knob(P, (0, fy - 0.004, bz), 0.013, "brass", slot=0, name="Buckle", bone="spine_01", scale=(1.2, 0.4, 0.9), segs=8)
     L.buttons(P, j, 5, P.neck_base - 0.04, bz + 0.05, "brass")
-    L.trousers(P, "serget", hem=0.035, puff=0.024, waist=-0.02)
+    # what marks him as police, not a student in the same dark stand-collar tunic (SMP photographs of Chinese
+    # constables, Sept 1924 and 1929: hpcbristol.net Hn06-086, Bi-s058): breeches into dark puttees and ankle boots,
+    # pale metal numerals on both sides of the collar, a round badge on the upper left sleeve; the rifle he holds
+    tz = P.knee_z - 0.06
+    L.trousers(P, "serget", hem=tz - 0.03 - P.ankle_z, puff=0.03, waist=-0.02)
+    cloth(P, "putteed", "#191d29", 2, noise=0.05, size=64)
+    L.puttees(P, "putteed", P.ankle_z + 0.05, tz)
+    cloth(P, "metal", "#c4c0b4", 0, noise=0.03, size=32)
+    collar_numerals(P, j, "metal")
+    sleeve_badge(P, j, "brass")
     cloth(P, "hatc", "#1f2638", 3, noise=0.05, size=64)
     cloth(P, "visor", "#0f0f10", 3, noise=0.03, size=32)
     L.hat_cap(P, "hatc", "visor", badge_tile="brass", soft=0.016, visor=0.05)
@@ -474,8 +563,7 @@ def v_constable():
     L.cull_body(P)
     cloth(P, "shoe", "#101010", 0, noise=0.03, size=64)
     cloth(P, "sole", "#1a1716", 0, noise=0.03, size=64)
-    cloth(P, "sock", "#1a1a1e", 0, noise=0.03, size=64)
-    L.shoes(P, "shoe", "sole", "sock", height=0.05, sock_h=0.05)
+    L.shoes(P, "shoe", "sole", None, boot=0.09, height=0.052)
     P.meta.update(kind="sentry", idles=[("Watch", "watch", 7), ("AtEase", "behind", 6)])
     return P
 
@@ -581,6 +669,12 @@ CAST = {
                                                           ("mouth/mouth-angles-down", 0.3), ("eyebrows/eyebrows-angle-down", 0.25)],
                              "#34486b", "#2c3340", hat="wide_straw", drape_towel=True, tan="#8f6142", body="#2b211b", weight=0.3, stubble=0.85, coat_noise=0.14),
     "constable": v_constable,
+    # older and rounder in the face, shorter and heavier
+    "constable_b": lambda: v_constable("constable_b", [("head/head-round", 0.35), ("cheek/l-cheek-volume-incr", 0.3), ("cheek/r-cheek-volume-incr", 0.3), ("nose/nose-flaring-incr", 0.3), ("nose/nose-scale-vert-decr", 0.15), ("eyes/l-eye-bag-incr", 0.3), ("eyes/r-eye-bag-incr", 0.3), ("mouth/mouth-lowerlip-volume-incr", 0.2)],
+                                       age=0.62, height=0.5, weight=0.56, skin="middle_asian", tone="#b38a6a"),
+    # young and lean, a long face and a narrow nose
+    "constable_c": lambda: v_constable("constable_c", [("head/head-oval", 0.4), ("chin/chin-height-incr", 0.25), ("cheek/l-cheek-bones-incr", 0.3), ("cheek/r-cheek-bones-incr", 0.3), ("nose/nose-scale-horiz-decr", 0.2), ("nose/nose-hump-incr", 0.15), ("eyebrows/eyebrows-angle-up", 0.2), ("mouth/mouth-scale-horiz-incr", 0.1)],
+                                       age=0.46, height=0.6, weight=0.38, skin="young_asian", tone="#c49a78"),
     "puller_a": lambda: v_puller("puller_a", "middle_asian", 0.55, [("head/head-square", 0.25), ("cheek/l-cheek-bones-incr", 0.35), ("cheek/r-cheek-bones-incr", 0.35), ("cheek/l-cheek-volume-decr", 0.3), ("cheek/r-cheek-volume-decr", 0.3), ("nose/nose-flaring-incr", 0.25), ("mouth/mouth-scale-horiz-incr", 0.15)],
                                  "#3e4c63", "#2c3340", hat="straw", body="#2b211b"),
     "puller_b": lambda: v_puller("puller_b", "young_asian", 0.5, [("head/head-oval", 0.3), ("chin/chin-prominent-incr", 0.25), ("nose/nose-scale-horiz-incr", 0.2), ("eyebrows/eyebrows-angle-up", 0.25), ("cheek/l-cheek-volume-decr", 0.2), ("cheek/r-cheek-volume-decr", 0.2)],

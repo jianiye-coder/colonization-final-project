@@ -19,14 +19,14 @@ export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { 
 // gown_a is left out: its waistcoat and gown layers z-fight in the Run clip (white patches as the crowd flees)
 const CROWD_MODELS = ['jacket_a', 'jacket_b', 'gown_b', 'woman_a', 'woman_b'] as const
 // zhou / bhag: the two playable lives as the others see them, built after their portraits on #/select
-const MODELS = ['zhou', 'bhag', 'sikh', 'constable', 'gown_a', ...CROWD_MODELS] // gown_a: Mr. Chen on Lyle's day (he walks, never runs)
+const MODELS = ['zhou', 'bhag', 'sikh', 'constable', 'constable_b', 'constable_c', 'gown_a', ...CROWD_MODELS] // gown_a: Mr. Chen on Lyle's day (he walks, never runs)
 const CROWD_N = 26
 /** Bhag Singh's place in the line (?as=bhag): the fourth Sikh constable from the west is you. */
 export const BHAG_SPOT = 3
 const NPC_CART = { from: 3, to: 21.2, z: -3.1 } // Bhag's morning: Zhou's rickshaw comes up the eastbound lane to the corner
 const ROWE = { x: 19.5, z: 6.4 } // the sergeant, across the road and a little west, where you can see him
 /** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
-const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : 'constable' }))
+const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : ['constable', 'constable_b', 'constable_c', 'constable_b'][i - 4] })) // three men, not one face four times
 const PARK = { x: 1.0, z: -4.25, yaw: Math.PI / 2 } // your rickshaw at the kerb in the afternoon, facing east
 const TRAIL = 1.7 // hitch (you) to axle, m
 const LEAFLETS = 46
