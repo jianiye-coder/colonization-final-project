@@ -57,15 +57,14 @@ export const CAST: CastMember[] = [
 export const MODELS = [...new Set(CAST.flatMap((c) => (c.kind === 'rickshaw' && c.passenger ? [c.model, c.passenger.model] : [c.model])))]
 /** Art-direction trials: ?people=comic (Jenny's reference: clean line art, drawn faces, flat colour, one shadow
  * tone; public/models/people_comic, built with PEOPLE_STYLE=comic) or ?people=ink (bolder picture-book ink;
- * people_ink). Default: the eight townspeople built with the native Blender pipeline
+ * people_ink). ?people=native: the eight townspeople built with the native Blender pipeline
  * (blender/native/game_export.py → public/models/people_native/, same bones, clips, slots and LOD as the
- * models they stand in for); Old Xu, the sentries and the pullers stay MPFB. ?people=mpfb: all MPFB. */
+ * models they stand in for); Old Xu, the sentries and the pullers stay as they are. Anything else: the default models. */
 // dev only: the trial models are left out of the production build (vite.config.js)
 const styleParam = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('people') : null
 export const PEOPLE_STYLE: 'comic' | 'ink' | 'real' = styleParam === 'comic' ? 'comic' : styleParam === 'ink' ? 'ink' : 'real'
-/** The eight townspeople are the native ones by default (the 'real' rendering path; only their URLs change);
- * ?people=mpfb (dev) brings back the MPFB models they replaced. */
-export const NATIVE_PEOPLE = PEOPLE_STYLE === 'real' && styleParam !== 'mpfb'
+/** ?people=native keeps the 'real' rendering path; only the eight models' URLs change. */
+export const NATIVE_PEOPLE = styleParam === 'native'
 export const NATIVE_MODELS = new Set(['jacket_a', 'jacket_b', 'gown_a', 'gown_b', 'western_a', 'western_b', 'woman_a', 'woman_b'])
 export const NATIVE_V = 2
 export const modelUrl = (m: string) =>

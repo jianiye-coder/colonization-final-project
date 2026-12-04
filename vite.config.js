@@ -3,9 +3,9 @@ import react from '@vitejs/plugin-react'
 import { rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-// Art-direction trials (?people=comic|ink, and the unused manhua set) only work in dev (people_native is the default and ships); keep their ~23 MB of
+// Art-direction trials (?people=comic|ink, and the unused manhua set) only work in dev, as does ?people=native; keep their ~30 MB of
 // models out of the deployed site.
-const TRIALS = ['people_comic', 'people_ink', 'people_manhua']
+const TRIALS = ['people_comic', 'people_ink', 'people_manhua', 'people_native']
 const dropTrials = {
   name: 'drop-trial-models',
   apply: 'build',
