@@ -361,39 +361,15 @@ def collar(human, tunic_obj, rig):
     xs, ys = [p.x for p in band], [p.y for p in band]
     cy = (min(ys) + max(ys)) / 2
     rx, ry = (max(xs) - min(xs)) / 2 + 0.006, (max(ys) - min(ys)) / 2 + 0.006
-    # the native Chen's collar (blender/native/cloth.py collar): three rows, a flared foot that overlaps the
-    # tunic's neckline (no mesh teeth showing at the join), the band, a top turned in 3 mm; open a finger's width at
-    # the front; 2.2 mm cloth, smoothed once
-    rx, ry = rx - 0.001, ry - 0.001                     # ~5 mm of ease over the neck, as on the native collar
-    bm = bmesh.new()
-    rows = []
-    for z, grow in ((neckline - 0.012, 0.012), (neckline + 0.010, 0.001), (neckline + 0.030, -0.003)):
-        rows.append([bm.verts.new((math.sin(a) * (rx + grow), cy - math.cos(a) * (ry + grow), z))
-                     for a in (math.radians(6 + i * (348 / 55)) for i in range(56))])   # angle 0 = the front
-    for r0, r1 in zip(rows, rows[1:]):
-        for i in range(55):
-            bm.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
-    me = bpy.data.meshes.new("Collar")
-    bm.to_mesh(me)
-    bm.free()
-    c = bpy.data.objects.new("Collar", me)
-    bpy.context.collection.objects.link(c)
+    c = ring("Collar", rx + 0.004, ry + 0.004, neckline - 0.012, neckline + 0.032, cy=cy, flare=-0.002)
     sol = c.modifiers.new("S", "SOLIDIFY")
-    sol.thickness = 0.0022
-    sol.offset = 1
-    sub = c.modifiers.new("Sub", "SUBSURF")
-    sub.levels = sub.render_levels = 1
+    sol.thickness = 0.004
     activate(c)
     bpy.ops.object.modifier_apply(modifier="S")
-    bpy.ops.object.modifier_apply(modifier="Sub")
     bpy.ops.object.shade_smooth()
     assign(c, pbr("Cloth", color=COL["cloth"], rough=0.92))
     g = c.vertex_groups.new(name="neck_01")
     g.add([v.index for v in c.data.vertices], 1.0, "REPLACE")
-    # the foot lies on the tunic: half on the chest, so the join holds when the neck moves
-    foot = [v.index for v in c.data.vertices if v.co.z < neckline + 0.002]
-    g.add(foot, 0.5, "REPLACE")
-    c.vertex_groups.new(name="spine_03").add(foot, 0.5, "REPLACE")
     return c
 
 
@@ -1076,10 +1052,7 @@ def main():
     from types import SimpleNamespace
     import people_lib
     people_lib.straighten_chest(human, SimpleNamespace(neck_base=neck_base, pelvis_top=pelvis_top, bones=bones), 1.0)
-    # the tunic stops at the neckline; the stand collar is its own band over it (as on the native Chen), not the
-    # tunic's cloth run up the neck (that left a wide, toothed opening at the front)
-    t = tunic(human, neck_base, pelvis_top, bones, neck_base + 0.004)
-    col = collar(human, t, rig)
+    t = tunic(human, neck_base, pelvis_top, bones, collar_top)
     tr = trousers(human, bones, pelvis_top + 0.06, ankle_z)
     sh = shoes(human, bones, ankle_z)
     btn = buttons(human, t)
@@ -1095,9 +1068,9 @@ def main():
     for o in (t, tr, hair):
         clear_custom_normals(o)
     cull_body(human, bones, collar_top)
-    for o in (t, btn, tr, sh, col):
+    for o in (t, btn, tr, sh):
         bind(o, rig)
-    meshes = [human, eyes, brows, lashes, hair, t, col, btn, tr, sh, *build_human.mouth] + ([] if NOCAP else [c])
+    meshes = [human, eyes, brows, lashes, hair, t, btn, tr, sh, *build_human.mouth] + ([] if NOCAP else [c])
     bake_animations(rig)
 
     cam = stage()
