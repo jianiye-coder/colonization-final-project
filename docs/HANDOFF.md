@@ -79,7 +79,7 @@ Proposal 用到的课程概念：半殖民城市、被分隔的殖民城市（Fa
    - 作者用 `Jenny Ye <jianiye@uchicago.edu>`；提交信息末尾加 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`。
    - （她别的项目有"不要替我 commit"的规则；这个项目一直是 AI 提交、她自己 push。拿不准就先问。）
 4. **人物都是综合虚构的**，不能复刻真实的人。唯一出现的真人是 Inspector Edward Everson，而且只出现在下令开枪这个有史料的动作里，不做反派化处理。
-5. **枪击要克制**：不准星、不瞄准；只有声音和镜头震动；不出现倒下的身体；之后切到 1925 年的真实照片，再列出有名有姓的死者。
+5. **枪击要克制**：不准星、不瞄准；只有声音和镜头震动；倒下的人远远地趴在门前、一动不动，不流血、镜头不靠近（12-03 Jenny 要求加上，见 A.16）；之后切到 1925 年的真实照片，再列出有名有姓的死者。
 6. **判断画面好坏要实际看图**，不能拿"脚本跑通了""面数够了"当标准。她对"像人偶""恐怖谷"非常敏感。
 7. **有版权的参考图**（比如她给的 Alamy 图库照片）只能在本地对照，不能进仓库。
 8. 她不喜欢"数字博物馆"的感觉，要的是故事和冲突。她明确砍掉过："a small curated digital archive 就不用做了"。
@@ -306,7 +306,7 @@ Jenny 12-03 要求删掉所有旧的、不用的代码。删掉的有：
   - Lyle 中午"打电话叫人逮捕""替人担保"，不符合史实，因为被捕的华人要送会审公廨；
   - "教训他一下"这类残忍选项；
   - Bhag 的准星和扳机；
-  - 倒下的身体；
+  - 倒下的身体（12-03 Jenny 要求恢复，见 A.16）；
   - 罚周德生"违反执照"，因为当时执照是发给车、不是发给人的。
 - **基调**：
   - 没有倒计时显示，除了门口那 9 秒；
@@ -924,3 +924,14 @@ blender -b --factory-startup --python blender/native/game_check.py -- out.png a.
 - 陈良继续用 MPFB 的 `public/models/chen.glb`。试过把原生陈良导出进游戏，加了眼睛骨骼、下巴形变和眼睑罩式眨眼，Jenny 看了说"越做越奇怪"，已撤回，不要再换。Jenny 认为 MPFB 这版陈良（高帽、金扣、灰眼睛）是目前最好的。
 - **同日更正**：Jenny 看过预览后要求路人换回原来的 MPFB 模型。默认又是 MPFB 路人，原生路人只在开发模式下用 `?people=native` 才加载；`vite.config.js` 发布时重新删掉 `people_native`。原生路人的模型和导出脚本都保留在库里。
 - **陈良的脸**：Jenny 选定 `docs/screens/v2/chen-face-34.png`（10 月 23 日）那一版。`blender/chen.py` 里鼻子的参数恢复到加高鼻梁（`12d73ff`）之前的值，胸口压平的修改保留。重新生成的 `chen.glb` 和 `chen_nocap.glb` 和那张图逐像素对比，脸完全一致。重新生成用：`SHEETS=0 blender --background --factory-startup --python blender/chen.py -- OUT PREV`，再用 meshopt 压缩到 `public/models/`。
+
+### A.16 枪响后有人倒下（2026-12-03）
+
+- Jenny 要求把齐射后倒下的人做出来，推翻了 design v2 里"不展示死者"的决定（design-v2-review M8）。三个视角都有。
+- `Story.tsx`：齐射时离大门最近的 4 个路人（避开东门柱 `GATEPOST` 3.2 米以内，陈良和 Lyle 那天的陈先生都在那里）在 0.1–1.7 秒内先后倒下，其余照旧往东跑。没有倒地动画，用每个模型自己的 Idle 和 Sit 第一帧混出一个 `Lie` 姿势（膝盖、髋部微弯），根节点侧倒再转成几乎脸朝下，约 1 秒；倒地后不再更新 mixer，一动不动。不流血，镜头不动。
+- 倒的方向先检查整条身体：不进警察线、不横跨路缘、不压在别的尸体上、不砸到玩家（周德生）；两边都不行就换下一个人。身体占三个碰撞圆，玩家和逃跑的人都会绕开。
+- 从 Lyle 站的位置（警察线后面）只能从巡捕腿缝里隐约看见，文本就写"just make out"。
+- 文本：三个视角里"This game does not show them"那句都改了。现在是一句 fiction（"people lying where they fell"）加一句 fact："About four people were killed here, on the spot, and many more were wounded."
+- 改过的旁白已经用 `python3 scripts/voice_lines.py` 重新配音（新的 mp3 和 `voices.json` 一起提交）。
+- 同一天按 Jenny 要求去掉了路面上的三个铸铁井盖（`street_louza.py`，近乎黑色，看上去像洞），`louza_section.glb` 重新生成并压缩，只有 `Louza_iron` 少了 180 个三角面。
+- 截图在 side-session notes 的 `volley-fallen-shots/`。

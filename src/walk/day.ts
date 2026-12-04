@@ -127,8 +127,8 @@ export const GATE_CHOICE_SECONDS = 9 // about ten seconds from the warning to th
 export const AFTER: Record<string, Beat> = {
   ask: {
     lines: [
-      { who: '', text: 'Then it is quiet. The crowd has run. On the road in front of the gate: hats, a shoe, the students’ leaflets.', tag: 'fiction' },
-      { who: '', text: 'Four people were killed here, on the spot. This game does not show them.', tag: 'fact' },
+      { who: '', text: 'Then it is quiet. The crowd has run. On the road in front of the gate: hats, a shoe, the students’ leaflets, and people lying where they fell. They do not get up.', tag: 'fiction' },
+      { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
       { who: '', text: 'Chen Liang is sitting against the gate pier, holding his shoulder.', tag: 'fiction' },
     ],
     choices: [

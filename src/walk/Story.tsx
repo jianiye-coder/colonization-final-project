@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { AnimationMixer, Bone, Color, DoubleSide, Euler, Group, LoopRepeat, Matrix4, Quaternion, Vector3, type InstancedMesh, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
+import { AnimationClip, AnimationMixer, Bone, Color, QuaternionKeyframeTrack, VectorKeyframeTrack, DoubleSide, Euler, Group, LoopRepeat, Matrix4, Quaternion, Vector3, type InstancedMesh, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { modelUrl } from './PopulationCast'
 import { chen, crowd, fp, groundY } from './scene'
@@ -113,12 +113,51 @@ const PALETTE = [
   ['#2f3a48', '#1f2022'], ['#7d7f7b', '#2c2a27'], ['#5f6f7c', '#26282b'], ['#3e3a34', '#24221f'], ['#a7a196', '#2a2827'],
 ]
 
-type Agent = Rig & { x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone'; speed: number; walkV: number; runV?: number; tx: number; tz: number; drifted: boolean }
+type Fall = { at: number; u: number; side: 1 | -1; spin: number; bend: number }
+type Agent = Rig & { x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone' | 'fall' | 'down'; speed: number; walkV: number; runV?: number; tx: number; tz: number; drifted: boolean; fall?: Fall }
+
+/** How many fall at the gate: about four were killed there on the spot (police report, NCH, 東方雜誌). */
+const FALLEN_N = 4
+const FALL_SECONDS = 0.95
+const BODY_AT = [-0.1, 0.3, 0.7, 1.1, 1.5] // m from the feet along a fallen body: checked for room before anyone falls
+const LIE_LIFT = 0.15 // lying nearly face down, chest, hip and limbs hold the body this far off the ground (bone centres just above it)
+const UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1)
+const qYaw = new Quaternion(), qRoll = new Quaternion(), qSpin = new Quaternion()
+/** Where a fallen person's body runs, d m from the feet: rolled side·90° about their own forward axis, the head goes to their −side. */
+const headAt = (a: { x: number; z: number; yaw: number }, side: number, d: number) => [a.x - side * d * Math.cos(a.yaw), a.z + side * d * Math.sin(a.yaw)] as const
+
+/**
+ * A lying pose for the crowd rigs, made from their own clips (there is no fall clip): the first frame of Idle,
+ * turned part of the way toward Sit (hips and knees bent), as a one-key clip. Laid on its side and turned face
+ * down, it reads as a person fallen, not a mannequin tipped over (and the face is mostly turned to the ground).
+ */
+const lieClips = new Map<string, AnimationClip>()
+function lieClip(idle: AnimationClip, sit: AnimationClip, k: number) {
+  const key = idle.uuid + sit.uuid + k
+  if (lieClips.has(key)) return lieClips.get(key)!
+  const qa = new Quaternion(), qb = new Quaternion()
+  const tracks = sit.tracks.flatMap((tr) => {
+    const from = idle.tracks.find((t) => t.name === tr.name)
+    const n = tr.getValueSize()
+    const a = from ? Array.from(from.values.slice(0, n)) : Array.from(tr.values.slice(0, n))
+    const b = Array.from(tr.values.slice(0, n))
+    if (tr.name.endsWith('.quaternion')) {
+      qa.fromArray(a).slerp(qb.fromArray(b), k)
+      return [new QuaternionKeyframeTrack(tr.name, [0], qa.toArray())]
+    }
+    if (tr.name.endsWith('.scale')) return []
+    return [new VectorKeyframeTrack(tr.name, [0], a.map((v, i) => v + (b[i] - v) * k))]
+  })
+  const clip = new AnimationClip('Lie', 1, tracks)
+  lieClips.set(key, clip)
+  return clip
+}
 
 /**
  * The 3D half of Zhou Desheng's day after the hire: the rickshaw you pull (and later leave at the kerb),
  * the constable at the Chekiang Road corner, and the afternoon crowd outside Louza (26 people), which presses
- * toward the gate and breaks when the police fire. Nobody is shown falling (design v2: restraint). Advances story.t and emits the timed events WalkPage shows.
+ * toward the gate and breaks when the police fire. Four at the front of it fall and lie still in front of the gate (no blood,
+ * no close-up, the camera does not move: restraint); the rest run. Advances story.t and emits the timed events WalkPage shows.
  */
 export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void }) {
   const gltfs = useGLTF(MODELS.map(modelUrl)) as unknown as GLTF[]
@@ -184,7 +223,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const line = LINE.map((l) => { const r = makeRig(by[l.model]); play(r, 'Watch', 0, 1, true); r.root.position.set(l.x, 0.12, l.z); return r })
     for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
-    return { rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    return { rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
@@ -354,8 +393,41 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         f.volley = true
         volley({ shots: 44, spread: 10 }) // 44 by the police count; how long it lasted is not known
         story.shake = bhag && story.bhag.fire === 'fire' ? 1.25 : lyle ? 0.75 : 1 // your own rifle kicks too; behind the line, a flinch
-        for (const a of sim.agents) { a.mode = 'run'; a.speed = (a.runV ?? a.walkV * 1.45) * (1 + Math.random() * 0.12) } // the crowd breaks and runs past you (a captured Run if the model has one; else a hurried walk)
+        // the front of the crowd, by the gate (never by the east pier, where Chen Liang is found): these fall
+        const front = sim.agents.filter((a) => a.x > -20.6 && a.x < -13.0 && Math.hypot(a.x - GATEPOST.x, a.z - GATEPOST.z) > 3.2)
+          .sort((a, b) => Math.hypot(a.x - GATE.x, a.z - GATE.z) - Math.hypot(b.x - GATE.x, b.z - GATE.z))
+        const R3 = rng(5301925)
+        const placed: { x: number; z: number }[] = []
+        for (const a of front) {
+          if (placed.length >= FALLEN_N * BODY_AT.length) break
+          if (Math.hypot(a.x - fp.pos.x, a.z - fp.pos.z) < 1.0) continue // not on top of you
+          // which way they go down: not into the line, not across the kerb, not onto another body or you; else away from the east pier
+          const score = (side: 1 | -1) => {
+            let worst = 0
+            for (const d of BODY_AT) {
+              const [x, z] = headAt(a, side, d)
+              if (z < -7.6 || Math.abs(z) > 5 !== Math.abs(a.z) > 5 || Math.hypot(x - fp.pos.x, z - fp.pos.z) < 0.9 || placed.some((p) => Math.hypot(x - p.x, z - p.z) < 0.8)) worst = -Infinity
+            }
+            const [hx, hz] = headAt(a, side, 1.3)
+            return worst + Math.hypot(hx - GATEPOST.x, hz - GATEPOST.z) + R3.range(0, 0.6)
+          }
+          const s1 = score(1), s2 = score(-1)
+          if (s1 === -Infinity && s2 === -Infinity) continue // no room to fall here: the next one along
+          const side: 1 | -1 = s1 >= s2 ? 1 : -1
+          for (const d of BODY_AT) { const [x, z] = headAt(a, side, d); placed.push({ x, z }) }
+          a.fall = { at: 0.08 + (placed.length / BODY_AT.length - 1) * 0.42 + R3.range(0, 0.3), u: 0, side, spin: R3.range(1.2, 1.4), bend: Math.round(R3.range(0.05, 0.2) * 20) / 20 }
+        }
+        for (const a of sim.agents) if (!a.fall) { a.mode = 'run'; a.speed = (a.runV ?? a.walkV * 1.45) * (1 + Math.random() * 0.12) } // the crowd breaks and runs past you (a captured Run if the model has one; else a hurried walk)
         crowd.circles = LINE.map((l) => ({ x: l.x, z: l.z, r: 0.3 }))
+        sim.bodies.length = 0
+      }
+      if (f.volley) for (const a of sim.agents) if (a.fall && (a.mode === 'stand' || a.mode === 'drift') && t > 2 + a.fall.at) {
+        a.mode = 'fall'
+        const idle = a.actions.Idle?.getClip(), sitc = a.actions.Sit?.getClip()
+        if (idle && sitc && !a.actions.Lie) a.actions.Lie = a.mixer.clipAction(lieClip(idle, sitc, a.fall.bend))
+        play(a, 'Lie', FALL_SECONDS * 0.6)
+        // where the body will be: the runners go round it, and so do you
+        for (const d of [0.25, 0.75, 1.25]) { const [x, z] = headAt(a, a.fall.side, d); sim.bodies.push({ x, z }); crowd.circles.push({ x, z, r: 0.28 }) }
       }
       if (f.volley && chen.state !== 'down' && t > 6) { chen.state = 'down'; chen.pos.set(GATEPOST.x, 0.12, GATEPOST.z) } // found when the crowd has run past
       if (!f.after && t > 14) { f.after = true; murmur(0.15, 4); ev.current({ kind: 'after' }) }
@@ -451,8 +523,19 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         const want = Math.atan2(1, (0.5 - a.z) * 0.15) // east, drifting toward the middle of the road
         a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * 4)
         a.x += Math.sin(a.yaw) * a.speed * dt; a.z += Math.cos(a.yaw) * a.speed * dt
+        for (const b of sim.bodies) { const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz); if (d < 0.6 && d > 1e-4) { a.x += (dx / d) * (0.6 - d); a.z += (dz / d) * (0.6 - d) } }
         if (a.runV) play(a, 'Run', 0.2, a.speed / a.runV); else play(a, 'Walk', 0.15, a.speed / a.walkV)
         if (a.x > 36) a.mode = 'gone'
+      } else if (a.fall) { // 'fall', then 'down': the knees go first (the Lie cross-fade), then the body goes over sideways and turns face down, faster as it goes
+        const fl = a.fall
+        if (a.mode === 'fall') { fl.u = Math.min(1, fl.u + dt / FALL_SECONDS); if (fl.u >= 1) a.mode = 'down' }
+        const e = fl.u * fl.u
+        qYaw.setFromAxisAngle(UP, a.yaw); qRoll.setFromAxisAngle(FWD, fl.side * (Math.PI / 2) * e); qSpin.setFromAxisAngle(UP, -fl.side * fl.spin * e)
+        a.root.quaternion.copy(qYaw).multiply(qRoll).multiply(qSpin)
+        a.root.position.set(a.x, (Math.abs(a.z) > 5 ? 0.12 : 0) + LIE_LIFT * e, a.z)
+        if (a.mode === 'fall') a.mixer.update(dt) // once down, the pose is not animated again: they lie still
+        lod(a, a.root.position.distanceTo(camera.position))
+        continue
       }
       a.root.position.set(a.x, Math.abs(a.z) > 5 ? 0.12 : 0, a.z)
       a.root.rotation.y = a.yaw
