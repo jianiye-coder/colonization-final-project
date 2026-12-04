@@ -200,7 +200,7 @@ npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'�
 | `Population*.tsx` | 早上街上的路人（行走的人、站着的人、4 辆黄包车），带脚部锁定 |
 | `Intro.tsx` | 开场三屏（上海历史、1925 年 5 月、你是谁），配三张老照片 |
 | `LouzaSection.tsx` | 老闸捕房那 60 米（x −32 到 28），`/models/louza_section.glb` |
-| `TramCar.tsx` | 电车 |
+| `TramCar.tsx` | 电车（模型 `blender/tram.py`，12-04 精修：半透明车窗能看到车厢里的木长椅、吊环和顶灯，侧板金色饰线和 S.E.C.C.、车号 137，车头发光车灯、防护栏，转向架板簧和钢轮箍，车顶浅色帆布） |
 | `TramTracks.tsx` | 两条电车轨道，铺满整条街，盖在 Blender 路口模型自带的几乎贴地的钢轨上：深色花岗岩路基带、黑色轨腹和轨槽、反光的钢轨头 |
 | `Atmosphere.tsx` | 太阳、环境光、雾、调色；天穹 `SkyDome`（跟随镜头的着色器球：天顶烟蓝到地平线暖霭的渐变，地平线色与雾一致；太阳光晕和日轮；域扭曲 fbm 积云，从下看厚处偏暗，缓慢向东飘） |
 | `sound.ts` | 全部用 Web Audio 实时合成：人群嘈杂声 `murmur`、齐射 `volley`。没有音频文件 |
