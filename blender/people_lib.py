@@ -2087,13 +2087,17 @@ def belt(P, garment, z, tile, height=0.045, slot=4, bone="spine_01", name="Belt"
 
 def buttons(P, garment, n, z_hi, z_lo, tile, x=0.0, r=0.0065, bone="spine_03", name="Buttons"):
     mw = garment.matrix_world
-    vs = [mw @ v.co for v in garment.data.vertices if abs((mw @ v.co).x - x) < 0.01]
+    # on the cloth where a ray from in front meets it (the nearest vertex front could lie behind the surface between
+    # samples, and the buttons sank into the cloth), 3 mm proud of it
+    bvh = BVHTree.FromObject(garment, bpy.context.evaluated_depsgraph_get())
+    inv = mw.inverted()
     for i in range(n):
         z = z_hi - (z_hi - z_lo) * i / max(1, n - 1)
-        near = [p.y for p in vs if abs(p.z - z) < 0.02]
-        if not near:
+        hit = bvh.ray_cast(inv @ Vector((x, -1.0, z)), (inv.to_3x3() @ Vector((0, 1, 0))).normalized())
+        if hit[0] is None:
             continue
-        knob(P, (x, min(near) - 0.002, z), r, tile, slot=0, name=f"{name}{i}", bone=bone if z > P.pelvis_top + 0.12 else "spine_01", scale=(1, 0.5, 1), segs=8)
+        y = (mw @ hit[0]).y
+        knob(P, (x, y - 0.003, z), r, tile, slot=0, name=f"{name}{i}", bone=bone if z > P.pelvis_top + 0.12 else "spine_01", scale=(1, 0.5, 1), segs=8)
 
 
 def puttees(P, tile, z0, z1, slot=2):

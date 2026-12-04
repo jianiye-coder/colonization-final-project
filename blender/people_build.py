@@ -406,7 +406,9 @@ def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=F
     khaki drill tunic with a belt, khaki trousers into puttees, black boots. At ease, on watch.
     "bhag" is Bhag Singh himself, after his portrait: younger, a fuller deep-red dastar, a leather cross-belt."""
     P = L.Person(name)
-    L.build_human(P, dict(gender=1.0, age=age, muscle=0.62, weight=0.52, proportions=0.6, height=0.8), {"asian": 0.1, "caucasian": 0.75, "african": 0.15},
+    # height 0.52 (was 0.8: his eyes at 2.02 m, a head above the Chinese constable's 1.57 beside him at the gate;
+    # now about 1.63, the turban above that)
+    L.build_human(P, dict(gender=1.0, age=age, muscle=0.62, weight=0.52, proportions=0.6, height=0.52), {"asian": 0.1, "caucasian": 0.75, "african": 0.15},
                   [("nose/nose-scale-vert-incr", 0.35), ("nose/nose-hump-incr", 0.3), ("nose/nose-point-down", 0.25), ("head/head-oval", 0.3), ("eyebrows/eyebrows-trans-down", 0.3), ("cheek/l-cheek-bones-incr", 0.25), ("cheek/r-cheek-bones-incr", 0.25),
                    ("eyes/l-eye-height2-decr", 0.2), ("eyes/r-eye-height2-decr", 0.2), *extra_ident],
                   skin=dict(path=SKIN["middle_cauc"], tone="#9a6a4b", sat=0.9, brow_tone="#191513"), eyebrows="eyebrow005")
@@ -416,8 +418,10 @@ def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=F
     cloth(P, "puttee", "#8e7c58", 2, noise=0.06, size=64, stripes=(7, 0.3), slant=0.6)
     cloth(P, "leather", "#2a1f18", 4, noise=0.04, size=32)
     cloth(P, "brass", "#a8884e", 0, noise=0.04, size=32)
-    j = L.jacket(P, "khaki", hem=-0.04, sleeve=1.0, puff=0.024, flare=0.035, collar=True, ring=True, name="Tunic")
-    L.skirt(P, "khaki", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.22, flare_front=0.02, flare_side=0.01, thigh_follow=0.6, name="TunicHem", rows=5, measure=False)
+    # the tunic runs down over the hips and its skirt starts under it, hardly flared: before, the skirt began below
+    # the tunic's hem and wider than it, and read as a separate piece with a step at the join
+    j = L.jacket(P, "khaki", hem=-0.075, sleeve=1.0, puff=0.024, flare=0.035, collar=True, ring=True, name="Tunic")
+    L.skirt(P, "khaki", slot=1, top=-0.055, hem_z=P.pelvis_top - 0.22, flare_front=0.008, flare_side=0.005, thigh_follow=0.6, name="TunicHem", rows=5, measure=False)
     bz = P.pelvis_top + 0.055
     b, fy = L.belt(P, j, bz, "leather")
     L.knob(P, (0, fy - 0.004, bz), 0.014, "brass", slot=0, name="Buckle", bone="spine_01", scale=(1.2, 0.4, 0.9), segs=8)

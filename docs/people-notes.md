@@ -78,6 +78,11 @@ verified against a primary source; private carts are dark lacquer.
   light (3 passes front-to-back). 40 passes dragged the front back toward the sides and raised a new ridge.
   - Amount: men 1.0; women `P.meta["chest"] = 0.8` (hardly any bust, not quite flat). `PEOPLE_CHEST=0` builds as cut, for comparison.
   - `chen.py` calls the same function on Chen Liang's body before the tunic is cut, and lays `membrane()`s over his navel and nipples (the navel had folded into a star, which became a hole once the chest was straightened).
+- **The Sikh constables (sikh, bhag): shorter, and one uniform.** Height 0.8 → 0.52: their eyes were at 2.02 m, a head
+  above the Chinese constable (1.57) at the gate; now 1.64, the dastar above that. The tunic runs to 7.5 cm below the
+  pelvis and its skirt starts under it, hardly flared (it began below the hem and wider, and read as a separate
+  piece). `buttons()` now places each button where a ray from in front meets the cloth, 3 mm proud: placed by the
+  nearest vertex they sank into the tunic, and the plain khaki front read as a bare chest.
 - **A tidy waistcoat (gown_a, 马甲).** It read as torn in rags: the armholes followed the weight groups and zigzagged,
   the shoulders stood off 4 cm like a cape, and the gown under it was culled in ragged patches at the neck and
   sleeves. Now `jacket(sleeve=-1)` cuts round the arm by shape at the shoulder joint (`on_arm`) and smooths the
