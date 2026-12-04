@@ -916,3 +916,9 @@ blender -b --factory-startup --python blender/native/game_check.py -- out.png a.
 - UV 用的是 Smart UV，碎块多，脸的分辨率大约 500 像素；
 - CAST 的 `who` 描述里有瓜皮帽、毡帽、草帽、马甲，原生路人都没有；
 - 陈良本人还没导出（`chen.glb` 要 Idle、Walk、Talk，还有眼睛骨骼和下巴形变，比路人多一步）。
+
+### A.15 原生路人设为默认，陈良保持 MPFB（2026-12-03，接 A.14）
+
+- 八个路人默认加载 `public/models/people_native/`（`PopulationCast.tsx` 的 `NATIVE_PEOPLE`）。开发模式下用 `?people=mpfb` 可以切回 MPFB 路人。老许、锡克巡捕、巡捕和车夫仍然是 MPFB。
+- `vite.config.js` 发布时不再删除 `people_native`，所以线上也能看到原生路人。
+- 陈良继续用 MPFB 的 `public/models/chen.glb`。试过把原生陈良导出进游戏，加了眼睛骨骼、下巴形变和眼睑罩式眨眼，Jenny 看了说"越做越奇怪"，已撤回，不要再换。Jenny 认为 MPFB 这版陈良（高帽、金扣、灰眼睛）是目前最好的。
