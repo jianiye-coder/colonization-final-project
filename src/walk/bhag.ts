@@ -25,8 +25,7 @@ export const BHAG_INTRO = {
 /** Morning at the corner (timed lines; the sergeant shouts from across the road). */
 export const POST_CUES: Cue[] = [
   { at: 1.5, who: 'Sergeant Rowe', text: '(from across the road) Two-six-three! Every ricsha that comes past, look under the seat. Handbills. Anything printed.' },
-  { at: 8, who: '', text: 'Your Shanghainese is twenty words long: stop, get down, where to, go. It is enough for this.' },
-  { at: 15, who: '', text: 'An old woman with a basket of eggs. Under her cushion, a towel. You wave her on. Across the road the sergeant nods.' },
+  { at: 10, who: '', text: 'An old woman with a basket of eggs. Under her cushion, a towel. You wave her on. Across the road the sergeant nods.' },
 ]
 export const POST_RICKSHAW_AT = 20 // seconds into the morning: Zhou Desheng's rickshaw comes up from the west
 

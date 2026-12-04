@@ -80,6 +80,18 @@ verified against a primary source; private carts are dark lacquer.
   - `chen.py` calls the same function on Chen Liang's body before the tunic is cut, and lays `membrane()`s over his navel and nipples (the navel had folded into a star, which became a hole once the chest was straightened).
 - **Straight hems.** A hem cut along mesh edges zigzags by centimetres, and where it rode up it left holes above the hem skirt or the trousers: the hems read as torn. `snap_hem()` snaps the torso's open edges within 7 cm of the hem line onto it, and relaxes the loop in plan. It runs before smoothing and again after decimation. Cuffs are left alone. `jacket()` also keeps the thigh-weighted skin at the sides of the hips above the hem, which had been cut out as notches.
 
+### Zhou Desheng and Bhag Singh as the others see them (3 Dec 2026)
+
+Two variants built after their portraits on `#/select` (`public/images/portrait-*.jpg`). Only the story uses them (`Story.tsx`): the crowd's other pullers and Sikh constables stay `puller_a/b` and `sikh`, so the street isn't full of copies of them.
+- `zhou`: Zhou pulling Chen Liang up to Bhag's corner, and the cart you pull as him. A leaner, older, sunburnt face (hollow cheeks, high cheekbones, stubble 0.85). A broad, low-domed straw hat pushed back (`hat_conical(dome=True)`). A worn indigo jacket (cloth noise 0.14). A towel over the left shoulder, hanging front and back (`drape_towel`, two `surface_ribbon`s).
+- `bhag`: the constable at the Chekiang Road corner (Zhou's and Lyle's days), and the fourth Sikh constable in the gate line (`BHAG_SPOT`). Younger (age 0.5). A fuller, taller deep-red dastar (`hat_turban(size=1.35)`). A brown leather cross-belt from the right shoulder to the left hip and down the back.
+- Edward Lyle has no model: nobody else's day shows him.
+
+### Two more fixes (3 Dec 2026)
+
+- **Mr. Chen's gown showed through his waistcoat in patches** (`gown_a`): the two layers are cut from the same body with different ease and cross in places. `people_lib.cull_under()` now deletes the gown wherever the waistcoat lies within 6 cm along its normal, in front or behind, keeping one ring so the cut edge stays under the waistcoat.
+- **woman_a's walk pushed her head forward**: capture 142_13 carries the neck 53 deg forward (about 25 standing). `clip_mocap(neck=24)` holds the neck at that tilt and lets the head alone level the gaze. Head ahead of the chest: 10.8 → 6.8 cm, the same as western_a.
+
 ## In the game (`src/walk/Population.tsx`, `PopulationCast.tsx`)
 
 - `useGLTF` per model, `SkeletonUtils.clone` per person, its own `AnimationMixer`; one clip at full weight

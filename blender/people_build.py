@@ -72,7 +72,7 @@ MOCAP = {
     "gown_b": {"Walk": dict(src="82_11", stride=0.7, lift=0.6, abduct=13.0, step=0.10, lean=1.0, trunk=0.7),
                "WalkB": dict(src="142_13", stride=0.72, lift=0.6, abduct=13.0, step=0.10, lean=2.0, trunk=0.7, cadence=1.2),
                "Run": dict(min_cycle=0.5, src="16_36", stride=0.66, lift=0.62, abduct=15.0, step=0.11, lean=8.0, head=-1.0, trunk=0.8)},
-    "woman_a": {"Walk": dict(src="142_13", stride=0.8, lift=0.6, step=0.07, cadence=1.25, lean=1.0, arm=0.8, abduct=12.0),
+    "woman_a": {"Walk": dict(src="142_13", stride=0.8, lift=0.6, step=0.07, cadence=1.25, lean=1.0, arm=0.8, abduct=12.0, neck=24.0),  # the capture pokes the head forward (53 deg)
                 "Run": dict(min_cycle=0.5, src="16_36", stride=0.72, lift=0.8, step=0.08, lean=7.0, head=-1.0, arm=0.85, abduct=13.0, trunk=0.85)},
     "woman_b": {"Walk": dict(src="82_11", stride=0.9, step=0.08, lean=2.0, arm=0.85, abduct=12.0),
                 "Run": dict(min_cycle=0.5, src="16_35", stride=0.85, step=0.09, lean=8.0, head=-1.0, arm=0.9, abduct=13.0)},
@@ -113,18 +113,23 @@ def finish_shoes(P, kind="cloth", upper="#141416", sole="#d9d3c4", sock="#e4ddcc
 
 
 def v_jacket(name, skin, age, ident, coat, trousers_c, hair=CROP, hat=None, seed=0, height=0.5, weight=0.45, muscle=0.55, sleeve=1.0, roll=0.04,
-             shoes="cloth", bare_feet=False, tan=None, towel=False):
+             shoes="cloth", bare_feet=False, tan=None, towel=False, stubble=None, coat_noise=0.07, drape_towel=False):
     """Working man / shop hand in a short side-fastening jacket (短打) and loose trousers."""
     P = L.Person(name)
     L.build_human(P, dict(gender=1.0, age=age, muscle=muscle, weight=weight, proportions=0.55, height=height), ASIAN, ident,
-                  skin=dict(path=SKIN[skin], tone=tan, sat=0.84))
+                  skin=dict(path=SKIN[skin], tone=tan, sat=0.84, **({} if stubble is None else {"stubble": stubble})))
     L.remember_feet(P)
-    cloth(P, "coat", coat, 1)
+    cloth(P, "coat", coat, 1, noise=coat_noise)
     cloth(P, "trousers", trousers_c, 2)
     cloth(P, "binding", shade(coat, 0.55), 1, noise=0.03, size=32)
     j = L.jacket(P, "coat", hem=-0.04, sleeve=sleeve, puff=0.017, flare=0.035, collar=False)
     L.skirt(P, "coat", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.21, flare_front=0.022, flare_side=0.01, thigh_follow=0.6, name="JacketHem", rows=5, measure=False)
     L.dajin(P, j, "binding", 1)
+    if drape_towel:  # over the left shoulder (+x), hanging down the front and the back, as in Zhou Desheng's portrait
+        cloth(P, "towel", "#c9bea6", 0, noise=0.12, size=64, stripes=(5, 0.15))
+        nb = P.neck_base
+        L.surface_ribbon(P, j, [(0.10, -0.02, nb + 0.01), (0.11, -0.10, nb - 0.05), (0.115, -0.145, nb - 0.2), (0.115, -0.15, nb - 0.42)], 0.12, "towel", 0, lift=0.012, name="TowelFront")
+        L.surface_ribbon(P, j, [(0.10, -0.02, nb + 0.01), (0.105, 0.06, nb - 0.02), (0.11, 0.125, nb - 0.16), (0.11, 0.13, nb - 0.36)], 0.12, "towel", 0, lift=0.012, name="TowelBack")
     L.trousers(P, "trousers", hem=roll, puff=0.03, waist=-0.02)
     hat_and_hair(P, hat, hair)
     keep_skin = set()
@@ -166,7 +171,8 @@ def v_gown(name, skin, age, ident, gown, hat=None, hair=CROP, vest=None, seed=0,
     L.trousers(P, "trousers", hem=0.04, puff=0.012, top_z=P.knee_z)  # only the shins show under the hem
     if vest:
         cloth(P, "vest", vest, 4, noise=0.05)
-        L.jacket(P, "vest", slot=4, hem=-0.07, sleeve=-1.0, puff=0.038, flare=0.04, collar=False, name="Vest")
+        vo = L.jacket(P, "vest", slot=4, hem=-0.07, sleeve=-1.0, puff=0.038, flare=0.04, collar=False, name="Vest")
+        L.cull_under(P, g, vo)  # the gown under the waistcoat showed through it in patches
     hat_and_hair(P, hat, hair)
     L.cull_body(P)
     finish_shoes(P, "cloth")
@@ -264,11 +270,11 @@ PULL = dict(v=2.4, T=0.63, stance=0.40, lift=0.11, heel=4.0, toe=-32.0, compress
 PULL_WALK = dict(v=1.5, T=0.84, stance=0.6, lift=0.07, heel=8.0, toe=-28.0, y_center=0.03, width=0.115)
 
 
-def v_puller(name, skin, age, ident, coat, trousers_c, hat=None, towel=False, tan="#a87a58", body="#2b211b"):
+def v_puller(name, skin, age, ident, coat, trousers_c, hat=None, towel=False, tan="#a87a58", body="#2b211b", weight=0.38, stubble=None, coat_noise=0.07, drape_towel=False):
     """Rickshaw puller (and his cart, one mesh): short jacket with rolled sleeves, trousers rolled to the
     calf, straw sandals, towel round the neck; the cart's shafts end in his hands."""
     P = v_jacket(name, skin, age, ident, coat, trousers_c, hair=SHAVED, hat=hat, sleeve=0.55, roll=0.24, bare_feet=True, tan=tan, towel=towel,
-                 muscle=0.65, weight=0.38, height=0.5)
+                 muscle=0.65, weight=weight, height=0.5, stubble=stubble, coat_noise=coat_noise, drape_towel=drape_towel)
     P.meta["kind"] = "puller"
     P.meta["cart_body"] = body
     return P
@@ -392,13 +398,14 @@ def v_xu():
     return P
 
 
-def v_sikh():
+def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=False, extra_ident=()):
     """Sikh constable of the Shanghai Municipal Police on summer duty (composite): red dastar, full beard,
-    khaki drill tunic with a belt, khaki trousers into puttees, black boots. At ease, on watch."""
-    P = L.Person("sikh")
-    L.build_human(P, dict(gender=1.0, age=0.6, muscle=0.62, weight=0.52, proportions=0.6, height=0.8), {"asian": 0.1, "caucasian": 0.75, "african": 0.15},
+    khaki drill tunic with a belt, khaki trousers into puttees, black boots. At ease, on watch.
+    "bhag" is Bhag Singh himself, after his portrait: younger, a fuller deep-red dastar, a leather cross-belt."""
+    P = L.Person(name)
+    L.build_human(P, dict(gender=1.0, age=age, muscle=0.62, weight=0.52, proportions=0.6, height=0.8), {"asian": 0.1, "caucasian": 0.75, "african": 0.15},
                   [("nose/nose-scale-vert-incr", 0.35), ("nose/nose-hump-incr", 0.3), ("nose/nose-point-down", 0.25), ("head/head-oval", 0.3), ("eyebrows/eyebrows-trans-down", 0.3), ("cheek/l-cheek-bones-incr", 0.25), ("cheek/r-cheek-bones-incr", 0.25),
-                   ("eyes/l-eye-height2-decr", 0.2), ("eyes/r-eye-height2-decr", 0.2)],
+                   ("eyes/l-eye-height2-decr", 0.2), ("eyes/r-eye-height2-decr", 0.2), *extra_ident],
                   skin=dict(path=SKIN["middle_cauc"], tone="#9a6a4b", sat=0.9, brow_tone="#191513"), eyebrows="eyebrow005")
     L.remember_feet(P)
     cloth(P, "khaki", "#9a8660", 1, noise=0.07)
@@ -412,11 +419,18 @@ def v_sikh():
     b, fy = L.belt(P, j, bz, "leather")
     L.knob(P, (0, fy - 0.004, bz), 0.014, "brass", slot=0, name="Buckle", bone="spine_01", scale=(1.2, 0.4, 0.9), segs=8)
     L.buttons(P, j, 5, P.neck_base - 0.04, bz + 0.05, "brass")
+    if cross_belt:  # over the right shoulder (the figure's right is −x), across the chest to the left hip, and down the back
+        nb, pt = P.neck_base, P.pelvis_top
+        front = [(-0.125, -0.06, nb - 0.005), (-0.10, -0.13, nb - 0.07), (-0.02, -0.15, nb - 0.17), (0.07, -0.145, nb - 0.27), (0.13, -0.12, pt + 0.06)]
+        back = [(-0.125, -0.06, nb - 0.005), (-0.12, 0.04, nb - 0.02), (-0.06, 0.11, nb - 0.12), (0.05, 0.12, nb - 0.25), (0.13, 0.10, pt + 0.06)]
+        cloth(P, "strap", "#6e4126", 4, noise=0.06, size=32)  # brown leather, as in the portrait
+        L.surface_ribbon(P, j, front, 0.036, "strap", 4, lift=0.004, name="CrossBelt")
+        L.surface_ribbon(P, j, back, 0.036, "strap", 4, lift=0.004, name="CrossBeltBack")
     tz = P.knee_z - 0.06
     L.trousers(P, "khakit", hem=tz - 0.03 - P.ankle_z, puff=0.026, waist=-0.02)
     L.puttees(P, "puttee", P.ankle_z + 0.05, tz)
-    cloth(P, "turban", "#9b2b26", 3, noise=0.08, size=128, stripes=(10, 0.16), slant=-1.6)
-    L.hat_turban(P, "turban")
+    cloth(P, "turban", turban, 3, noise=0.08, size=128, stripes=(10, 0.16), slant=-1.6)
+    L.hat_turban(P, "turban", size=turban_size)
     L.beard(P, "#2b241f", "beard")
     L.cull_body(P)
     cloth(P, "shoe", "#141211", 0, noise=0.03, size=64)
@@ -485,6 +499,9 @@ def hat_and_hair(P, hat, hair, hair_color="#141110"):
     elif hat == "straw":
         cloth(P, "hatc", "#c2a66c", 3, noise=0.14, size=64, stripes=(4, 0.3), slant=0.0)
         L.hat_conical(P, "hatc")
+    elif hat == "wide_straw":  # Zhou Desheng's, as in his portrait: broad, low-crowned, woven, pushed back
+        cloth(P, "hatc", "#b39662", 3, noise=0.18, size=64, stripes=(6, 0.35), slant=0.0)
+        L.hat_conical(P, "hatc", radius=0.29, apex_h=0.075, crown=0.115, back=0.1, dome=True)
     elif hat == "cap":
         cloth(P, "hatc", P.meta.get("cap_color", "#2c2620"), 3, noise=0.06, size=64)
         cloth(P, "visor", "#1a1714", 3, noise=0.03, size=32)
@@ -548,6 +565,14 @@ CAST = {
     # rickshaw pullers (each GLB includes the cart)
     "xu": v_xu,
     "sikh": v_sikh,
+    # the two playable lives as other people see them (portraits on #/select): Bhag Singh at the Chekiang Road
+    # corner and in the line (Zhou's and Lyle's days), Zhou Desheng pulling Chen Liang up to the corner (Bhag's)
+    "bhag": lambda: v_sikh("bhag", age=0.5, turban="#7a2421", turban_size=1.35, cross_belt=True,
+                           extra_ident=(("eyebrows/eyebrows-angle-down", 0.25), ("chin/chin-width-incr", 0.15))),
+    "zhou": lambda: v_puller("zhou", "middle_asian", 0.56, [("head/head-oval", 0.35), ("cheek/l-cheek-volume-decr", 0.45), ("cheek/r-cheek-volume-decr", 0.45),
+                                                          ("cheek/l-cheek-bones-incr", 0.35), ("cheek/r-cheek-bones-incr", 0.35), ("eyes/l-eye-bag-incr", 0.3), ("eyes/r-eye-bag-incr", 0.3),
+                                                          ("mouth/mouth-angles-down", 0.3), ("eyebrows/eyebrows-angle-down", 0.25)],
+                             "#34486b", "#2c3340", hat="wide_straw", drape_towel=True, tan="#8f6142", body="#2b211b", weight=0.3, stubble=0.85, coat_noise=0.14),
     "constable": v_constable,
     "puller_a": lambda: v_puller("puller_a", "middle_asian", 0.55, [("head/head-square", 0.25), ("cheek/l-cheek-bones-incr", 0.35), ("cheek/r-cheek-bones-incr", 0.35), ("cheek/l-cheek-volume-decr", 0.3), ("cheek/r-cheek-volume-decr", 0.3), ("nose/nose-flaring-incr", 0.25), ("mouth/mouth-scale-horiz-incr", 0.15)],
                                  "#3e4c63", "#2c3340", hat="straw", body="#2b211b"),

@@ -34,24 +34,13 @@ const SCREENS: Screen[] = [
   },
   {
     kicker: '1842 – 1925 · The setting',
-    title: 'Why was part of Shanghai governed by foreigners?',
-    img: '/images/intro-bund.jpg',
-    credit: 'The Bund, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
-    body: [
-      { text: 'After the First Opium War, the Treaty of Nanking (1842) required Qing China to open Shanghai to foreign trade. Foreign settlements developed beside the Chinese-administered city.', tag: 'fact' },
-      { text: 'In 1863, the British and American settlements merged; the combined area became known as the International Settlement. The French Concession remained separate. Nanking Road, where this story takes place, was inside the International Settlement.', tag: 'fact' },
-      { text: 'This remained Chinese territory. Within the Settlement, however, foreign institutions exercised powers over local government, policing and the courts. Living in Shanghai did not mean living under one shared set of rules.', tag: 'interpretation' },
-    ],
-  },
-  {
-    kicker: '1925 · The rules you live under',
     title: 'The same street, unequal rights',
     img: '/images/intro-west.jpg',
     credit: 'Nanking Road looking west, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
     body: [
-      { text: 'The Municipal Council ran the Settlement, made local rules and maintained its police. It was elected by qualifying foreign ratepayers. Chinese residents formed the majority of the population but had no vote in its government.', tag: 'fact' },
-      { text: 'Extraterritoriality meant that a British subject accused of an offence generally faced British authorities rather than a Chinese court. A Chinese resident charged in the Settlement faced the Mixed Court, then under foreign consular control.', tag: 'fact' },
-      { text: 'Nationality was only part of the hierarchy. Within the British-led police force, Sikh and Chinese constables served below European superiors. In this story, your position shapes who can order you around, who will listen to you and where you can go.', tag: 'interpretation' },
+      { text: 'After the First Opium War, the Treaty of Nanking (1842) opened Shanghai to foreign trade. In 1863 the British and American settlements merged into the International Settlement, where Nanking Road ran. It was still Chinese territory, but foreigners governed it.', tag: 'fact' },
+      { text: 'A Municipal Council elected by foreign ratepayers made its rules and ran its police. Chinese residents were the majority and had no vote. A British subject accused of a crime faced a British court; a Chinese resident faced the Mixed Court, then under foreign consular control.', tag: 'fact' },
+      { text: 'The police were ranked too: Sikh and Chinese constables served under European officers. In this story, your position decides who can give you orders, who will listen to you and where you can go.', tag: 'interpretation' },
     ],
   },
   {
@@ -118,7 +107,6 @@ export default function Intro({ onDone, who, part = 'all', doneLabel }: {
           <h2 id="intro-guide-title">What you will do</h2>
           <ol>{s.steps.map((step) => <li key={step}>{step}</li>)}</ol>
         </section>}
-        {isChar && <p className="intro__controls">Use a keyboard and mouse. Click the street to look around, use the arrow keys to move, E to interact and the number keys to choose. Press Esc to release the mouse. Sound on: the lines are spoken, and V switches the voices off.</p>}
         <div className="intro__nav">
           <span aria-label={`Introduction: page ${i + 1} of ${list.length}`}>{list.length > 1 && list.map((_, j) => <i key={j} className={j === i ? 'is-on' : ''} aria-hidden="true" />)}</span>
           {i > 0 && <button className="intro__back" onClick={() => setI(i - 1)}>← Back</button>}

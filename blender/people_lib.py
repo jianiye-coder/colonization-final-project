@@ -936,6 +936,30 @@ def _skirt_panels(P, o, gp, K, cx, cy, z0, hem_z, ring_pts, segs, dirs, leg_pad)
     P.meta["skirt_panels"] = dict(K=K, cx=cx, cy=cy, z0=z0, zk=zk, band=band, hem_z=hem_z, rings=rings, legs=legs)
 
 
+def cull_under(P, under, over, reach=0.06):
+    """Delete the part of a garment that another garment covers (a gown under a waistcoat). Cut from the
+    same body with different ease, the two layers cross in places and the inner one shows through in
+    patches; hidden cloth need not exist. A vertex is covered if the outer garment lies within `reach`
+    along its normal, in front or behind (so the patches that poke through go too). One ring of margin
+    is kept, so the cut edge stays tucked under the outer garment."""
+    bvh = BVHTree.FromObject(over, bpy.context.evaluated_depsgraph_get())
+    mw = under.matrix_world
+    nm = mw.to_3x3()
+    covered = set()
+    for v in under.data.vertices:
+        p, n = mw @ v.co, (nm @ v.normal).normalized()
+        if bvh.ray_cast(p, n, reach)[0] is not None or bvh.ray_cast(p, -n, reach)[0] is not None:
+            covered.add(v.index)
+    bm = bmesh.new()
+    bm.from_mesh(under.data)
+    bm.verts.ensure_lookup_table()
+    keep = {v.index for v in bm.verts if v.index not in covered}
+    keep |= {o.index for i in list(keep) for e in bm.verts[i].link_edges for o in e.verts}
+    bm.free()
+    delete_verts(under, lambda v: v.index in keep)
+    return len(under.data.vertices)
+
+
 def cull_body(P, keep_groups=(), keep_fn=None):
     """Delete the skin under the clothes, keeping head, hands, neck above the collar (+ keep_groups /
     keep_fn for bare feet, bare calves or forearms), plus two rings of margin."""
@@ -1231,21 +1255,33 @@ def hat_fedora(P, tile, band_tile, name="Fedora"):
     return o
 
 
-def hat_conical(P, tile):
-    """斗笠: a shallow conical straw hat sitting on a small inner band."""
+def hat_conical(P, tile, radius=0.27, apex_h=0.08, crown=0.12, back=0.0, dome=False):
+    """斗笠: a shallow conical straw hat sitting on a small inner band. radius: brim; apex_h: how high the
+    point rises above the crown; back: tipped back on the head (radians), as when it is pushed up off the brow."""
     z_front, tilt = P.eyeL.z + 0.07, 0.0
     R = head_rim(P, z_front, tilt, pad=0.01)
     segs = R["segs"]
     bm = bmesh.new()
-    apex = bm.verts.new((R["cx"], R["cy"], R["top"] + 0.08))
+    apex = bm.verts.new((R["cx"], R["cy"], R["top"] + apex_h))
     rows = []
-    for rr, dz in ((0.12, R["top"] + 0.02 - z_front), (0.27, 0.0), (0.29, -0.012)):
+    ring = [(crown, R["top"] + 0.02 - z_front), (radius, 0.0), (radius + 0.02, -0.014)]
+    if dome:  # a rounded crown over the head, then a broad brim that falls away from it almost flat
+        base = R["top"] + 0.015 - z_front
+        ring = [(crown * math.sin(math.pi / 2 * f), base + (apex_h - 0.015) * math.cos(math.pi / 2 * f)) for f in (0.35, 0.65, 0.88, 1.0)]
+        ring += [(crown + (radius - crown) * f, base - (base + 0.01) * f ** 0.8) for f in (0.35, 0.7, 1.0)]
+        ring += [(radius + 0.015, -0.03)]
+    for rr, dz in ring:
         rows.append([bm.verts.new((R["cx"] + rr * math.cos(2 * math.pi * k / segs), R["cy"] + rr * math.sin(2 * math.pi * k / segs), z_front + dz)) for k in range(segs)])
     for k in range(segs):
         bm.faces.new((apex, rows[0][k], rows[0][(k + 1) % segs]))
     for r0, r1 in zip(rows, rows[1:]):
         for k in range(segs):
             bm.faces.new((r0[k], r1[k], r1[(k + 1) % segs], r0[(k + 1) % segs]))
+    if back:  # pivot round the back of the head band
+        piv = Vector((R["cx"], R["cy"] + 0.09, z_front))
+        rot = Matrix.Rotation(-back, 4, "X")
+        for v in bm.verts:
+            v.co = piv + (rot @ (v.co - piv))
     o = new_obj("StrawHat", bm)
     s = o.modifiers.new("S", "SOLIDIFY")
     s.thickness = 0.006
@@ -1256,22 +1292,23 @@ def hat_conical(P, tile):
     return o
 
 
-def hat_turban(P, tile):
+def hat_turban(P, tile, size=1.0):
     """Sikh dastar: wrapped layers rising from the brow to a peak above the forehead, covering the top of
-    the ears; diagonal wrap folds come from the tile's stripes (cylindrical UV)."""
+    the ears; diagonal wrap folds come from the tile's stripes (cylindrical UV). size > 1: a fuller, taller
+    dastar (Bhag Singh's, as in his portrait)."""
     z_front, tilt = P.eyeL.z + 0.03, 0.05
     R = head_rim(P, z_front, tilt, pad=0.012)
     top = R["top"]
-    h = top - z_front + 0.055
+    h = (top - z_front + 0.055) * (1 + 0.6 * (size - 1))
 
     def lift(a, dz):  # front (-Y, sin a = -1) rises higher: the peaked front of the dastar
         front = max(0.0, -math.sin(a))
-        return 0.03 * front ** 3 * smoothstep(dz / h)
+        return 0.03 * size * front ** 3 * smoothstep(dz / h)
 
     prof = [(0.0, 0.0)]
     for k in range(1, 9):
         t = k / 8
-        grow = 0.012 + 0.016 * math.sin(t * math.pi * 0.8) - 0.10 * t ** 3.2
+        grow = (0.012 + 0.016 * math.sin(t * math.pi * 0.8)) * size - 0.10 * t ** 3.2
         # a small step at each wrap layer
         prof.append((h * t, grow + (0.003 if k % 2 else 0.0)))
     o = loft_hat(P, R, prof, tile, name="Turban", crown_lift=lift)

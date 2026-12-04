@@ -18,14 +18,15 @@ export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { 
 
 // gown_a is left out: its waistcoat and gown layers z-fight in the Run clip (white patches as the crowd flees)
 const CROWD_MODELS = ['jacket_a', 'jacket_b', 'gown_b', 'woman_a', 'woman_b'] as const
-const MODELS = ['puller_a', 'sikh', 'constable', 'gown_a', ...CROWD_MODELS] // gown_a: Mr. Chen on Lyle's day (he walks, never runs)
+// zhou / bhag: the two playable lives as the others see them, built after their portraits on #/select
+const MODELS = ['zhou', 'bhag', 'sikh', 'constable', 'gown_a', ...CROWD_MODELS] // gown_a: Mr. Chen on Lyle's day (he walks, never runs)
 const CROWD_N = 26
 /** Bhag Singh's place in the line (?as=bhag): the fourth Sikh constable from the west is you. */
 export const BHAG_SPOT = 3
 const NPC_CART = { from: 3, to: 21.2, z: -3.1 } // Bhag's morning: Zhou's rickshaw comes up the eastbound lane to the corner
 const ROWE = { x: 19.5, z: 6.4 } // the sergeant, across the road and a little west, where you can see him
 /** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
-const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i < 4 ? 'sikh' : 'constable' }))
+const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : 'constable' }))
 const PARK = { x: 1.0, z: -4.25, yaw: Math.PI / 2 } // your rickshaw at the kerb in the afternoon, facing east
 const TRAIL = 1.7 // hitch (you) to axle, m
 const LEAFLETS = 46
@@ -133,8 +134,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   const rifles = useRef<InstancedMesh>(null), leaflets = useRef<InstancedMesh>(null), litter = useRef<Group>(null)
 
   const sim = useMemo(() => {
-    // --- the cart: a puller rig whose puller is folded away (you are the puller)
-    const cart = makeRig(by.puller_a)
+    // --- the cart: Zhou Desheng's rig, his puller folded away when you are him (Bhag's morning shows him pulling it)
+    const cart = makeRig(by.zhou)
     let pelvis: Bone | null = null
     const wheels: { bone: Bone; rest: Quaternion; axis: Vector3 }[] = []
     cart.model.updateMatrixWorld(true)
@@ -149,8 +150,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const seat = new Vector3(...((cart.data.seat as number[]) ?? [0, 0.45, -1.5]))
     const wheelR = Number(cart.data.wheel_r) || 0.55
 
-    // --- the constable at the corner (Zhou's day), and the sergeant across the road (Bhag's)
-    const cop = makeRig(by.sikh)
+    // --- the constable at the corner, Bhag Singh (Zhou's and Lyle's days), and the sergeant across the road (Bhag's)
+    const cop = makeRig(by.bhag)
     cop.root.scale.setScalar(eyeScale(cop.model, LINE_EYE)) // as tall as he is in the line, and as you are on his day
     play(cop, 'Watch', 0, 1, true)
     const rowe = makeRig(by.constable, ['#1c2230', '#1a1d24', '#15181e'], 'rowe')

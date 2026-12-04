@@ -958,8 +958,10 @@ def one_stance(c, gap=5):
 
 
 def clip_mocap(Z, name, src, f0=None, f1=None, stride=1.0, cadence=1.0, width=1.0, step=None, lift=1.0, lean=3.0, head=-3.0, head_keep=0.35, arm=1.0,
-               abduct=11.0, toe_out=5.0, trunk=1.0, min_cycle=0.75, heel_max=18.0, toe_min=-40.0, ext_max=0.997, elbow=0.0, curl=16, key_fn=None):
-    """Bake a retargeted, foot-planted walk cycle into an action. Returns (action, N, info)."""
+               abduct=11.0, toe_out=5.0, trunk=1.0, min_cycle=0.75, heel_max=18.0, toe_min=-40.0, ext_max=0.997, elbow=0.0, curl=16, key_fn=None, neck=None):
+    """Bake a retargeted, foot-planted walk cycle into an action. Returns (action, N, info).
+    neck: forward tilt of the neck from vertical (deg) to hold; None keeps the capture's. Some captured walkers
+    carry the head far ahead of the chest (woman_a's 142_13: 53 deg, against about 25 standing)."""
     import numpy as np
     rig = Z.rig
     C = mocap_cycle(Z, src, f0, f1, stride, cadence, width, step, min_cycle)
@@ -1221,13 +1223,16 @@ def clip_mocap(Z, name, src, f0=None, f1=None, stride=1.0, cadence=1.0, width=1.
         set_world_rot(rig, "spine_03", tilt @ R["Spine1"][f])
         set_world_rot(rig, "neck_01", tilt @ R["Neck"][f])
         set_world_rot(rig, "head", tilt @ R["Head"][f])
+        if neck is not None:  # bring the neck up to the wanted tilt; the head is levelled after, as for everyone
+            rotate_bone(rig, "neck_01", (1, 0, 0), neck - _pitch_fwd(Z.tail("neck_01") - Z.head("neck_01")))
         # head: stabilised pitch (style + a part of the captured nod), yaw/roll as captured
         hd = Z.tail("head") - Z.head("head")
         rest_hd = rig.data.bones["head"].tail_local - rig.data.bones["head"].head_local
         want = _pitch_fwd(rest_hd) - head + head_keep * hp_rel[f]
         dp = want - _pitch_fwd(hd)
-        rotate_bone(rig, "neck_01", (1, 0, 0), dp * 0.4)
-        rotate_bone(rig, "head", (1, 0, 0), dp * 0.6)
+        nk = 0.0 if neck is not None else 0.4  # with the neck held, the head alone levels the gaze
+        rotate_bone(rig, "neck_01", (1, 0, 0), dp * nk)
+        rotate_bone(rig, "head", (1, 0, 0), dp * (1 - nk))
         for s in "lr":
             sx = 1 if s == "l" else -1
             set_world_rot(rig, f"clavicle_{s}", R["LeftShoulder" if s == "l" else "RightShoulder"][f])

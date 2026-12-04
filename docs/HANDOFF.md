@@ -183,7 +183,7 @@ npm run build        # tsc && vite build，输出到 dist/（vite base 是 './'�
 | `#/walk`（`#/street` 是别名） | `walk/WalkPage` | **主游戏** |
 | `#/record` | `pages/Record` | **结尾**（12-03 简化：记录后有醒目的换人面板，史料卡片和对照条折叠） |
 | `#/select` | 选身份 | 在用。只有三个角色：C1 Lyle、C2 Zhou、C3 Bhag，卡片顶部是 AI 肖像（Nano Banana）。**2026-12-03 起，PRD 里的 C4 买办、C5 越南巡捕、C6 犹太难民已从数据和页面中彻底删除，Jenny 明确说不在她的计划里，任何地方都不要再加回来。** |
-| `#/sources` `#/about` | 内容页 | 在导航栏里，但**内容还是旧版本**，要按现在的流程更新 |
+| ~~`#/sources` `#/about`~~ | 已删除 | **12-03 Jenny 决定连页面一起删掉**（导航栏、路由、`places.json`、`pages.json` 的 `about`/`readings` 都删了）。网站上现在没有引用列表，也没有 AI 使用和综合人物的说明；要恢复看 git 里 `fbfbdf6` 之前的版本 |
 
 其他路由都显示 Landing。`#/compare`、`#/ending`、`#/diorama`、`#/lineup`、`#/face` **12-03 按 Jenny 的要求删了**（见 5.3）。
 

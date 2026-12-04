@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { artifacts, pages, playable } from '../lib/content'
-import { ACTS, BHAG_ACTS, BHAG_MEMORY, KEYS, LYLE_ACTS, LYLE_GATE, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
+import { ACTS, BHAG_ACTS, BHAG_MEMORY, KEYS, LYLE_ACTS, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
 
 /** The second closing question (the proposal's): is the end of the legal privilege the end of the colonial city? */
 const END = pages.ending
@@ -83,7 +83,6 @@ export default function Record() {
   const hl = follow ? on : null
   const next = useRef<HTMLElement>(null)
   const others = (['zhou', 'bhag', 'lyle'] as const).filter((w) => w !== mine.as)
-  const you = ACTS.find((a) => a.id === act)!
   const bhagDay: BhagDay | null = isBhag ? { ...mine.bhag!, fire } : null
   const lyleDay: LyleDay | null = isLyle ? { ...mine.lyle!, wrote } : null
   // on Bhag Singh's and Edward Lyle's days the puller stayed in the crowd: that is the version of him the records get
@@ -98,7 +97,6 @@ export default function Record() {
       <p className="eyebrow">After · 30 May 1925</p>
       <h1 className="rec__title">Three records of one afternoon</h1>
       <p className="lead rec__lead">At 3.37 p.m. you were outside Louza Police Station. Three people who were not there wrote down what happened.</p>
-      <button className="rec__skip" onClick={() => next.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Or play the same afternoon as someone else ↓</button>
 
       {isLyle ? <>
         <div className="rec__acts" role="radiogroup" aria-label="What Edward Lyle did that evening">
@@ -108,15 +106,7 @@ export default function Record() {
           ))}
         </div>
         <p className="rec__note">Of the three lives, only yours can change what the papers say.</p>
-        <section className="rec__you">
-          <div className="rec__head"><b>What you remember</b><Tag kind="fiction" /></div>
-          {mine.lyle?.noon && <p>{LYLE_MEMORY.noon[mine.lyle.noon]}</p>}
-          <p>{LYLE_GATE[0]}</p>
-          {mine.lyle?.ask && <p>{LYLE_MEMORY.ask[mine.lyle.ask]}</p>}
-          <p>{LYLE_GATE[1]}</p>
-          {LYLE_ACTS.find((a) => a.id === wrote)!.you.map((p, i) => <p key={wrote + i}>{p}</p>)}
-          <p className="rec__none">Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have written anything, anywhere, and been read.</>}</p>
-        </section>
+        <p className="rec__own">Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have written anything, anywhere, and been read.</>}</p>
       </> : isBhag ? <>
         <div className="rec__acts" role="radiogroup" aria-label="What Bhag Singh did at the order">
           <span>At the order, you…</span>
@@ -124,13 +114,7 @@ export default function Record() {
             <button key={a.id} role="radio" aria-checked={fire === a.id} className={fire === a.id ? 'is-on' : ''} onClick={() => setFire(a.id)}>{a.label}</button>
           ))}
         </div>
-        <section className="rec__you">
-          <div className="rec__head"><b>What you remember</b><Tag kind="fiction" /></div>
-          {mine.bhag?.noon && <p>{BHAG_MEMORY.noon[mine.bhag.noon]}</p>}
-          {BHAG_ACTS.find((a) => a.id === fire)!.you.map((p, i) => <p key={fire + i}>{p}</p>)}
-          {mine.bhag?.sign && <p>{BHAG_MEMORY.sign[mine.bhag.sign]}</p>}
-          <p className="rec__none">Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</p>
-        </section>
+        <p className="rec__own">Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</p>
       </> : <>
         <div className="rec__acts" role="radiogroup" aria-label="What Zhou did at the gate">
           <span>At the gate, you…</span>
@@ -138,12 +122,7 @@ export default function Record() {
             <button key={a.id} role="radio" aria-checked={act === a.id} className={act === a.id ? 'is-on' : ''} onClick={() => setAct(a.id)}>{a.label}</button>
           ))}
         </div>
-        <section className="rec__you">
-          <div className="rec__head"><b>What you remember</b><Tag kind="fiction" /></div>
-          {mine.noon && <p>{NOON_MEMORY[mine.noon]}</p>}
-          {you.you.map((p, i) => <p key={act + i}>{p}</p>)}
-          <p className="rec__none">Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</p>
-        </section>
+        <p className="rec__own">Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</p>
       </>}
 
       <div className="rec__docs">
@@ -242,7 +221,6 @@ export default function Record() {
           {others.map((w, i) => (
             <a key={w} className={`btn${i === 0 ? ' btn--ink' : ''}`} href={LIVES[w].href}>Live it as {LIVES[w].label} →</a>
           ))}
-          <a className="btn" href="#/sources">Sources</a>
         </div>
       </section>
     </main>

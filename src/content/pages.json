@@ -1,30 +1,5 @@
 {
   "ending": {
     "question": "If the unequal legal system were abolished tomorrow, would the unequal city disappear with it?"
-  },
-  "about": {
-    "project": "Nanking Road, 30 May 1925 is an interactive historical narrative. It is set on one compressed block of Nanking Road in Shanghai's International Settlement, on 30 May 1925. You play the same afternoon as three different people, and the game shows how one city could hold several unequal legal worlds.",
-    "rules": [
-      "All three playable characters and all NPCs are composite characters. They are invented people built from documented roles, not real individuals, and their words are not historical testimony.",
-      "The portraits of the three playable characters on the selection page are AI-generated illustrations, made with Nano Banana. They are not photographs and do not show real people.",
-      "The real historical actor who appears is Inspector Edward Everson, in the documented act of giving the order to fire.",
-      "No NPC speaks for a whole group. Where institutions are described, the Sources page gives a scholarly source.",
-      "The 3D street is a stylised diorama. Distances are compressed, and buildings are reference reconstructions (period-appropriate, not surveyed) or fiction (the trading house Lyle, Gresham & Co.)."
-    ],
-    "tags": {
-      "fact": "Historical fact: documented, with a source on the Sources page.",
-      "interpretation": "Interpretation: an argument drawn from the facts. You can disagree with it.",
-      "fiction": "Fictional reconstruction: invented dialogue or a personal choice, set inside a documented situation."
-    }
-  },
-  "readings": [
-    "Ania Loomba, Colonialism/Postcolonialism (Routledge)",
-    "Frantz Fanon, The Wretched of the Earth (1961), ch. 1 \"On Violence\"",
-    "Amílcar Cabral, \"National Liberation and Culture\" (1970)",
-    "Dane Kennedy, Decolonization: A Very Short Introduction (Oxford University Press, 2016)",
-    "Patrick Wolfe, \"Settler Colonialism and the Elimination of the Native,\" Journal of Genocide Research 8.4 (2006)",
-    "J. Kēhaulani Kauanui, \"'A Structure, Not an Event': Settler Colonialism and Enduring Indigeneity,\" Lateral 5.1 (2016)",
-    "Eve Tuck and K. Wayne Yang, \"Decolonization Is Not a Metaphor,\" Decolonization: Indigeneity, Education & Society 1.1 (2012)",
-    "Micaiah Johnson, The Space Between Worlds (2020)"
-  ]
+  }
 }

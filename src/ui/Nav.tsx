@@ -1,4 +1,4 @@
-const LINKS = [['/walk', 'The Street'], ['/record', 'The Record'], ['/select', 'Identities'],['/sources', 'Sources'], ['/about', 'About']]
+const LINKS = [['/walk', 'The Street'], ['/record', 'The Record'], ['/select', 'Identities']]
 
 export default function Nav({ route }: { route: string }) {
   return (

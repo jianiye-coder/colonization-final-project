@@ -1,6 +1,5 @@
 import charactersJson from '../content/characters.json'
 import artifactsJson from '../content/artifacts.json'
-import placesJson from '../content/places.json'
 import pagesJson from '../content/pages.json'
 
 export type Tag = 'fact' | 'interpretation' | 'fiction'
@@ -18,11 +17,9 @@ export type Artifact = {
   id: string; title: string; year: string; type: string; tag: string
   summary: string; connection: string; source: string; link: string | null; license: string; hint: string
 }
-export type Place = { id: string; name: string; inGame: boolean; text: string; tag: string; cards: string[] }
 
 export const characters = charactersJson as Character[]
 export const playable = characters as Playable[]
 export const artifacts = artifactsJson as Artifact[]
-export const places = placesJson as Place[]
 export const pages = pagesJson
 

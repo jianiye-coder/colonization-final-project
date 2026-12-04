@@ -3,8 +3,6 @@ import Nav from './ui/Nav'
 import Landing from './pages/Landing'
 import Select from './pages/Select'
 import Record from './pages/Record'
-import Sources from './pages/Sources'
-import About from './pages/About'
 import WalkPage from './walk/WalkPage'
 
 const readRoute = () => window.location.hash.replace(/^#/, '') || '/'
@@ -24,8 +22,6 @@ export default function App() {
     switch (r) {
       case '/select': return <Select />
       case '/record': return <Record />
-      case '/sources': return <Sources />
-      case '/about': return <About />
       case '/walk': return <WalkPage />
       default: return <Landing />
     }
