@@ -14,8 +14,13 @@ const HAZE = '#cbbfa6'
 const SUNS = {
   morning: { dir: new Vector3(14, 24, 12).normalize(), color: '#ffe2b6', intensity: 2.9 },
   afternoon: { dir: new Vector3(-18, 15, 6.5).normalize(), color: '#ffd6a0', intensity: 2.8 },
+  // dev-only photo-match light (louza-v3): an empirical fit to what the two photographs show (the deep eave shadow
+  // across the top of Dong Chong's upper storey, the wing lit with no tree shadow), NOT a time of day: this
+  // direction (~215°, ~58° up) is not on the sun's path over Shanghai on 30 May (215° comes ~12:20 at ~78°; 58°
+  // comes ~14:05 at ~261°). The story's afternoon keeps its ~15:40 sun.
+  photo: { dir: new Vector3(-6, 17, 8.7).normalize(), color: '#fff0dc', intensity: 3.0 },
 }
-const SUN_PARAM = new URLSearchParams(location.search).get('sun') // dev/photo-match override: ?sun=morning|afternoon
+const SUN_PARAM = new URLSearchParams(location.search).get('sun') // dev/photo-match override: ?sun=morning|afternoon|photo
 const SHADOW = { half: 26, halfY: 20, size: 4096, dist: 80 }
 
 const c = new Vector3(), fwd = new Vector3(), up = new Vector3(0, 1, 0), zero = new Vector3()
@@ -31,7 +36,7 @@ export default function Atmosphere() {
   const sun = useRef<DirectionalLight>(null)
   const camera = useThree((s) => s.camera)
   const phase = useGame((s) => s.phase)
-  const key = SUN_PARAM === 'morning' || SUN_PARAM === 'afternoon' ? SUN_PARAM : phase === 'morning' ? 'morning' : 'afternoon'
+  const key = SUN_PARAM === 'morning' || SUN_PARAM === 'afternoon' || (SUN_PARAM === 'photo' && import.meta.env.DEV) ? SUN_PARAM : phase === 'morning' ? 'morning' : 'afternoon'
   const cfg = SUNS[key]
   // light-space basis for texel snapping; constant per sun direction
   const [lightView, inv] = useMemo(() => {

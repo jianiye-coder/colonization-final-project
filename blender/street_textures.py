@@ -19,7 +19,7 @@ rng = np.random.default_rng(1925)
 N = 1024
 
 TILE_M = {  # metres covered by one texture repeat
-    "stucco": 2.0, "brick_gr": 1.2, "brick_red": 1.2, "timber": 1.0, "tile": 1.2, "road": 2.0,
+    "stucco": 2.6, "brick_gr": 1.2, "brick_red": 1.2, "timber": 1.0, "tile": 1.2, "road": 2.0,
     "pave": 1.8, "polewood": 1.0, "granite": 1.0, "canvas": 1.0, "shutter": 1.2, "lattice": 1.0, "fret": 1.0,
 }
 
@@ -67,22 +67,51 @@ def grid_mask(n, cols, rows, gap, offset_rows=True):
     return mortar, (r * 1000 + c).astype(np.int64), fx, fy
 
 
-# --- stucco: sooty lime render, as in the 30 May 1925 photographs: a dark, coal-smoked skin with paler
-# patches where newer lime wash survives, mottling at several scales and rain streaks (the photo walls
-# are dark and blotchy, not clean). Larger-scale variation comes from the world-space vertex grime.
-h = noise(N, [128, 32, 8], [1.0, 0.5, 0.25])
-streak = noise(N, [64, 4], [1.0, 0.6], seed=3)
-streak = np.asarray(Image.fromarray((streak * 255).astype(np.uint8)).resize((N // 16, N)).resize((N, N), Image.BICUBIC), np.float32) / 255
-blot = noise(N, [384, 128, 48, 12], [1.0, 0.8, 0.45, 0.2], seed=5)
-fleck = noise(N, [6, 2], [1.0, 0.6], seed=8)
-wash = np.clip((blot - 0.56) * 3.5, 0, 1) * 0.7                   # surviving paler lime wash, soft patches
-soot = np.clip((0.42 - blot) * 3.0, 0, 1)                         # deepest soot
-c = hexc("#857d70") * (0.88 + 0.2 * h)[..., None]                 # the smoked render itself (mid-dark)
-c = c * (1 - wash)[..., None] + hexc("#a69d8b") * (0.92 + 0.12 * h)[..., None] * wash[..., None]
-c *= (1 - 0.22 * soot)[..., None]
-c *= (0.9 + 0.2 * fleck)[..., None]
-c -= (0.10 * np.clip(streak - 0.35, 0, 1))[..., None]
-save("stucco", c, h * 0.5 + wash * 0.25, 2.5)
+# --- stucco: the coal-smoked render of the 30 May 1925 photographs. Up close the photos show a dark, gritty
+# pebble-dash skin with pale lime wash surviving in lacy, hard-edged patches (5-30 cm), denser in some areas
+# than others, so the walls read strongly mottled, light on dark, not evenly grey. (louza-v3: patch scale and
+# contrast matched by eye to the splayed wing in refs/nanking-rd-1925-05-30.jpg.) Truly tileable band-passed
+# FFT noise here: the older noise() helper averages with half-period shifts, which repeats at half the tile.
+def fnoise(n, lo, hi, seed, stretch=1.0):
+    """Tileable noise with features between lo and hi pixels (band-passed white noise), normalised to 0..1.
+    stretch > 1 elongates the features vertically (still exactly tileable: it is done in the spectrum)."""
+    r = np.random.default_rng(seed)
+    f = np.fft.fft2(r.standard_normal((n, n)))
+    ky, kx = np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n), indexing="ij")
+    k = np.hypot(kx, ky * stretch) + 1e-9
+    band = np.exp(-((np.log(k) - np.log(2 / (lo + hi))) ** 2) / (2 * (np.log(hi / lo) / 2.5) ** 2))
+    a = np.real(np.fft.ifft2(f * band)).astype(np.float32)
+    return (a - a.min()) / (a.max() - a.min() + 1e-6)
+
+
+def warp(a, wx, wy, amp):
+    n = a.shape[0]
+    y, x = np.mgrid[0:n, 0:n]
+    return a[np.floor(y + (wy - 0.5) * amp).astype(int) % n, np.floor(x + (wx - 0.5) * amp).astype(int) % n]
+
+
+TILE_STUCCO = 2.6                                                  # metres per tile (must match TILE_M)
+px_per_m = N / TILE_STUCCO
+area = fnoise(N, 0.8 * px_per_m, 2.0 * px_per_m, 51)               # where the wash survives (metre scale)
+lace = fnoise(N, 0.18 * px_per_m, 0.6 * px_per_m, 52)              # the patches themselves
+lace = 0.75 * lace + 0.25 * fnoise(N, 0.05 * px_per_m, 0.12 * px_per_m, 58)   # ragged detail on their edges
+drip = fnoise(N, 0.1 * px_per_m, 0.4 * px_per_m, 59, stretch=6.0)
+lace = 0.55 * lace + 0.45 * drip                                     # wash runs down in vertical tongues
+lace = warp(lace, fnoise(N, 12, 50, 53), fnoise(N, 12, 50, 54), 34)  # torn edges
+grit = fnoise(N, 1.5, 4, 55)                                        # pebble-dash
+h = fnoise(N, 20, 120, 56)
+streak = fnoise(N, 8, 60, 57, stretch=12.0)
+patch = np.clip((lace + 0.6 * (area - 0.5) - 0.52) * 5.0, 0, 1)    # stains with torn edges, not sun-flecks
+c = hexc("#736d64") * (0.78 + 0.38 * grit)[..., None]               # mid-dark gritty render
+wash = hexc("#a9a08d") * (0.9 + 0.14 * h)[..., None] * (0.88 + 0.2 * grit)[..., None]
+speck = np.clip((fnoise(N, 0.015 * px_per_m, 0.05 * px_per_m, 60) - 0.6) * 6, 0, 1) * 0.55   # fine pale mottle in the dark
+patch = np.maximum(patch, speck)
+base = c.copy()
+wash = base + 0.7 * (wash - base)   # up close at eye level full-strength wash read as camouflage; 0.7 still matches the photos' distance
+c = c * (1 - patch)[..., None] + wash * patch[..., None]
+c *= (1 - 0.16 * np.clip((0.42 - area) * 3, 0, 1))[..., None]      # deeper soot in places
+c -= (0.07 * np.clip(streak - 0.4, 0, 1))[..., None]
+save("stucco", c, h * 0.25 + patch * 0.35 + grit * 0.3, 3.0)
 
 # --- grey brick with red bands (every 6th course), lime mortar
 for name, base, band in (("brick_gr", "#5d5d59", "#74362b"), ("brick_red", "#7a3a2e", None)):
@@ -126,7 +155,8 @@ ry = (y % (N / rows)) / (N / rows)
 rx = (x % (N / cols)) / (N / cols)
 curve = np.sin(rx * np.pi)
 height = curve * 0.6 + (1 - ry) * 0.4
-col = hexc("#55585A") * (0.7 + 0.45 * height)[..., None] * (0.92 + 0.14 * noise(N, [32, 6], [1, 0.4]))[..., None]
+# louza-v3: darker, the tiled hoods read near-black in the photos
+col = hexc("#46484a") * (0.7 + 0.45 * height)[..., None] * (0.92 + 0.14 * noise(N, [32, 6], [1, 0.4]))[..., None]
 save("tile", col, height, 3.5)
 
 # --- road: pale wood-block / tarred setts, worn (the 1925 photos show a pale road)
@@ -150,7 +180,7 @@ save("granite", col, sp * 0.3, 1.0)
 
 # --- canvas awning: faint stripes, weathered
 st = ((x // (N / 12)) % 2).astype(np.float32)
-col = hexc("#D8CDB4") * (0.92 + 0.05 * st)[..., None] * (0.9 + 0.12 * noise(N, [64, 4], [1, 0.5]))[..., None]
+col = hexc("#c4baa4") * (0.92 + 0.05 * st)[..., None]  # louza-v3: weathered, the awnings read grey in the photos * (0.9 + 0.12 * noise(N, [64, 4], [1, 0.5]))[..., None]
 save("canvas", col, noise(N, [8], [1]) * 0.2, 1.0)
 
 # --- timber lattice (window / balcony) with alpha
@@ -166,8 +196,8 @@ ring = np.abs(np.hypot(fx - 0.5, fy - 0.5) - 0.32) < 0.06
 cross = (np.abs(fx - 0.5) < 0.05) | (np.abs(fy - 0.5) < 0.05)
 edge = (fy < 0.08) | (fy > 0.92)
 fret = (ring | cross | edge).astype(np.float32)
-col = np.zeros((N, N, 3), np.float32) + hexc("#2f2218")
-save("fret", col, None, alpha=fret)
+col = (np.zeros((N, N, 3), np.float32) + hexc("#a2967f")) * (0.8 + 0.3 * noise(N, [32, 6], [1, 0.5], seed=61))[..., None]
+save("fret", col, None, alpha=fret)  # pale weathered carving: the valances read light in the 1925 photographs
 
 
 # --- leaf cluster card (alpha): broad palmate leaves of the London plane, the Settlement's planted tree.

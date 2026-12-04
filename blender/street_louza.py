@@ -320,7 +320,7 @@ def shop_ground(f, x0, x1, kind="open", shutters=0.4, goods=True, lantern=True, 
     box(f, (x0, -0.02, 0), (x0 + 0.22, 0.25, h), "timber")
     box(f, (x1 - 0.22, -0.02, 0), (x1, 0.25, h), "timber")
     box(f, (x0, -0.08, h - 0.55), (x1, 0.25, h), "timber")                    # fascia beam
-    quad(f, [(x0 + 0.22, -0.09, h - 0.95), (x1 - 0.22, -0.09, h - 0.95), (x1 - 0.22, -0.09, h - 0.55), (x0 + 0.22, -0.09, h - 0.55)], "fret")
+    quad(f, [(x0 + 0.22, -0.09, h - 1.08), (x1 - 0.22, -0.09, h - 1.08), (x1 - 0.22, -0.09, h - 0.55), (x0 + 0.22, -0.09, h - 0.55)], "fret")
     box(f, (x0, 0.25, 0), (x1, 4.2, 0.08), "timber")                           # floor
     box(f, (x0, 4.2, 0), (x1, 4.35, h), "interior")                            # back wall
     box(f, (x0 + 0.2, 0.25, h - 0.05), (x1 - 0.2, 4.2, h), "interior")         # ceiling
@@ -346,6 +346,20 @@ def shop_ground(f, x0, x1, kind="open", shutters=0.4, goods=True, lantern=True, 
             box(f, (xx - 0.04, 0.08, 0.6), (xx + 0.04, 0.16, h - 0.95), "timber")
 
 
+def shop_blind(f, x0, x1, z, depth=1.2, drop=0.65):
+    """Canvas shop blind pulled out over the pavement from under the fascia, scalloped valance: the pale
+    blinds over Dong Chong's wide bays in both 1925 photographs (their exact cut is reconstruction)."""
+    yf = -0.15 - depth
+    quad(f, [(x0, -0.15, z), (x1, -0.15, z), (x1, yf, z - drop), (x0, yf, z - drop)], "canvas")
+    n = max(4, int((x1 - x0) / 0.32))
+    for k in range(n):
+        xa, xb = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n
+        quad(f, [(xa, yf, z - drop), (xb, yf, z - drop), ((xa + xb) / 2, yf, z - drop - 0.2)], "canvas")
+    quad(f, [(x0, yf, z - drop), (x1, yf, z - drop), (x1, yf, z - drop - 0.12), (x0, yf, z - drop - 0.12)], "canvas")
+    for xx in (x0 + 0.1, x1 - 0.1):  # iron arms
+        limb(f.m @ Vector((xx, -0.09, z - drop - 0.3)), f.m @ Vector((xx, yf, z - drop)), 0.012, 0.012, "iron", segs=4)
+
+
 def window(f, cx, z, w=0.9, h=1.6, shutters=False, awning=False, wall_y=0.0, fk="plaster", bars=True):
     t = 0.08  # frame: four bars around the opening (not a solid board)
     box(f, (cx - w / 2 - t, wall_y - 0.04, z - t), (cx + w / 2 + t, wall_y + 0.02, z), fk)
@@ -362,11 +376,14 @@ def window(f, cx, z, w=0.9, h=1.6, shutters=False, awning=False, wall_y=0.0, fk=
             x_in = cx + sx * (w / 2 + 0.08)
             box(f, (min(x_in, x_in + sx * w / 2), wall_y - 0.08, z), (max(x_in, x_in + sx * w / 2), wall_y - 0.04, z + h), "shutter")
     if awning:  # scalloped canvas awning on iron arms
-        quad(f, [(cx - w / 2 - 0.15, wall_y - 0.05, z + h + 0.15), (cx + w / 2 + 0.15, wall_y - 0.05, z + h + 0.15),
-                 (cx + w / 2 + 0.15, wall_y - 0.75, z + h - 0.35), (cx - w / 2 - 0.15, wall_y - 0.75, z + h - 0.35)], "canvas")
+        quad(f, [(cx - w / 2 - 0.2, wall_y - 0.05, z + h + 0.15), (cx + w / 2 + 0.2, wall_y - 0.05, z + h + 0.15),
+                 (cx + w / 2 + 0.2, wall_y - 0.85, z + h - 0.5), (cx - w / 2 - 0.2, wall_y - 0.85, z + h - 0.5)], "canvas")
+        for sx in (-1, 1):  # side cheeks, as on the photo's awnings
+            xs = cx + sx * (w / 2 + 0.2)
+            quad(f, [(xs, wall_y - 0.05, z + h + 0.15), (xs, wall_y - 0.85, z + h - 0.5), (xs, wall_y - 0.05, z + h - 0.5)], "canvas")
         for k in range(6):
-            xx = cx - w / 2 - 0.15 + (w + 0.3) * (k + 0.5) / 6
-            quad(f, [(xx - (w + 0.3) / 12, wall_y - 0.75, z + h - 0.35), (xx + (w + 0.3) / 12, wall_y - 0.75, z + h - 0.35), (xx, wall_y - 0.75, z + h - 0.55)], "canvas")
+            xx = cx - w / 2 - 0.2 + (w + 0.4) * (k + 0.5) / 6
+            quad(f, [(xx - (w + 0.4) / 12, wall_y - 0.85, z + h - 0.5), (xx + (w + 0.4) / 12, wall_y - 0.85, z + h - 0.5), (xx, wall_y - 0.85, z + h - 0.72)], "canvas")
 
 
 def shophouse(x0, w, side, variant, signs=(), banner=None):
@@ -447,7 +464,9 @@ def tree(x, y):
     real tree and casts dappled shadow. Species and exact spot are reconstruction."""
     rnd = random.Random(11)
     tips = []
-    lean = Vector((0.85, -0.45, 0.0))  # it reaches out over the gate toward the street and the corner, as in the photo
+    # it reaches out over the gate toward the street (toward the photographer): in the photos the canopy hangs
+    # in front of the wing, which stays sunlit (louza-v3; v2's eastward lean put it over the wing, in its shade)
+    lean = Vector((0.3, -0.9, 0.0))
 
     def grow(p, d, L, r, depth):
         e = p + d * L
@@ -461,7 +480,7 @@ def tree(x, y):
             nd.z = max(nd.z, 0.08 if depth else 0.3)   # limbs spread more than they climb: crown ~5.5-10 m, over the wing
             grow(e, nd.normalized(), L * rnd.uniform(0.68, 0.85), r * 0.66, depth + 1)
 
-    grow(Vector((x, y, PAVE_Z - 0.05)), Vector((0.06, -0.04, 1.0)).normalized(), 4.6, 0.32, 0)
+    grow(Vector((x, y, PAVE_Z - 0.05)), Vector((0.1, -0.22, 1.0)).normalized(), 5.0, 0.32, 0)    # forks near the wing's window heads
     for e, d, depth in tips:
         for k in range(16 if depth == 4 else 6):
             c = e + Vector((rnd.uniform(-1.1, 1.1), rnd.uniform(-1.1, 1.1), rnd.uniform(-0.6, 0.8))) - d * rnd.uniform(0, 0.9)
@@ -496,12 +515,12 @@ def tiled_cap(frame, x0, x1, y0, y1, z, rise=0.55, over=0.3, lift=0.28):
 def dormer(frame, cx, y, z, w=2.2, h=2.0):
     """Roof pavilion (阁楼) standing on the roof behind the eave, with a dark window, under a tiled cap with
     upturned corners: the row of small Chinese hoods stepping along above Dong Chong and its neighbours
-    in the 1925 photographs (photo-fitted: tops about 12 m up, ~4.4 m apart)."""
+    in the 1925 photographs (tops about 11.5 m up, ~4.4 m apart; x placed by eye from the Commons photo)."""
     box(frame, (cx - w / 2, y, z - 0.6), (cx + w / 2, y + 1.2, z + h), "stucco")
     box(frame, (cx - 0.55, y - 0.03, z + 0.5), (cx + 0.55, y + 0.05, z + h - 0.55), "glass")
     box(frame, (cx - 0.65, y - 0.07, z + 0.42), (cx + 0.65, y, z + 0.5), "plaster")
     box(frame, (cx - w / 2 - 0.05, y - 0.12, z + h - 0.25), (cx + w / 2 + 0.05, y + 1.25, z + h), "timber")
-    tiled_cap(frame, cx - w / 2, cx + w / 2, y - 0.05, y + 1.2, z + h, rise=0.4, over=0.6, lift=0.38)
+    tiled_cap(frame, cx - w / 2, cx + w / 2, y - 0.05, y + 1.2, z + h, rise=0.5, over=0.8, lift=0.55)  # sharp 翘角, as in the photos
 
 
 def deep_eave(f, x0, x1, z, depth=1.15, ridge_y=4.6, ridge_z=None, brackets=True):
@@ -620,6 +639,14 @@ DC_H0, DC_EAVE = 4.6, 8.1   # Dong Chong: cornice top over the shopfront; eave l
 DC_W = 16.6                  # frontage: the letter run ends ~16.5 m from the corner (photo fit)
 DC_PIERS = (0.0, 2.3, 5.2, 10.4, DC_W - 0.42)   # shop-bay pilasters, photo-fitted (the bays are not equal)
 DC_WINS = (0.9, 4.2, 6.95, 10.05, 12.9, 15.6)    # upper windows; the first four photo-fitted
+# louza-v3, tuned on the residuals of BOTH photographs (Commons and BnF, including their sill and lamp points, so
+# those are no longer held out; see docs/louza-v3-notes.md): Dong Chong's windows sat ~0.25 m
+# too high at the head and ~0.12 m at the sill; the wing's ~0.2 m too low; the corner cap ~0.5 m too far west;
+# the letter run ~0.15 m too long; the lamp ~0.25 m too far over the road
+DC_WIN_Z, DC_WIN_H = DC_H0 + 0.98, 1.81
+SPLAY_WIN_Z = 5.75
+LAMP_ARM = 1.3
+EAVE_DEPTH = 1.5             # the photos' eave throws the whole top of the upper storey into shadow
 
 
 def raised_letters(frame, text, x0, x1, z, y, height, spacing=1.12):
@@ -675,10 +702,12 @@ def dong_chong(x0, w):
     box(f, (-0.05, -0.4, H0 - 0.1), (w + 0.05, 0.3, H0), "stucco")                      # cornice lip
     box(f, (0, 0.0, H0), (w, 0.3, EAVE), "stucco")                                       # upper wall
     box(f, (0, 0.3, H0 - 0.45), (w, 10, EAVE), "brick_gr")                               # the body behind
-    raised_letters(f, "DONG CHONG CYCLE & MOTOR Co.", 0.25, w - 0.1, H0 + 0.12, -0.06, 0.56)
+    raised_letters(f, "DONG CHONG CYCLE & MOTOR Co.", 0.25, w - 0.25, H0 + 0.12, -0.06, 0.56)
+    for a, b in ((DC_PIERS[2] + 0.45, DC_PIERS[3] - 0.03), (DC_PIERS[3] + 0.45, DC_PIERS[4] - 0.03)):
+        shop_blind(f, a, b, H0 - 0.5)
     for k, cx in enumerate(DC_WINS):
-        window(f, cx, H0 + 1.1, w=0.78, h=1.95, awning=(k in (2, 3, 5)), wall_y=0.0)
-        box(f, (cx - 0.5, -0.1, H0 + 3.1), (cx + 0.5, 0.0, H0 + 3.22), "stucco")         # little head moulding
+        window(f, cx, DC_WIN_Z, w=0.78, h=DC_WIN_H, awning=(k in (1, 2, 3, 5)), wall_y=0.0)
+        box(f, (cx - 0.5, -0.1, DC_WIN_Z + DC_WIN_H + 0.12), (cx + 0.5, 0.0, DC_WIN_Z + DC_WIN_H + 0.24), "stucco")  # head moulding
     sign(f, "dc_vert", 2.65, H0 + 0.95, 2.15, y=-0.04)                                   # raised characters (photo-fitted)
     sign(f, "dc_vert2", 14.3, H0 + 1.15, 2.2, y=-0.04)
     sign(f, "round", 1.6, H0 + 0.95, 0.8, y=-0.12, along=True)                          # round emblem on a bracket
@@ -687,7 +716,7 @@ def dong_chong(x0, w):
         for dx in (-0.25, 0.25):
             box(f, (cx + dx - 0.01, -0.72, H0 + 0.95), (cx + dx + 0.01, -0.7, H0 + 1.36), "iron")
         sign(f, "emblem", cx, H0 + 0.35, 0.6, y=-0.71)
-    deep_eave(f, -0.05, w, EAVE, depth=1.15)                                             # ends flush with the first eave_shop's
+    deep_eave(f, -0.05, w, EAVE, depth=EAVE_DEPTH)                                       # ends flush with the first eave_shop's
     dormer(f, 12.3, 1.5, EAVE + 0.95)                                                    # roof pavilions: photo-fitted at x ≈ 0.3, 4.7, 9.1, 13.5
 
     sign(f, "tongchang", w - 0.25, 0.9, 2.6, y=-0.18, along=True)
@@ -715,8 +744,8 @@ def dong_chong(x0, w):
     box(fc, (L - 0.5, -0.2, 0), (L + 0.02, 0.08, H0 - 0.45), "stucco")                  # corner pilaster
     box(fc, (-0.1, -0.15, 0), (0.35, 0.1, TOP - 0.15), "stucco")                        # end pilaster
     for cx in (1.4, 3.95):                                                               # two dark shuttered windows
-        window(fc, cx, 5.55, w=1.15, h=1.95, fk="timber", bars=False)
-        box(fc, (cx - 0.75, -0.2, 7.6), (cx + 0.75, 0.0, 7.78), "stucco")               # hood moulding
+        window(fc, cx, SPLAY_WIN_Z, w=1.15, h=1.95, fk="timber", bars=False)
+        box(fc, (cx - 0.72, -0.16, SPLAY_WIN_Z + 2.04), (cx + 0.72, 0.0, SPLAY_WIN_Z + 2.12), "stucco")  # hood moulding
     # ground floor: a framed notice board under a little hood, a side door with a plate over it
     box(fc, (0.75, -0.12, 1.05), (2.75, 0.0, 2.75), "timber")
     sign(fc, "notice", 1.75, 1.6, 0.55, y=-0.13)
@@ -725,13 +754,15 @@ def dong_chong(x0, w):
     box(fc, (L - 1.55, -0.1, 2.75), (L - 0.5, 0.0, 2.9), "timber")
     box(fc, (L - 1.3, -0.12, 3.05), (L - 0.75, -0.08, 3.4), "porcelain")                # enamel plate
     # the tall corner pier under a tiled cap with upturned corners (top left of the photo)
-    box(fc, (L - 1.0, -0.1, TOP - 0.15), (L + 0.05, 0.95, TOP + 1.3), "stucco")
-    tiled_cap(fc, L - 1.0, L + 0.05, -0.1, 0.95, TOP + 1.3, rise=0.5, over=0.35, lift=0.3)
+    # (v3: over the corner, just east of it, flush with the street face and not hanging over the wing; both
+    # photos put the cap east of v2's, which stood inside the wing)
+    box(f, (-0.05, 0.0, TOP - 0.15), (1.05, 1.0, TOP + 1.3), "stucco")
+    tiled_cap(f, -0.05, 1.05, 0.0, 1.0, TOP + 1.3, rise=0.5, over=0.4, lift=0.3)
     roof_pitched(fc, 0.2, L - 1.0, 0.1, 3.0, TOP - 0.2, TOP + 1.2, overhang=0.0)
     return f
 
 
-def eave_shop(x0, w, signs=(), banner=None, dormers=(0.5,), awnings=(0,), east_wall=True):
+def eave_shop(x0, w, signs=(), banner=None, dormers=(0.5,), awnings=(0,), east_wall=True, upper=None):
     """A shop east of Dong Chong under the same long eave (the photo's continuous eave and dormer hoods):
     open timber shopfront, stucco upper storey with small white sash windows and scalloped awnings."""
     f = Frame(x0, w, 1)
@@ -744,9 +775,15 @@ def eave_shop(x0, w, signs=(), banner=None, dormers=(0.5,), awnings=(0,), east_w
     box(f, (0, 4.3, H0), (w, 9.0, EAVE), "brick_gr")
     for k, fx in enumerate((0.28, 0.72)):
         window(f, w * fx, H0 + 1.0, w=0.75, h=1.8, awning=(k in awnings), wall_y=0.0)
-    deep_eave(f, 0.0, w, EAVE, depth=1.15)                                               # abuts its neighbours' eaves, no overlap
+    deep_eave(f, 0.0, w, EAVE, depth=EAVE_DEPTH)                                         # abuts its neighbours' eaves, no overlap
     for fx in dormers:
         dormer(f, w * fx, 1.5, EAVE + 0.95)
+    if upper:  # a long board hung on an iron bracket from the upper wall, perpendicular to the street (the photos'
+        # right half shows several; which shops and wording are reconstruction)
+        sign(f, upper, w - 0.3, H0 + 0.55, 2.6, y=-0.02, along=True)
+    for xx in (w * 0.28, w * 0.72):  # lanterns under the eave (period-typical; reconstruction)
+        cyl(f, (xx, -0.9, EAVE - 0.75), 0.2, 0.42, "lantern", segs=10)
+        box(f, (xx - 0.01, -0.91, EAVE - 0.54), (xx + 0.01, -0.89, EAVE - 0.05), "iron")
     for k, sid in enumerate(signs):
         sign(f, sid, 0.12 if k == 0 else w - 0.12, 1.2, 2.3, y=-0.1, along=True)
     if banner:
@@ -792,7 +829,7 @@ def bg_block(x0, x1, y0, h, storeys, balconies=(), name="bg"):
         xx = min(k * bay, W - 0.4)
         box(f, (xx, -0.26, h - 0.8), (xx + 0.4, 0.05, h + 0.5), "stucco")               # parapet piers
         cyl(f, (xx + 0.2, -0.1, h + 0.62), 0.16, 0.24, "stucco", segs=8, r2=0.06)       # urn finials
-    TINTS.append((x0, x1, y0 - 1.5, y0 + 13, 0.9))
+    TINTS.append((x0, x1, y0 - 1.5, y0 + 13, 1.0))   # haze already pales them, as in the photos
 
 
 # ---------------------------------------------------------------------------------------------- the street
@@ -803,9 +840,8 @@ def street():
         box(WORLD, (X0, y0 + (0.18 if s > 0 else 0), -0.1), (X1, y1 - (0 if s > 0 else 0.18), PAVE_Z), "pave")
         ky = s * 5.0
         box(WORLD, (X0, min(ky, ky + s * 0.18) if s > 0 else ky - 0.18, -0.1), (X1, ky + 0.18 if s > 0 else ky, PAVE_Z + 0.01), "granite")
-    for ty in (-1.7, 1.7):                                                               # metre-gauge tram tracks
-        for r in (-0.5, 0.5):
-            box(WORLD, (X0, ty + r - 0.03, -0.01), (X1, ty + r + 0.03, 0.006), "granite")   # polished rail head reads pale
+    # the tram tracks are drawn by src/walk/TramTracks.tsx over the whole street (louza-v3 removed the GLB's own
+    # flush rail heads, which sat under it and would only z-fight)
     for mx, my in ((-20, 3.2), (6, -3.0), (18, 0.4)):                                    # manhole covers
         cyl(WORLD, (mx, my, 0.0), 0.32, 0.012, "iron", segs=16)
 
@@ -827,11 +863,11 @@ def pole(x, y, lamp=True, lamp_z=8.4):
         tops.append(row)
     if lamp:  # gooseneck bracket lamp with a conical shade, reaching over the road (high on the pole, as in the photo)
         s = -1 if y > 0 else 1
-        box(WORLD, (x - 0.03, y, lamp_z + 0.55), (x + 0.03, y + s * 1.5, lamp_z + 0.61), "iron")
+        box(WORLD, (x - 0.03, y, lamp_z + 0.55), (x + 0.03, y + s * (LAMP_ARM - 0.05), lamp_z + 0.61), "iron")
         box(WORLD, (x - 0.025, y + s * 0.1, lamp_z), (x + 0.025, y + s * 0.16, lamp_z + 0.6), "iron")
-        cyl(WORLD, (x, y + s * 1.55, lamp_z + 0.38), 0.04, 0.4, "iron", segs=6)
-        cyl(WORLD, (x, y + s * 1.55, lamp_z + 0.1), 0.32, 0.26, "iron", segs=14, r2=0.06)
-        cyl(WORLD, (x, y + s * 1.55, lamp_z), 0.09, 0.12, "bulb", segs=10)
+        cyl(WORLD, (x, y + s * LAMP_ARM, lamp_z + 0.38), 0.04, 0.4, "iron", segs=6)
+        cyl(WORLD, (x, y + s * LAMP_ARM, lamp_z + 0.1), 0.32, 0.26, "iron", segs=14, r2=0.06)
+        cyl(WORLD, (x, y + s * LAMP_ARM, lamp_z), 0.09, 0.12, "bulb", segs=10)
     return tops
 
 
@@ -905,11 +941,13 @@ def build():
     louza_gate(X0 + 9.0, X0 + 20.0)
     dong_chong(DC_CORNER.x, DC_W)
     x = DC_CORNER.x + DC_W
-    for k, (sg, bn, dm, aw) in enumerate(((("clock",), None, (0.3,), (0,)), ((), "sale1", (0.4,), (1,)), (("silk",), None, (0.5,), (0, 1)))):
-        eave_shop(x, 4.0, sg, bn, dm, aw, east_wall=(k < 2))
+    for k, (sg, bn, dm, aw, up) in enumerate(((("clock",), None, (0.3,), (0,), "hats"), ((), "sale1", (0.4,), (1,), None),
+                                              (("silk",), None, (0.5,), (0, 1), "tea"))):
+        eave_shop(x, 4.0, sg, bn, dm, aw, east_wall=(k < 2), upper=up)
         x += 4.0
     bg_block(-13.0, 15.0, 26.5, 30.0, 6, balconies={(1, 2), (2, 2), (5, 2), (6, 2), (3, 4), (4, 4), (0, 1), (7, 1)})
-    bg_block(15.0, 36.0, 24.0, 21.0, 4, balconies={(0, 1), (0, 2), (0, 3), (5, 1), (5, 2), (5, 3)})
+    bg_block(15.0, 36.0, 24.0, 27.0, 5, balconies={(0, 1), (0, 2), (0, 3), (5, 1), (5, 2), (5, 3)})
+    bg_block(36.0, 58.0, 22.0, 25.0, 5, balconies={(1, 2), (2, 2), (4, 3)})   # the photo's background runs on to the frame edge
     for k, (v, sg, bn) in enumerate((("C", ("pharm",), "sale2"), ("A", ("hats", "tea"), None), ("B", (), "sale3"))):
         if x >= X1 - 0.5:
             break
@@ -1012,7 +1050,9 @@ def grime(objs):
                     big = mnoise.fractal(p * 0.5, 0.8, 2.0, 3)
                     mid = mnoise.noise(p * 1.4 + Vector((5.1, 2.2, 9.7)))
                     streak = mnoise.noise(Vector(((p.x + p.y) * 1.7, 3.7, p.z * 0.16)))
-                    v = 0.84 + 0.3 * max(-1.0, min(1.0, big)) + 0.1 * mid - 0.16 * max(0.0, streak)
+                    # louza-v3: gentle at the metre scale (soft vertex blotches read as tree shadow); the sharp
+                    # mottling of the photographs lives in the stucco texture
+                    v = 0.88 + 0.2 * max(-1.0, min(1.0, big)) + 0.05 * mid - 0.12 * max(0.0, streak)
                     v *= 0.68 + 0.32 * clamp01((p.z - PAVE_Z) / 1.5)
                 elif key == "tile":
                     v = 0.82 + 0.18 * mnoise.noise(p * 0.8) * j
@@ -1073,21 +1113,24 @@ def control_points():
     pts = {
         "corner_cornice": c + Vector((0, -0.4, DC_H0)),
         "corner_parapet": c + Vector((0, -0.12, 8.85)),
-        "corner_cap": sp(SPLAY_LEN - 0.475, 0.425, 8.4 + 1.3 + 0.5 + 0.3 * 0.4 + 0.1),
+        "corner_cap": c + Vector((0.5, 0.5, 8.4 + 1.3 + 0.5 + 0.3 * 0.4 + 0.1)),
         "pier_e_cap": Vector((sum(GATE_E_PIER) / 2, FACADE_Y - 0.18, 3.62)),
         "letters_start": c + Vector((0.25, -0.11, DC_H0 + 0.12)),
-        "letters_end": c + Vector((DC_W - 0.1, -0.11, DC_H0 + 0.12)),
-        "lamp_n1": Vector((POLES_N[2], 5.45 - 1.55, 7.35)),
+        "letters_end": c + Vector((DC_W - 0.25, -0.11, DC_H0 + 0.12)),
+        "lamp_n1": Vector((POLES_N[2], 5.45 - LAMP_ARM, 7.35)),
         "pole_n2_foot": Vector((POLES_N[3], 5.45, PAVE_Z)),
         "pole_n3_foot": Vector((POLES_N[4], 5.45, PAVE_Z)),
-        "dc_win1_tl": c + Vector((0.95 - 0.39 - 0.08, -0.04, DC_H0 + 1.1 + 1.95 + 0.08)),
-        "splay_winR_tr": sp(3.95 + 0.575 + 0.08, -0.04, 5.55 + 1.95 + 0.08),
-        "splay_winL_tl": sp(1.4 - 0.575 - 0.08, -0.04, 5.55 + 1.95 + 0.08),
-        "eave_corner": c + Vector((0, -1.17, DC_EAVE - 0.16)),
+        "dc_win1_tl": c + Vector((DC_WINS[0] - 0.39 - 0.08, -0.04, DC_WIN_Z + DC_WIN_H + 0.08)),
+        "splay_winR_tr": sp(3.95 + 0.575 + 0.08, -0.04, SPLAY_WIN_Z + 1.95 + 0.08),
+        "splay_winL_tl": sp(1.4 - 0.575 - 0.08, -0.04, SPLAY_WIN_Z + 1.95 + 0.08),
+        "eave_corner": c + Vector((0, -EAVE_DEPTH - 0.02, DC_EAVE - 0.16)),
         # checks: these photo positions were never used in the fit; they mainly test heights (the windows' x
         # came from other photo points)
-        "dc_win1_sill_bl": c + Vector((DC_WINS[0] - 0.39 - 0.12, -0.12, DC_H0 + 1.1 - 0.14)),
-        "dc_win2_sill_bl": c + Vector((DC_WINS[1] - 0.39 - 0.12, -0.12, DC_H0 + 1.1 - 0.14)),
+        "dc_win1_sill_bl": c + Vector((DC_WINS[0] - 0.39 - 0.12, -0.12, DC_WIN_Z - 0.14)),
+        "dc_win2_sill_bl": c + Vector((DC_WINS[1] - 0.39 - 0.12, -0.12, DC_WIN_Z - 0.14)),
+        # fresh checks (louza-v3): marked on both photos after the geometry was frozen, never tuned on
+        "splay_winR_bl": sp(3.95 - 0.575 - 0.08, -0.04, SPLAY_WIN_Z - 0.08),
+        "splay_winL_bl": sp(1.4 - 0.575 - 0.08, -0.04, SPLAY_WIN_Z - 0.08),
     }
     return {k: [round(v.x, 3), round(v.y, 3), round(v.z, 3)] for k, v in pts.items()}
 

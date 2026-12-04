@@ -1,12 +1,24 @@
 """Fit a camera to the 30 May 1925 photograph from marked control points (system python3 + numpy).
 
-  python3 blender/photo_fit.py docs/screens/v2/louza-v2/blender
+  python3 blender/photo_fit.py docs/screens/v2/louza-v2/blender            # the Commons photo: fit + placement
+  python3 blender/photo_fit.py docs/screens/v2/louza-v2/blender --photo bnf  # the BnF photo: independent test
+  python3 blender/photo_fit.py docs/screens/v2/louza-v2/blender --resect     # Commons photo, geometry final
 
 Reads control_world.json (world XYZ of features in the Blender build, written by street_louza.py) and the
 pixel positions marked by hand on refs/nanking-rd-1925-05-30.jpg (PHOTO below, 1920 x 1360). Solves camera
 position, bearing, pitch, roll and horizontal FOV by Levenberg-Marquardt on the "structure" points, then
 reports the residual of every point and, for the movable street furniture, where it would have to stand
 to sit on its photo position. Writes photo_fit.json (camera) and photo_fit_report.json.
+
+--photo bnf: the second photograph of the same moment (refs/bnf-nanking-rd-troubles-1925.jpg, 1920 x 1371,
+taken a few seconds apart from almost the same spot). The camera alone is solved from the BnF points
+(resection), with the same soft priors on height, roll and FOV as the Commons camera.
+
+Honesty about what is a test (louza-v3): v2 placed the geometry from the Commons photo; v3 then corrected it
+on the residuals of BOTH photos, including the old "check" points (the sills and the lamp). So the only
+points that test the model are the FRESH ones, marked on both photos after the v3 geometry was frozen and
+never tuned on (they test the wing's window heights and sizes). Roles in the reports: fit (solves the
+camera), tuned (not in the camera fit, but geometry was adjusted on it), fresh (independent check).
 """
 import json
 import math
@@ -15,8 +27,9 @@ import sys
 
 import numpy as np
 
-DIR = sys.argv[1] if len(sys.argv) > 1 else "docs/screens/v2/louza-v2/blender"
-W, H = 1920, 1360
+DIR = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "docs/screens/v2/louza-v2/blender"
+BNF = "--photo" in sys.argv and sys.argv[sys.argv.index("--photo") + 1] == "bnf"
+W, H = (1920, 1371) if BNF else (1920, 1360)
 # hand-marked on the photograph (pixels, origin top-left); ± ~6 px except where noted
 PHOTO = {
     "corner_cornice": (700, 548),   # top of the string course where the splayed wing meets the street face
@@ -34,8 +47,12 @@ PHOTO = {
     # positions were placed from other photo points (DC_WINS)
     "dc_win1_sill_bl": (716, 468),  # bottom-left of the first upper window's sill
     "dc_win2_sill_bl": (962, 503),  # bottom-left of the second upper window's sill
+    # FRESH checks: marked after the v3 geometry was frozen (±8 px)
+    "splay_winR_bl": (447, 449),    # bottom-left of the wing's right-hand window opening
+    "splay_winL_bl": (170, 458),    # bottom-left of the wing's left-hand window opening
 }
-CHECKS = ["lamp_n1", "dc_win1_sill_bl", "dc_win2_sill_bl"]   # lamp_n1: its pole's x was placed from another photo point
+FRESH = ["splay_winR_bl", "splay_winL_bl"]
+CHECKS = ["lamp_n1", "dc_win1_sill_bl", "dc_win2_sill_bl"]   # not in the camera fit; v3 tuned geometry on them ("tuned")
 STRUCTURE = ["corner_cornice", "corner_cap", "pier_e_cap", "letters_start", "dc_win1_tl", "splay_winR_tr", "splay_winL_tl"]
 # street furniture whose position along the street is what we want to find: x is free in the fit, y and z
 # are known (pole feet on the north pavement line of poles, letter feet on the façade at the cornice)
@@ -47,6 +64,29 @@ VP_STREET, VP_SD = (2890.0, 864.0), 80.0
 # lens: a soft prior at 65° (a 4x5 press camera with a ~100 mm lens). With the vanishing point in, the fit
 # settles at ~68° either way: loosening the priors (FOV sd 60°, height sd 5 m) gives 68.6°, 1.29 m, same error
 PRIOR_HFOV, PRIOR_HFOV_SD = 65.0, 6.0   # camera height from the people (waist-level press camera), see notes
+# the BnF photograph, hand-marked the same way (±8 px unless noted)
+PHOTO_BNF = {
+    "corner_cornice": (692, 547),
+    "corner_cap": (710, 32),        # ±15
+    "pier_e_cap": (528, 603),       # ±12
+    "letters_start": (703, 537),
+    "letters_end": (1458, 655),     # ±10
+    "lamp_n1": (995, 150),
+    "pole_n2_foot": (1447, 938),
+    "pole_n3_foot": (1680, 925),    # ±10
+    "dc_win1_tl": (718, 300),
+    "splay_winR_tr": (575, 255),
+    "splay_winL_tl": (200, 258),
+    "dc_win1_sill_bl": (715, 470),
+    # FRESH checks, as above (±8 px)
+    "splay_winR_bl": (460, 450),
+    "splay_winL_bl": (200, 457),
+}
+if BNF:  # resection only: every point fits the camera, nothing in the model moves
+    PHOTO, STRUCTURE, FREE_X, CHECKS, VP_STREET = PHOTO_BNF, [k for k in PHOTO_BNF if k not in FRESH], [], [], None
+if "--resect" in sys.argv and not BNF:  # geometry final (louza-v3): solve the camera from every point, nothing free
+    STRUCTURE, FREE_X, CHECKS = [k for k in PHOTO if k not in CHECKS and k not in FRESH], [], CHECKS
+SUFFIX = "_bnf" if BNF else ""
 
 
 def basis(b, p, r):
@@ -80,8 +120,9 @@ def resid(q, names, world):
         X[0] = q[7 + i]
         out.append(project(q[:7], X) - np.array(PHOTO[n]))
     x, y, z = q[:3]
-    vp = project(q[:7], np.array([x, y, z]) + np.array([1e7, 0.0, 0.0]))
-    out.append((vp - np.array(VP_STREET)) / VP_SD * 6.0)
+    if VP_STREET is not None:
+        vp = project(q[:7], np.array([x, y, z]) + np.array([1e7, 0.0, 0.0]))
+        out.append((vp - np.array(VP_STREET)) / VP_SD * 6.0)
     out.append(np.array([(q[2] - PRIOR_Z) / PRIOR_Z_SD * 6.0, math.degrees(q[5]) * 6.0, (math.degrees(q[6]) - PRIOR_HFOV) / PRIOR_HFOV_SD * 6.0]))   # soft priors: height, no roll
     return np.concatenate(out)
 
@@ -120,11 +161,11 @@ def main():
         dx, dy = uv - np.array(PHOTO[n])
         rep["points"][n] = {"photo": PHOTO[n], "model": [round(uv[0], 1), round(uv[1], 1)], "dx": round(dx, 1), "dy": round(dy, 1),
                             "err_px": round(math.hypot(dx, dy), 1), "used_in_fit": n in names,
-                            "role": "fit" if n in names else "x-solved" if n in FREE_X else "check" if n in CHECKS else "other"}
+                            "role": "fit" if n in names else "x-solved" if n in FREE_X else "fresh" if n in FRESH else "tuned" if n in CHECKS else "other"}
     # where movable furniture would have to stand to land on its photo position (x solved in the fit;
     # the lamp: where its ray crosses the lamp height)
     hints = {n: {"x_fit": free[n], "x_model": round(float(world[n][0]), 2)} for n in FREE_X}
-    o, d = ray(q, PHOTO["lamp_n1"])
+    o, d = ray(q, PHOTO["lamp_n1"])  # noqa
     t = (world["lamp_n1"][2] - o[2]) / d[2]
     hints["lamp_n1"] = {"xyz_at_lamp_height": [round(float(v), 2) for v in (o + t * d)], "model": [round(float(v), 2) for v in world["lamp_n1"]]}
     rep["hints"] = hints
@@ -132,8 +173,8 @@ def main():
     rep["summary"] = {"mean_err_px": round(float(np.mean(errs)), 1), "max_err_px": round(float(np.max(errs)), 1),
                       "fit_rms_px": round(float(np.sqrt(np.mean(np.concatenate([project(q, world[n]) - np.array(PHOTO[n]) for n in names]) ** 2))), 1), "image": [W, H]}
     json.dump({"pos": rep["camera"]["pos"], "bearing": rep["camera"]["bearing"], "pitch": rep["camera"]["pitch"],
-               "roll": rep["camera"]["roll"], "hfov": rep["camera"]["hfov"]}, open(os.path.join(DIR, "photo_fit.json"), "w"), indent=1)
-    json.dump(rep, open(os.path.join(DIR, "photo_fit_report.json"), "w"), indent=1)
+               "roll": rep["camera"]["roll"], "hfov": rep["camera"]["hfov"]}, open(os.path.join(DIR, f"photo_fit{SUFFIX}.json"), "w"), indent=1)
+    json.dump(rep, open(os.path.join(DIR, f"photo_fit_report{SUFFIX}.json"), "w"), indent=1)
     print(json.dumps(rep, indent=1))
 
 

@@ -1,5 +1,7 @@
 # Louza stretch v2: photo-matched polish (section A, game x −32…28)
 
+> Superseded in part by [louza-v3-notes.md](louza-v3-notes.md) (2026-12-03): both photos, honest roles, and the corrections they agree on.
+
 Goal: make the Blender street outside Louza Police Station read like the two photographs taken there on
 30 May 1925 (`docs/research/refs/nanking-rd-1925-05-30.jpg`, `bnf-nanking-rd-troubles-1925.jpg`), after
 Jenny's "太假，完全没有历史感" on v1. Evidence: `docs/screens/v2/louza-v2/` (that folder is gitignored like the

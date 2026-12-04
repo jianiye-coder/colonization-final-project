@@ -1,12 +1,16 @@
 """Photo vs game at the fitted 1925 camera, with control points marked on both (system python3 + Pillow + numpy).
 
-  python3 blender/photo_compare.py <game_shot.png> <proj.json> <out_dir>
+  python3 blender/photo_compare.py <game_shot.png> <proj.json> <out_dir> [tag] [--photo bnf]
 
 game_shot.png: the in-game frame taken at the photo_fit.json pose (eye height, yaw = -bearing, pitch),
 proj.json: the control points projected through the live three.js camera for that frame (pixels).
 The game frame (vertical FOV 58°) is cropped about its centre to the photo's fitted horizontal FOV and
 scaled to the photo's 1920 x 1360, so offsets are in photo pixels. Writes:
   photo-vs-game.png, photo-vs-game-grey.png, photo-game-blend.png, control-points.json
+--photo bnf compares against the second photograph (refs/bnf-…, camera from photo_fit_bnf.json).
+Besides the control points it reports two whole-image measures over the upper 55 % of the frame (the
+buildings, wires and tree, above the people): the correlation of blurred edge maps (do the lines fall in
+the same places?) and of blurred grey tone (are the light and dark masses in the same places?).
 """
 import json
 import math
@@ -18,16 +22,20 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "blender"))
-shot, projp, out = sys.argv[1:4]
-tag = sys.argv[4] if len(sys.argv) > 4 else ""
+BNF = "--photo" in sys.argv and sys.argv[sys.argv.index("--photo") + 1] == "bnf"
+args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--photo"]
+shot, projp, out = args[:3]
+tag = args[3] if len(args) > 3 else ""
 os.makedirs(out, exist_ok=True)
-PHOTO_PATH = os.path.join(ROOT, "docs/research/refs/nanking-rd-1925-05-30.jpg")
-fit = json.load(open(os.path.join(ROOT, "docs/screens/v2/louza-v2/blender/photo_fit.json")))
+PHOTO_PATH = os.path.join(ROOT, "docs/research/refs/" + ("bnf-nanking-rd-troubles-1925.jpg" if BNF else "nanking-rd-1925-05-30.jpg"))
+fit = json.load(open(os.path.join(ROOT, f"docs/screens/v2/louza-v2/blender/photo_fit{'_bnf' if BNF else ''}.json")))
 src = open(os.path.join(ROOT, "blender/photo_fit.py")).read()
 PHOTO = eval(src[src.index("PHOTO = {") + len("PHOTO = "):src.index("}\n", src.index("PHOTO = {")) + 1])
-CHECKS = eval(src[src.index("CHECKS = ") + len("CHECKS = "):src.index("]", src.index("CHECKS = ")) + 1])
-STRUCTURE = eval(src[src.index("STRUCTURE = ") + len("STRUCTURE = "):src.index("]", src.index("STRUCTURE = ")) + 1])
-role = lambda k: "fit" if k in STRUCTURE else "check" if k in CHECKS else "x-solved"
+if BNF:
+    PHOTO = eval(src[src.index("PHOTO_BNF = {") + len("PHOTO_BNF = "):src.index("}\n", src.index("PHOTO_BNF = {")) + 1])
+# roles come from the fit report (fit / x-solved / tuned / fresh), so the labels follow how the camera was solved
+_rep = json.load(open(os.path.join(ROOT, f"docs/screens/v2/louza-v2/blender/photo_fit_report{'_bnf' if BNF else ''}.json")))
+role = lambda k: _rep["points"].get(k, {}).get("role", "other")
 proj = json.load(open(projp))
 
 P = Image.open(PHOTO_PATH).convert("RGB")
@@ -61,10 +69,31 @@ sc, tx, ty = np.linalg.lstsq(A, pp.reshape(-1), rcond=None)[0]
 for (k, r), g in zip(rows.items(), gp):
     q = (sc * g[0] + tx, sc * g[1] + ty)
     r["after_similarity"] = {"dx": round(q[0] - r["photo"][0], 1), "dy": round(q[1] - r["photo"][1], 1), "err": round(math.hypot(q[0] - r["photo"][0], q[1] - r["photo"][1]), 1)}
+def _maps(img):
+    g = np.asarray(ImageOps.grayscale(img).resize((480, round(480 * H / W)), Image.LANCZOS), np.float32) / 255
+    g = g[: round(g.shape[0] * 0.55)]
+    gx = np.zeros_like(g); gy = np.zeros_like(g)
+    gx[:, 1:-1] = g[:, 2:] - g[:, :-2]; gy[1:-1] = g[2:] - g[:-2]
+    e = np.hypot(gx, gy)
+    def blur(a, r=3):
+        k = np.ones(2 * r + 1) / (2 * r + 1)
+        a = np.apply_along_axis(lambda m: np.convolve(m, k, "same"), 0, a)
+        return np.apply_along_axis(lambda m: np.convolve(m, k, "same"), 1, a)
+    return blur(e), blur(g, 6)
+
+
+def _corr(a, b):
+    a, b = a - a.mean(), b - b.mean()
+    return float((a * b).sum() / np.sqrt((a * a).sum() * (b * b).sum()))
+
+
+(pe, pt), (ge, gt) = _maps(P), _maps(Gc)
+whole = {"edge_corr_upper55": round(_corr(pe, ge), 3), "tone_corr_upper55": round(_corr(pt, gt), 3)}
 errs = [r["err"] for r in rows.values()]
 errs2 = [r["after_similarity"]["err"] for r in rows.values()]
-chk = [r["err"] for r in rows.values() if r["role"] == "check"]
-summary = {"n": len(rows), "held_out_checks": {"n": len(chk), "mean_err_px": round(float(np.mean(chk)), 1), "max_err_px": round(float(np.max(chk)), 1)}, "image_px": [W, H], "mean_err_px": round(float(np.mean(errs)), 1), "median_err_px": round(float(np.median(errs)), 1),
+chk = [r["err"] for r in rows.values() if r["role"] == "fresh"]
+summary = {"photo": os.path.basename(PHOTO_PATH), "whole_image": whole, "n": len(rows),
+           "fresh_checks": {"n": len(chk), "mean_err_px": round(float(np.mean(chk)), 1) if chk else None, "max_err_px": round(float(np.max(chk)), 1) if chk else None}, "image_px": [W, H], "mean_err_px": round(float(np.mean(errs)), 1), "median_err_px": round(float(np.median(errs)), 1),
            "max_err_px": round(float(np.max(errs)), 1), "mean_err_pct_of_width": round(100 * float(np.mean(errs)) / W, 2),
            "similarity": {"scale": round(float(sc), 4), "shift": [round(float(tx), 1), round(float(ty), 1)], "mean_err_px": round(float(np.mean(errs2)), 1), "max_err_px": round(float(np.max(errs2)), 1)},
            "camera": fit, "game_crop": {"x0": round(x0, 1), "y0": round(y0, 1), "w": round(cw, 1), "h": round(ch, 1), "scale": round(s, 4)}}
@@ -103,8 +132,9 @@ def pair(a, b, title_a, title_b, path):
 
 ppts = {k: tuple(r["photo"]) for k, r in rows.items()}
 gpts = {k: tuple(r["game"]) for k, r in rows.items()}
-ta = "Photograph, 30 May 1925 (Nanking Road at Louza gate)"
-tb = f"Game, fitted camera: mean offset {summary['mean_err_px']} px (held-out checks {summary['held_out_checks']['mean_err_px']} px) of 1920"
+ta = ("BnF photograph" if BNF else "Commons photograph") + ", Nanking Road at the Louza gate, 30 May 1925"
+fc = summary["fresh_checks"]
+tb = f"Game, fitted camera: mean offset {summary['mean_err_px']} px of 1920" + (f"; fresh checks {fc['mean_err_px']} px" if fc["n"] else "")
 pair(mark(P.copy(), ppts), mark(Gc.copy(), gpts, ppts), ta, tb, os.path.join(out, f"photo-vs-game{tag}.png"))
 Pg = ImageOps.grayscale(P).convert("RGB")
 Gg = ImageOps.autocontrast(ImageOps.grayscale(Gc), cutoff=1).convert("RGB")
