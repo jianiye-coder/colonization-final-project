@@ -842,8 +842,7 @@ def street():
         box(WORLD, (X0, min(ky, ky + s * 0.18) if s > 0 else ky - 0.18, -0.1), (X1, ky + 0.18 if s > 0 else ky, PAVE_Z + 0.01), "granite")
     # the tram tracks are drawn by src/walk/TramTracks.tsx over the whole street (louza-v3 removed the GLB's own
     # flush rail heads, which sat under it and would only z-fight)
-    for mx, my in ((-20, 3.2), (6, -3.0), (18, 0.4)):                                    # manhole covers
-        cyl(WORLD, (mx, my, 0.0), 0.32, 0.012, "iron", segs=16)
+    # (no manhole covers: in near-black iron they read as holes in the road, and the photographs show none)
 
 
 POLE_H = 11.0

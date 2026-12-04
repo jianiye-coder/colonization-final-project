@@ -99,8 +99,8 @@ export const ORDER: Beat = {
 
 export const BHAG_AFTER = (fire: BhagFire): Beat => ({
   lines: [
-    { who: '', text: 'When it stops there is nobody in front of the gate. Hats, a shoe, the students’ leaflets.', tag: 'fiction' },
-    { who: '', text: 'Four people were killed here, on the spot. This game does not show them.', tag: 'fact' },
+    { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. A few yards from your boots, people lying where they fell.', tag: 'fiction' },
+    { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
     fire === 'fire'
       ? { who: '', text: 'Your rifle is warm. You do not know where your shot went. Nobody will ever ask you.', tag: 'fiction' }
       : { who: '', text: 'Your rifle is cold. The constable beside you saw you lower it. He says nothing.', tag: 'fiction' },

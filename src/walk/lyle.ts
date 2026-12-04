@@ -168,8 +168,8 @@ export const LYLE_ORDER: Cue = { at: 0, who: '', text: 'Seconds later, he gives 
 
 export const LYLE_AFTER: Beat = {
   lines: [
-    { who: '', text: 'When it stops there is nobody in front of the gate. Hats, a shoe, the students’ leaflets.', tag: 'fiction' },
-    { who: '', text: 'Four people were killed here, on the spot. This game does not show them.', tag: 'fact' },
+    { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. Between the constables’ legs you can just make out people lying where they fell.', tag: 'fiction' },
+    { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
     { who: '', text: 'By the east pier the student who was speaking is sitting against the stone, holding his shoulder. Mr. Chen is with him.', tag: 'fiction' },
     { who: 'Sergeant Rowe', text: 'You had better go home, Mr. Lyle. Nobody will stop you.', tag: 'fiction' },
     { who: '', text: 'Nobody does.', tag: 'fiction' },
