@@ -16,8 +16,8 @@ export const THE_DEAD: {
     credit: 'Photographer unknown; published 1925, public domain in the United States. Wikimedia Commons, “Photograph of Nanking Road, Shanghai just after the Nanking Road Incident, 30 May 1925”; scan: ullstein bild.',
   },
   text: [
-    'At about 3.40 p.m. on 30 May 1925 (3.37 by the police’s own time), on Inspector Edward Everson’s order, Sikh and Chinese constables of the Shanghai Municipal Police fired into the crowd outside Louza Police Station. Everson later testified that he had shouted a warning about ten seconds before; most witnesses heard nothing, or only 停, stop. The police counted 44 shots.',
-    'Four people were killed on the spot. The counts of the dead differ: the police gave nine, the student union’s list that June eleven, the later standard list thirteen. Most of the wounded were taken to the Shantung Road Hospital (仁濟醫院).',
+    'At about 3.40 p.m. on 30 May 1925 (3.37 by the police’s own time), on Inspector Edward Everson’s order, Sikh and Chinese constables of the Shanghai Municipal Police fired into the crowd outside Louza Police Station. Everson later testified that he had shouted a warning about ten seconds before; most witnesses heard nothing, or only “stop”. The police counted 44 shots.',
+    'Four people were killed on the spot. The counts of the dead differ: the police gave nine, the student union’s list that June eleven, the later standard list thirteen. Most of the wounded were taken to the Shantung Road Hospital.',
     'The standard list names thirteen dead. The three students are remembered with their ages, their schools and memorials. The others, workers and shop assistants, are mostly remembered by a name and a trade, and their names are spelled differently from one list to the next.',
   ],
   names: [
@@ -36,5 +36,5 @@ export const THE_DEAD: {
     { zh: '徐落逢', en: 'Xu Luofeng', who: 'trader in foreign goods' },
   ],
   namesNote: 'Names as in the later standard list. The 1925 student union list has eleven of them, with some spelled differently.',
-  source: 'C. W. Rigby, The May 30 Movement (ANU Press, 1980); 東方雜誌 五卅事件臨時增刊 (July 1925); 上海青年志.',
+  source: 'C. W. Rigby, The May 30 Movement (ANU Press, 1980); Dongfang zazhi (The Eastern Miscellany), special issue on the May Thirtieth Incident (July 1925); Shanghai qingnian zhi (the Shanghai youth gazetteer).',
 }

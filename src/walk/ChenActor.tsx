@@ -102,8 +102,8 @@ export default function ChenActor() {
     if (chen.state === 'ride') { // in your rickshaw's seat
       chen.pos.copy(story.cart.seat); chen.yaw = wantYaw = story.cart.seatYaw
       play('Sit', 0.2)
-    } else if (chen.state === 'speak') { // on the pavement, to the crowd (south)
-      chen.pos.set(SPEAK.x, 0.12, SPEAK.z); wantYaw = 0.25
+    } else if (chen.state === 'speak') { // on the pavement, to the crowd (south); on Bhag's day between the crowd and the line, turned toward it
+      chen.pos.set(SPEAK.x, 0.12, SPEAK.z); wantYaw = story.as === 'bhag' ? -2.2 : 0.25
       play(chen.talking ? 'Talk' : 'Idle')
     } else if (chen.state === 'go') { // to the gate
       const to = tmp.d.set(GATE.x + 2.2 - chen.pos.x, 0, GATE.z + 1.3 - chen.pos.z) // to the east end of the line
@@ -137,7 +137,8 @@ export default function ChenActor() {
     // --- animation, then the head and eyes on top of it
     rig.mixer.update(dt)
     rig.scene.updateMatrixWorld(true)
-    const attentive = chen.state === 'attend' || chen.state === 'talk' || chen.state === 'ride'
+    // (on Bhag's day he also looks at you while he speaks: "He sees you in the line. He does not stop speaking.")
+    const attentive = chen.state === 'attend' || chen.state === 'talk' || chen.state === 'ride' || (chen.state === 'speak' && story.as === 'bhag')
     const L = look.current
     L.head += ((attentive ? 1 : 0) - L.head) * Math.min(1, dt * 3)
     L.eyes += ((attentive ? 1 : 0) - L.eyes) * Math.min(1, dt * 5)

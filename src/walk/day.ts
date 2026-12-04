@@ -39,7 +39,15 @@ export const story = {
 
 export const CHECKPOINT = { x: 24, z: -1.6 } // the Sikh constable at the Chekiang Road corner (compressed)
 export const GATE = { x: -16.5, z: -8.0 } // the Louza Station gate (between the piers at x −19.7 and −14.1)
-export const SPEAK = { x: -9.5, z: -6.6 } // where Chen Liang speaks, on the north pavement east of the gate
+/** Where Chen Liang speaks: on the north pavement east of the gate; on Bhag Singh's day at the front of the crowd,
+ * 3 m in front of the line (from the line you can look but not walk, and the pavement spot is 80 degrees to the side).
+ * Read when used (Story.tsx places the crowd round it, ChenActor.tsx stands him there): story.as comes from the URL. */
+const SPEAK_PAVEMENT = { x: -9.5, z: -6.6 }
+const SPEAK_LINE = { x: -15.6, z: -5.3 }
+export const SPEAK = {
+  get x() { return story.as === 'bhag' ? SPEAK_LINE.x : SPEAK_PAVEMENT.x },
+  get z() { return story.as === 'bhag' ? SPEAK_LINE.z : SPEAK_PAVEMENT.z },
+}
 export const GATEPOST = { x: -12.9, z: -7.0 } // where he is after the firing: the east pier, in front of Dong Chong (where the blood was, by the 1925 accounts)
 
 export const resetStory = () => {

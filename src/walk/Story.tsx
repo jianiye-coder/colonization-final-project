@@ -8,6 +8,7 @@ import { modelUrl } from './PopulationCast'
 import { chen, crowd, fp, groundY } from './scene'
 import { AFTERNOON_CUES, CHECKPOINT, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
 import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
+import { LINE_EYE, eyeScale } from './eyeHeight'
 import { LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
 import { murmur, volley } from './sound'
 import { voiceSeconds } from './voice'
@@ -150,6 +151,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
 
     // --- the constable at the corner (Zhou's day), and the sergeant across the road (Bhag's)
     const cop = makeRig(by.sikh)
+    cop.root.scale.setScalar(eyeScale(cop.model, LINE_EYE)) // as tall as he is in the line, and as you are on his day
     play(cop, 'Watch', 0, 1, true)
     const rowe = makeRig(by.constable, ['#1c2230', '#1a1d24', '#15181e'], 'rowe')
     play(rowe, 'Watch', 0, 1, true)
@@ -181,7 +183,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
     const circles = agents.map((a) => ({ x: a.x, z: a.z, r: 0.28 }))
     // --- the line at the gate, rifles at the order beside them
-    const line = LINE.map((l) => { const r = makeRig(by[l.model]); play(r, 'Watch', 0, 1, true); r.root.position.set(l.x, 0.12, l.z); return r })
+    // each scaled so his eyes are at Bhag Singh's height (the MPFB Sikh model stood 40 cm taller, the Chinese constable 5 cm shorter)
+    const line = LINE.map((l) => { const r = makeRig(by[l.model]); r.root.scale.setScalar(eyeScale(r.model, LINE_EYE)); play(r, 'Watch', 0, 1, true); r.root.position.set(l.x, 0.12, l.z); return r })
     for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
     return { rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
