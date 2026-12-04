@@ -8,7 +8,7 @@ import {
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAST, LANES, MODELS, PAVE_BAND, PEOPLE_STYLE, RICKSHAW_LANE, RICKSHAW_SPAN, TURN, modelUrl, type CastMember, type Rickshaw, type Stander, type Tints, type Walker } from './PopulationCast'
-import { chen, crowd, fp, groundY } from './scene'
+import { chen, crowd, fp, groundY, parked } from './scene'
 import { POLES } from './LouzaSection'
 import { lockFeet, makeFeet, resetFeet, restoreFeet, type Feet } from './PopulationFeet'
 
@@ -30,7 +30,7 @@ type Rig = { root: Group; model: Object3D; meshes: SkinnedMesh[]; lod0: SkinnedM
 type WalkerA = Rig & { c: Walker; x: number; z: number; yaw: number; dir: 1 | -1; speed: number; v: number; wait: number; clear: number; stuck: number
   clip: string; contact?: { l: string; r: string }; feet: Feet | null; bank: number }
 type StandA = Rig & { c: Stander; x: number; z: number; yaw: number; head?: Bone; headBase: Quaternion; look: number; attend: boolean }
-type RickA = Rig & { c: Rickshaw; x: number; dir: 1 | -1; speed: number; mode: 'pull' | 'walk' | 'stop'; wheels: { bone: Bone; rest: Quaternion; axis: Vector3 }[]; angle: number; vPull: number; vWalk: number; wheelR: number; passenger?: Rig }
+type RickA = Rig & { c: Rickshaw; x: number; z?: number; dir: 1 | -1; speed: number; mode: 'pull' | 'walk' | 'stop'; wheels: { bone: Bone; rest: Quaternion; axis: Vector3 }[]; angle: number; vPull: number; vWalk: number; wheelR: number; passenger?: Rig }
 
 const SHOW_DIST = 44, SHADOW_ON = 20, SHADOW_OFF = 23, BODY_R = 0.3, LOD_FAR = 15, LOD_NEAR = 13, FEET_NEAR = 16
 const tmpQ = new Quaternion(), tmpQ2 = new Quaternion(), tmpV = new Vector3(), up = new Vector3(0, 1, 0)
@@ -398,7 +398,7 @@ export default function Population() {
 
     // --- colliders for the player (scene.crowd, resolved in FirstPerson), updated in place
     sim.walkers.forEach((a, i) => { sim.circles[i].x = a.x; sim.circles[i].z = a.z })
-    sim.ricks.forEach((a, i) => { const b = sim.boxes[i]; b.x = a.x; b.z = RICKSHAW_LANE[a.dir]; b.yaw = a.root.rotation.y })
+    sim.ricks.forEach((a, i) => { const b = sim.boxes[i]; b.x = a.x; b.z = a.z ?? RICKSHAW_LANE[a.dir]; b.yaw = a.root.rotation.y })
   })
 
   return <group ref={group} userData={{ part: 'population' }} />
@@ -514,7 +514,13 @@ function stepWalker(a: WalkerA, dt: number, all: WalkerA[], statics: Circle[], p
 
 // ------------------------------------------------------------------------------------------------ rickshaws
 function stepRickshaw(a: RickA, dt: number, all: RickA[], px: number, pz: number) {
-  const z = RICKSHAW_LANE[a.dir]
+  // the lane, pulled out round your own rickshaw where it stands at the kerb (Zhou's morning)
+  const lane = RICKSHAW_LANE[a.dir]
+  const near = parked.on && Math.abs(parked.z - lane) < 1.3 && a.x > parked.x0 - 3.5 && a.x < parked.x1 + 3.5
+  const wantZ = near ? parked.z - 1.35 * Math.sign(parked.z - lane || 1) : lane
+  a.z = a.z ?? lane
+  a.z += Math.sign(wantZ - a.z) * Math.min(Math.abs(wantZ - a.z), 0.9 * dt)
+  const z = a.z
   // distance from the puller's chest to whatever is ahead in the lane
   let d = Infinity
   if (Math.abs(pz - z) < 1.3) { const t = (px - a.x) * a.dir - 0.45; if (t > -1.0) d = Math.min(d, Math.max(0, t)) }

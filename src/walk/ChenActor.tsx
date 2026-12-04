@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { AnimationClip, AnimationMixer, Bone, LoopRepeat, Mesh, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three'
-import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp } from './scene'
+import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp, groundY } from './scene'
 import { GATE, SPEAK, story } from './day'
 import { PEOPLE_V } from './PopulationCast'
 
@@ -102,6 +102,15 @@ export default function ChenActor() {
     if (chen.state === 'ride') { // in your rickshaw's seat
       chen.pos.copy(story.cart.seat); chen.yaw = wantYaw = story.cart.seatYaw
       play('Sit', 0.2)
+    } else if (chen.state === 'board') { // hurrying to your rickshaw at the kerb, then into its seat
+      const side = tmp.d.set(story.cart.seat.x - chen.pos.x, 0, story.cart.seat.z + 0.55 - chen.pos.z) // beside the seat, kerb side
+      const walk = rig.actions.Walk
+      if (side.length() > 0.2) {
+        wantYaw = Math.atan2(side.x, side.z); play('Walk', 0.2)
+        if (walk) walk.timeScale = 1.6
+        chen.pos.addScaledVector(side.normalize(), WALK_SPEED * 1.6 * dt)
+        chen.pos.y = groundY(chen.pos.z)
+      } else { if (walk) walk.timeScale = 1; chen.state = 'ride' }
     } else if (chen.state === 'speak') { // on the pavement, to the crowd (south); on Bhag's day between the crowd and the line, turned toward it
       chen.pos.set(SPEAK.x, 0.12, SPEAK.z); wantYaw = story.as === 'bhag' ? -2.2 : 0.25
       play(chen.talking ? 'Talk' : 'Idle')

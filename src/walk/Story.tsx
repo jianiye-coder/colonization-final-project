@@ -5,7 +5,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { AnimationClip, AnimationMixer, Bone, Color, QuaternionKeyframeTrack, VectorKeyframeTrack, DoubleSide, Euler, Group, LoopRepeat, Matrix4, Quaternion, Vector3, type InstancedMesh, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { modelUrl } from './PopulationCast'
-import { chen, crowd, fp, groundY } from './scene'
+import { chen, crowd, fp, groundY, parked as kerb } from './scene'
 import { AFTERNOON_CUES, CHECKPOINT, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
 import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
 import { LINE_EYE, eyeScale } from './eyeHeight'
@@ -28,6 +28,7 @@ const ROWE = { x: 19.5, z: 6.4 } // the sergeant, across the road and a little w
 /** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
 const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : ['constable', 'constable_b', 'constable_c', 'constable_b'][i - 4] })) // three men, not one face four times
 const PARK = { x: 1.0, z: -4.25, yaw: Math.PI / 2 } // your rickshaw at the kerb in the afternoon, facing east
+const MORNING_PARK = { x: 6.3, z: 4.25, yaw: Math.PI / 2 } // Zhou's morning: left at the south kerb beside the pavement where Chen Liang waits (the seat ~4.8)
 const TRAIL = 1.7 // hitch (you) to axle, m
 const LEAFLETS = 46
 const LOD_NEAR = 7 // a packed crowd: full meshes only for the people right around you
@@ -266,7 +267,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
   }, [sim])
 
-  const fired = useRef({ stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
+  const fired = useRef({ escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), q: new Quaternion() }), [])
 
   useFrame((_, rawDt) => {
@@ -282,10 +283,13 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
 
     // ---------- the cart
     const cart = sim.cart
-    const pulling = st === 'pull' || st === 'checkpoint'
+    const pulling = st === 'pull' || st === 'checkpoint' || story.escape
+    if (story.escape && !f.escape) { f.escape = true; sim.last.set(0, 0, 0) } // fresh hitch: the cart trails behind you from here
     const parked = story.as === 'zhou' && (st === 'afternoon' || st === 'gate')
+    const waiting = story.as === 'zhou' && st === 'morning' // you left it at the kerb to find a fare; Chen Liang gets into it
     const npc = st === 'post' && t > POST_RICKSHAW_AT // Bhag's morning: Zhou's rickshaw, pulled by Zhou
-    cart.root.visible = pulling || parked || npc
+    cart.root.visible = pulling || parked || waiting || npc
+    if (!waiting) kerb.on = false
     story.cart.on = pulling
     if (pulling) {
       const hitch = tmp.v.set(fp.pos.x, 0, fp.pos.z)
@@ -309,9 +313,11 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       play(cart, moving ? 'PullWalk' : 'PullIdle', 0.3, 1)
       if (!f.npcGo) { f.npcGo = true; chen.state = 'ride' } // once: after the noon beat he gets down
       if (!moving && !f.npcAt) { f.npcAt = true; ev.current({ kind: 'checkpoint' }) }
-    } else if (parked) {
-      cart.root.position.set(PARK.x, 0, PARK.z)
-      cart.root.rotation.y = PARK.yaw
+    } else if (parked || waiting) {
+      const at = parked ? PARK : MORNING_PARK
+      cart.root.position.set(at.x, 0, at.z)
+      cart.root.rotation.y = at.yaw
+      kerb.on = waiting; kerb.z = at.z; kerb.x0 = at.x - 2.4; kerb.x1 = at.x + 0.5
       play(cart, 'PullIdle', 0)
       sim.last.set(0, 0, 0)
     }
@@ -434,7 +440,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         // where the body will be: the runners go round it, and so do you
         for (const d of [0.25, 0.75, 1.25]) { const [x, z] = headAt(a, a.fall.side, d); sim.bodies.push({ x, z }); crowd.circles.push({ x, z, r: 0.28 }) }
       }
-      if (f.volley && chen.state !== 'down' && t > 6) { chen.state = 'down'; chen.pos.set(GATEPOST.x, 0.12, GATEPOST.z) } // found when the crowd has run past
+      if (f.volley && chen.state !== 'down' && !story.escape && t > 6) { chen.state = 'down'; chen.pos.set(GATEPOST.x, 0.12, GATEPOST.z) } // found when the crowd has run past
       if (!f.after && t > 14) { f.after = true; murmur(0.15, 4); ev.current({ kind: 'after' }) }
     }
 

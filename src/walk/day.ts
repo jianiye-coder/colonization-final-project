@@ -34,6 +34,8 @@ export const story = {
   /** The cart you pull (pull / checkpoint): hitch at you, body trailing. Chen rides at its seat. */
   cart: { on: false, pos: new Vector3(), yaw: 0, seat: new Vector3(), seatYaw: 0 },
   shake: 0, // camera flinch, decays in FirstPerson
+  /** Zhou's 'carry': Chen Liang in the seat, and you pulling him away east at a run (WalkPage starts it, Story and FirstPerson follow it). */
+  escape: false,
   paused: false, // Esc in the afternoon: the clock waits for you (WalkPage sets it)
 }
 
@@ -54,7 +56,7 @@ export const resetStory = () => {
   story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
   story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null // story.as stays: it comes from the URL
   story.lyle.noon = null; story.lyle.ask = null; story.lyle.wrote = null; story.lyle.met = false; story.lyle.behind = false
-  story.cart.on = false
+  story.cart.on = false; story.escape = false
 }
 
 /** Noon at Chekiang Road (design v2: "hide the bundle, hand it over, or throw it in a lane"). */

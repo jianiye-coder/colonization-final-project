@@ -15,7 +15,7 @@ import TramTracks from './TramTracks'
 import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import Story, { type StoryEvent } from './Story'
-import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage } from './day'
+import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage, GATEPOST } from './day'
 import { murmur, stopAll, unlockAudio, volley } from './sound'
 import { onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
 import Aftermath, { deadSeen, markDeadSeen } from './Aftermath'
@@ -40,6 +40,7 @@ const beatOf = (id: string): Beat | undefined =>
   id === 'bhag.after' ? BHAG_AFTER(story.bhag.fire ?? 'fire') : id === 'bhag.statement' ? BHAG_STATEMENT(story.bhag.fire ?? 'fire') : id === 'lyle.letter' ? LYLE_LETTER(story.lyle.noon) : BEATS[id]
 /** Bhag Singh's corner (where his morning starts): he can step about, not leave it; the rickshaw stops within reach. */
 const AFTERNOON_STAGES: Stage[] = ['afternoon', 'gate', 'volley', 'after', 'photo']
+const ESCAPE_RUN = { x: 1, z: 0.1, speed: 3.6 } // east, away from the gate, drifting toward the middle of the road; a puller's run
 const BHAG_POST = { x: 24, z: -1.6, r: 3 }
 const STREET_LIFE: Stage[] = ['morning', 'pull', 'checkpoint', 'post', 'stroll'] // the ordinary street; in the afternoon the crowd replaces it
 const HUD_TIME: Record<Stage, string> = { post: 'Morning, Chekiang Road corner', stroll: 'Morning', office: 'Noon, Lyle, Gresham & Co.', morning: 'Morning', pull: 'Late morning', checkpoint: 'Noon', afternoon: 'Afternoon, 3.15 p.m.', gate: 'Afternoon, 3.35 p.m.', volley: 'Afternoon, 3.37 p.m.', after: 'Afternoon', photo: 'Afternoon' }
@@ -70,6 +71,7 @@ export default function WalkPage() {
   const [black, setBlack] = useState<string | null>(null) // a fade to black, with an optional line
   const [grey, setGrey] = useState(false)
   const [photo, setPhoto] = useState(false)
+  const [escape, setEscape] = useState(false) // Zhou carrying Chen Liang away: you run east on your own (FirstPerson run)
   const [gateLeft, setGateLeft] = useState(0)
   const beat: Beat | null = beatId ? beatOf(beatId) ?? null : null
   const inDialogue = !!beat
@@ -140,6 +142,8 @@ export default function WalkPage() {
 
   const cur = beat?.lines[line]
   useEffect(() => { chen.talking = !!cur?.talk; shownAt.current = performance.now() }, [cur])
+  // the hire: as the narration says, he hurries to your rickshaw at the kerb and sits in it
+  useEffect(() => { if (beatId === 'hire' && line === 1 && chen.state === 'talk') chen.state = 'board' }, [beatId, line])
   useEffect(() => { if (cur) speak(cur.who, cur.text); else if (beatId === null) stopVoice() }, [cur, beatId])
   const [voiceOff, setVoiceOff] = useState(voicesOff)
   useEffect(() => onVoicesOff(setVoiceOff), [])
@@ -200,7 +204,7 @@ export default function WalkPage() {
     if (beat.choices) return
     // end of a scene
     setBeatId(null); setLine(0); chen.talking = false
-    if (beatId === 'take') { chen.state = 'attend'; startPull() }
+    if (beatId === 'take') { chen.state = 'ride'; startPull() } // he is in the seat already (or gets there under the fade)
     else if (beatId === 'bhag.search' || beatId === 'bhag.wave' || beatId === 'bhag.name') {
       story.bhag.noon = beatId.slice(5) as BhagNoon
       fadeThen(900, () => { chen.state = 'gone'; setCard(true) })
@@ -236,6 +240,12 @@ export default function WalkPage() {
       return
     }
     if (beatId === 'after.ask') story.act = next as GateAct
+    if (beatId === 'after.ask' && next === 'carry') { // "You get him into the seat … and you pull": under a quick fade, he is in it and you are running
+      fadeThen(650, () => {
+        fp.pos.set(GATEPOST.x + 1.5, 0, GATEPOST.z + 1.6); fp.yaw = -Math.PI / 2; fp.pitch = -0.03 // in the road beside the pier, facing east
+        chen.state = 'ride'; story.escape = true; setEscape(true)
+      })
+    }
     setBeatId(group + next); setLine(0)
   }, [beatId, go, relock])
 
@@ -305,7 +315,7 @@ export default function WalkPage() {
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
         <Suspense fallback={null}><Story onEvent={onStory} /></Suspense>
-        <FirstPerson paused={held} lockMove={(AS === 'bhag' && ['afternoon', 'gate', 'volley', 'after'].includes(stage)) || (AS === 'lyle' && (stage === 'office' || story.lyle.behind))} tether={AS === 'bhag' && stage === 'post' ? BHAG_POST : undefined} />
+        <FirstPerson paused={held} lockMove={(AS === 'bhag' && ['afternoon', 'gate', 'volley', 'after'].includes(stage)) || (AS === 'lyle' && (stage === 'office' || story.lyle.behind))} tether={AS === 'bhag' && stage === 'post' ? BHAG_POST : undefined} run={escape && !photo ? ESCAPE_RUN : undefined} />
         {params.get('debug') !== 'nofx' && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.9} distanceFalloff={0.8} intensity={2.0} color="#2b1c12" quality="medium" />

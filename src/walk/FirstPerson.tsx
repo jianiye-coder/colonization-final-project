@@ -15,8 +15,9 @@ let stepPhase = 0
  * First-person walking (design v2 §2): click to lock the pointer, mouse to look (pitch ±75°),
  * Arrow keys to walk at 2.1 m/s (WASD also works, unadvertised), Shift to run. Head-bob 2 cm, stepping with your speed (off with reduced motion).
  */
-/** lockMove: you can look but not walk (Bhag Singh's place in the rifle line). tether: walk, but only within r of a point (his post). */
-export default function FirstPerson({ paused, lockMove = false, tether }: { paused: boolean; lockMove?: boolean; tether?: { x: number; z: number; r: number } }) {
+/** lockMove: you can look but not walk (Bhag Singh's place in the rifle line). tether: walk, but only within r of a point (his post).
+ * run: you run on your own, along (x, z) at `speed` m/s, whatever the keys and even under a line of text (Zhou pulling Chen Liang away). */
+export default function FirstPerson({ paused, lockMove = false, tether, run }: { paused: boolean; lockMove?: boolean; tether?: { x: number; z: number; r: number }; run?: { x: number; z: number; speed: number } }) {
   const { camera, gl } = useThree()
 
   useEffect(() => {
@@ -59,10 +60,13 @@ export default function FirstPerson({ paused, lockMove = false, tether }: { paus
       if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1
       if (k.has('KeyD') || k.has('ArrowRight')) mx += 1
     }
-    const len = Math.hypot(mx, mz)
-    const speed = len ? (k.has('ShiftLeft') || k.has('ShiftRight') ? HURRY : WALK) : 0
-    fp.moving += (speed - fp.moving) * Math.min(1, dt * 10)
-    if (len) {
+    const len = run ? 0 : Math.hypot(mx, mz)
+    const speed = run ? run.speed : len ? (k.has('ShiftLeft') || k.has('ShiftRight') ? HURRY : WALK) : 0
+    fp.moving += (speed - fp.moving) * Math.min(1, dt * (run ? 2.5 : 10)) // a run picks up over a second or so
+    if (run) {
+      const rl = Math.hypot(run.x, run.z) || 1
+      fp.pos.x += (run.x / rl) * fp.moving * dt; fp.pos.z += (run.z / rl) * fp.moving * dt
+    } else if (len) {
       f.set(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw))
       r.set(Math.cos(fp.yaw), 0, -Math.sin(fp.yaw))
       fp.pos.addScaledVector(f, (mz / len) * fp.moving * dt).addScaledVector(r, (mx / len) * fp.moving * dt)
