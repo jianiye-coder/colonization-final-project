@@ -46,6 +46,7 @@ const NEXT = Object.fromEntries((['zhou', 'bhag', 'lyle'] as const).map((w) => {
   return [w, { name: c?.name ?? LIVES[w].label, role: c?.role ?? '', portrait: c?.portrait, hook: HOOK[w] }]
 })) as Record<'zhou' | 'bhag' | 'lyle', { name: string; role: string; portrait?: string; hook: string }>
 import Tag from '../ui/Tag'
+import Aftermath, { INVENTED } from '../walk/Aftermath'
 
 const MARK = /\[\[(\w+)\|(.+?)\]\]/g
 
@@ -80,6 +81,7 @@ export default function Record() {
   const [on, setOn] = useState<Key | null>(isBhag ? 'bhag' : isLyle ? 'lyle' : 'zhou')
   // the follow-someone highlight only shows while its panel is open
   const [follow, setFollow] = useState(false)
+  const [dead, setDead] = useState(false) // the photograph and the names of the dead, opened again
   const hl = follow ? on : null
   const next = useRef<HTMLElement>(null)
   const others = (['zhou', 'bhag', 'lyle'] as const).filter((w) => w !== mine.as)
@@ -97,6 +99,8 @@ export default function Record() {
       <p className="eyebrow">After · 30 May 1925</p>
       <h1 className="rec__title">Three records of one afternoon</h1>
       <p className="lead rec__lead">At 3.37 p.m. you were outside Louza Police Station. Three people who were not there wrote down what happened.</p>
+      <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not. <button className="rec__deadlink" onClick={() => setDead(true)}>The dead of 30 May 1925 →</button></p>
+      {dead && <Aftermath onClose={() => setDead(false)} />}
 
       {isLyle ? <>
         <div className="rec__acts" role="radiogroup" aria-label="What Edward Lyle did that evening">

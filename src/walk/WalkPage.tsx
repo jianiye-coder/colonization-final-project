@@ -18,7 +18,7 @@ import Story, { type StoryEvent } from './Story'
 import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage } from './day'
 import { murmur, stopAll, unlockAudio, volley } from './sound'
 import { onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
-import { THE_DEAD } from './dead'
+import Aftermath, { deadSeen, markDeadSeen } from './Aftermath'
 import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BHAG_STATEMENT, ORDER, STATEMENT_TEXT, type BhagFire, type BhagNoon, type BhagSign } from './bhag'
 import { BEHIND_LINE, CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote } from './lyle'
 import { nav } from '../lib/nav'
@@ -169,6 +169,10 @@ export default function WalkPage() {
   }, [go, relock])
   const toPhoto = useCallback(() => {
     localStorage.setItem(STORY_KEY, JSON.stringify({ as: AS, noon: story.noon, act: story.act, bhag: story.bhag, lyle: { noon: story.lyle.noon, ask: story.lyle.ask, wrote: story.lyle.wrote } }))
+    // the photograph and the names of the dead after the first day of a session; after the next ones, straight to
+    // the record (which can open them again)
+    if (deadSeen()) { location.hash = '#/record'; return }
+    markDeadSeen()
     murmur(0, 2); go('photo'); setPhoto(true)
   }, [go])
   /** Pause screen: leave the street now. Whatever is under way stops; the day ends the way every day does, with the
@@ -448,35 +452,6 @@ export default function WalkPage() {
       )}
       <div className={`walk__black${black !== null ? ' is-on' : ''}`} aria-hidden={black === null}>{black && <p>{black}</p>}</div>
       {photo && <Aftermath />}
-    </div>
-  )
-}
-
-/** After the firing: the photograph, then the real dead, named before any fictional record. */
-function Aftermath() {
-  const [step, setStep] = useState(0)
-  useEffect(() => { const id = setTimeout(() => setStep(1), 9000); return () => clearTimeout(id) }, [])
-  return (
-    <div className="walk__after">
-      {step === 0 && THE_DEAD.photo && (
-        <figure className="walk__photo" onClick={() => setStep(1)}>
-          <img src={THE_DEAD.photo.src} alt={THE_DEAD.photo.alt} />
-          <figcaption>{THE_DEAD.photo.caption}<span>{THE_DEAD.photo.credit}</span></figcaption>
-        </figure>
-      )}
-      {(step === 1 || !THE_DEAD.photo) && (
-        <section className="walk__dead">
-          <p className="intro__kicker">30 May 1925 · Louza Police Station</p>
-          {THE_DEAD.text.map((p, i) => <p key={i} className="walk__deadp" style={{ animationDelay: `${0.3 + i * 0.6}s` }}>{p}</p>)}
-          {THE_DEAD.names.length > 0 && (
-            <ul className="walk__names">{THE_DEAD.names.map((n) => <li key={n.en}><b>{n.zh}</b> {n.en}<span>{n.who}</span></li>)}</ul>
-          )}
-          <p className="walk__deadnote">{THE_DEAD.namesNote}</p>
-          <p className="walk__deadp walk__coda">{AS === 'bhag' ? 'Bhag Singh, Sergeant Rowe and Chen Liang are invented.' : AS === 'lyle' ? 'Edward Lyle, his firm, Mr. Chen, Mr. Wu, Sergeant Rowe and Chen Liang are invented.' : 'Zhou Desheng and Chen Liang are invented.'} These people were not.</p>
-          <p className="walk__deadsrc">{THE_DEAD.source}</p>
-          <a className="intro__next walk__torecord" href="#/record">Read what was written about that afternoon →</a>
-        </section>
-      )}
     </div>
   )
 }
