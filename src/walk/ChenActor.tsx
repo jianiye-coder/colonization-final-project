@@ -78,7 +78,7 @@ export default function ChenActor() {
       a.setLoop(LoopRepeat, Infinity)
       actions[clip.name] = a
     }
-    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, sheets }
+    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, sheets, pelvis: scene.getObjectByName('pelvis') ?? null }
   }, [gltf, sitter])
 
   const current = useRef<string>('')
@@ -180,7 +180,7 @@ export default function ChenActor() {
       play(chen.talking ? 'Talk' : 'Idle')
     }
     if (chen.state === 'ride') chen.yaw = wantYaw
-    if (rig.actions.Walk) rig.actions.Walk.timeScale = chen.state === 'hurt' ? HURT_SPEED / WALK_SPEED : 1
+    if (rig.actions.Walk && chen.state !== 'board') rig.actions.Walk.timeScale = chen.state === 'hurt' ? HURT_SPEED / WALK_SPEED : 1 // (boarding sets its own hurry)
     const dy = Math.atan2(Math.sin(wantYaw - chen.yaw), Math.cos(wantYaw - chen.yaw))
     chen.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 1.2 * dt) // slow body turn; the head leads (review B4)
     if (root.current) {
@@ -191,6 +191,16 @@ export default function ChenActor() {
     // --- animation, then the head and eyes on top of it
     rig.mixer.update(dt)
     rig.scene.updateMatrixWorld(true)
+    // In the rickshaw his hips go where the seat is, whatever the borrowed Sit clip does (Jenny, twice: he sank into the
+    // cushion, then floated above it on the live site): measure the pelvis and move the whole figure so it rests 0.26 m
+    // above the seat point (the cushion top +9 cm). Every frame from scratch (the root is reset to chen.pos above).
+    if (chen.state === 'ride' && rig.pelvis && root.current) {
+      rig.pelvis.getWorldPosition(tmp.p)
+      const err = story.cart.seat.y + 0.26 - tmp.p.y
+      if (import.meta.env.DEV && Math.abs(err) > 0.15) console.warn('[chen] seat correction', err.toFixed(2))
+      root.current.position.y += err
+      root.current.updateMatrixWorld(true)
+    }
     rig.sheets.visible = chen.state === 'hand'
     if (chen.state === 'hand') { // every few seconds the arm comes up and forward, holding a sheet out
       const ph = (t % 4.6) / 4.6

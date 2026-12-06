@@ -341,7 +341,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
     const lineArms = line.map(arms), roweArms = arms(rowe)
-    return { lift, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    const agentArms = agents.map(arms)
+    return { lift, agentArms, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
@@ -381,7 +382,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   }, [sim])
 
   const wuNod = useRef(0) // seconds since Mr. Wu began to nod at the handbill
-  const fired = useRef({ roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
+  const fired = useRef({ chantAt: -99, roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), d: new Vector3(), e: new Vector3(), p: new Vector3(), s: new Vector3(1, 1, 1), m: new Matrix4(), q: new Quaternion() }), [])
 
   useFrame((_, rawDt) => {
@@ -446,7 +447,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
 
     // ---------- Zhou's hire: you turn and watch him climb into your rickshaw behind you, and keep him in view while he talks from the seat
-    if (story.as === 'zhou' && st === 'morning' && (chen.state === 'board' || chen.state === 'ride')) {
+    if (story.as === 'zhou' && ((st === 'morning' && (chen.state === 'board' || chen.state === 'ride')) || (story.escape && chen.state === 'board'))) { // and after the shooting, while he climbs in (seated, the run turns you east)
       const tx = chen.pos.x - fp.pos.x, tz = chen.pos.z - fp.pos.z
       const ty = chen.pos.y + (chen.state === 'ride' ? 0.8 : 1.2) - (fp.pos.y + fp.eye)
       const yw = Math.atan2(-tx, -tz), pt = Math.max(-0.5, Math.atan2(ty, Math.hypot(tx, tz)))
@@ -570,7 +571,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     }
     const cop = sim.cop
-    const copOn = pulling || (lyle && st === 'stroll')
+    const copOn = (pulling && !story.escape) || (lyle && st === 'stroll') // not at his corner during Zhou's escape run
     cop.root.visible = copOn
     if (copOn !== f.copOn) { f.copOn = copOn; story.solids = copOn ? [{ x: CHECKPOINT.x, z: CHECKPOINT.z, r: 0.35 }] : [] }
     if (copOn) {
@@ -597,7 +598,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const bhag = story.as === 'bhag'
     const cues = st === 'post' ? POST_CUES : st === 'stroll' ? STROLL_CUES
       : st === 'afternoon' ? (bhag ? LINE_CUES : lyle ? LYLE_CUES : AFTERNOON_CUES) : st === 'gate' ? (bhag ? LINE_GATE_CUES : lyle ? LYLE_GATE_CUES : GATE_CUES) : []
-    const emit = (cue: Cue) => { f.lastCue = f.clock; f.lastVoice = voiceSeconds(cue.who, cue.text); f.lastLen = Math.max(5.8, f.lastVoice + 0.8); ev.current({ kind: 'cue', cue }) }
+    const emit = (cue: Cue) => { f.lastCue = f.clock; f.lastVoice = voiceSeconds(cue.who, cue.text); f.lastLen = Math.max(5.8, f.lastVoice + 0.8); if (cue.sfx === 'chant') f.chantAt = f.clock; ev.current({ kind: 'cue', cue }) }
     // a timed line waits for the one before it to be said out (voiced lines run longer than reading time)
     while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at && f.clock - f.lastCue >= f.lastVoice + 0.4) {
       const cue = cues[f.cues++]
@@ -831,6 +832,23 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       a.root.position.set(a.x, Math.abs(a.z) > 5 ? 0.12 : 0, a.z)
       a.root.rotation.y = a.yaw
       a.mixer.update(dt)
+      // the slogan (cue.sfx 'chant'): everyone in the crowd shouts it with a fist up, pumping on the beat of
+      // 打倒 帝國主義 / 收回 租界 (about 1.1 s a phrase), each a little off the others, some with the left arm
+      const ch = f.clock - f.chantAt
+      if (ch >= 0 && ch < 7 && a.mode !== 'run' && !a.fall) {
+        const i = sim.agents.indexOf(a), arm = sim.agentArms[i]
+        const w = ease((ch - (i % 5) * 0.12) / 0.5) * (1 - ease((ch - 5.6) / 0.9))
+        if (w > 0.01) {
+          a.root.updateMatrixWorld(true)
+          const left = i % 3 === 1, sd = left ? 'l' : 'r'
+          const sn = Math.sin(a.yaw), cs = Math.cos(a.yaw), side = left ? 1 : -1 // the figure's own left is +x at yaw 0
+          const beat = Math.max(0, Math.sin(((ch - (i % 7) * 0.05) / 0.55) * Math.PI)) // up on each half-phrase
+          tmp.d.set(sn * 0.35 + cs * 0.18 * side, 0.92, cs * 0.35 - sn * 0.18 * side).normalize()
+          aimBone(arm[`upperarm_${sd}`], tmp.d, w)
+          tmp.e.set(sn * (0.15 + 0.3 * beat) + cs * 0.05 * side, 1, cs * (0.15 + 0.3 * beat) - sn * 0.05 * side).normalize()
+          aimBone(arm[`lowerarm_${sd}`], tmp.e, w)
+        }
+      }
       lod(a, a.root.position.distanceTo(camera.position))
     }
     for (let i = 0; i < sim.agents.length && st !== 'volley' && st !== 'after'; i++) { sim.circles[i].x = sim.agents[i].x; sim.circles[i].z = sim.agents[i].z }

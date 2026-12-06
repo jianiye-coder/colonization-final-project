@@ -61,6 +61,8 @@ def spoken(who: str, text: str) -> str | None:
     """What is actually said: stage directions and quotation marks out. None if it should stay silent."""
     if re.match(r"\(in Shanghainese", text) or (who and CJK.search(text)):
         return None
+    if text.startswith("The crowd takes up the shout"):
+        return None  # the crowd itself is heard (public/audio/sfx/chant-zh.mp3), not one narrator reading it (Jenny)
     s = re.sub(r"\([^)]*\)", " ", text) if who else text  # narration keeps its asides
     s = re.sub(r"[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]+[:,]?", " ", s)  # Chinese words quoted in narration
     for w, said in SAY.items():
