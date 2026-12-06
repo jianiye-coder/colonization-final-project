@@ -947,7 +947,9 @@ def build():
     bg_block(-13.0, 15.0, 26.5, 30.0, 6, balconies={(1, 2), (2, 2), (5, 2), (6, 2), (3, 4), (4, 4), (0, 1), (7, 1)})
     bg_block(15.0, 36.0, 24.0, 27.0, 5, balconies={(0, 1), (0, 2), (0, 3), (5, 1), (5, 2), (5, 3)})
     bg_block(36.0, 58.0, 22.0, 25.0, 5, balconies={(1, 2), (2, 2), (4, 3)})   # the photo's background runs on to the frame edge
-    for k, (v, sg, bn) in enumerate((("C", ("pharm",), "sale2"), ("A", ("hats", "tea"), None), ("B", (), "sale3"))):
+    # one white sale banner on the whole street (Jenny: the rest read as repeated clutter): the GREAT SALE above,
+    # by the Dong Chong corner; none on these shops or on the south side
+    for k, (v, sg, bn) in enumerate((("C", ("pharm",), None), ("A", ("hats", "tea"), None), ("B", (), None))):
         if x >= X1 - 0.5:
             break
         w = min(4.0, X1 - x)
@@ -956,7 +958,7 @@ def build():
     # south side: the same kit, turned to face north
     x, kinds = X0, ["B", "A", "C", "A", "B", "C", "A", "B", "C", "A", "B", "A", "C", "B", "A"]
     boards = ["clock", "silk", "pharm", "tea", "hats", None, "silk", "tea", None, "pharm", "clock", None, "silk", "hats", "tea"]
-    banners = ["sale2", None, None, "sale1", None, "sale3", None, None, "sale2", None, "sale1", None, None, "sale3", None]
+    banners = [None] * 15
     k = 0
     while x < X1 - 0.5:
         w = min(4.0, X1 - x)

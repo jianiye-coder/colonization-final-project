@@ -182,6 +182,55 @@ class Person:
         o.parent = self.rig
 
 
+JAW_UNIT = "mouth-open"  # MakeHuman CC0 expression unit (as chen.py's 'jaw')
+
+
+def capture_jaw(P, human):
+    """The mouth opened (the shout on 30 May: the crowd's mouths open on the slogan). Index-based targets only load
+    on the full base mesh, and the body is culled and joined later, so: load the unit now, keep its offsets by
+    original vertex index (an 'origidx' attribute that survives the cull), and drop the key; finalize() rebuilds it
+    as a shape key named 'jaw' on the joined mesh."""
+    P.jaw = {}
+    path = os.path.join(TROOT, "expression/units/asian", JAW_UNIT + ".target.gz")
+    if not os.path.exists(path):
+        return
+    n = len(human.data.vertices)
+    at = human.data.attributes.new("origidx", "INT", "POINT")
+    at.data.foreach_set("value", list(range(n)))
+    base = [v.co.copy() for v in human.data.vertices]
+    activate(human)
+    human.shape_key_add(name="Basis", from_mix=False)
+    TS.load_target(human, path, weight=1.0)
+    kb = [k for k in human.data.shape_keys.key_blocks if k.name != "Basis"][-1]
+    for i in range(n):
+        d = kb.data[i].co - base[i]
+        if d.length > 1e-5:
+            P.jaw[i] = d.copy()
+    bpy.ops.object.shape_key_remove(all=True, apply_mix=False)
+    for i, v in enumerate(human.data.vertices):
+        v.co = base[i]
+
+
+def mouth_cavity(P):
+    """A dark inside to the mouth, so an open mouth shows a mouth and not the street through the head: a small
+    flattened ball behind the lips, rigid on the head (hidden inside the closed mouth)."""
+    if not P.jaw:
+        return
+    mw = P.human.matrix_world
+    at = P.human.data.attributes.get("origidx")
+    if not at:
+        return
+    idx = [0] * len(P.human.data.vertices)
+    at.data.foreach_get("value", idx)  # (the base mesh's helper geometry is gone by now: map by original index)
+    big = 0.35 * max(x.length for x in P.jaw.values())
+    pts = [mw @ v.co for v, oi in zip(P.human.data.vertices, idx) if oi in P.jaw and P.jaw[oi].length > big]
+    if not pts:
+        return
+    c = sum(pts, Vector()) / len(pts)
+    P.tile("mouthin", kind="color", color="#1a0c0a", noise=0.02, size=16, grain=8, slot=0, stripes=None, slant=1.0)
+    knob(P, (c.x, c.y + 0.016, c.z + 0.012), 0.02, "mouthin", slot=0, name="MouthIn", scale=(1.1, 0.8, 0.75), segs=10)
+
+
 def build_human(P, macros, race, identity=(), skin=None, eyebrows="eyebrow001", hair_mhclo=None):
     """Macros + identity targets, game_engine rig, eyes, brows, lashes (and optionally an MH hair mesh)."""
     for o in list(bpy.data.objects):
@@ -210,6 +259,7 @@ def build_human(P, macros, race, identity=(), skin=None, eyebrows="eyebrow001", 
     if human.data.shape_keys:
         activate(human)
         bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+    capture_jaw(P, human)
     rig = HS.add_builtin_rig(human, "game_engine")
     P.rig, P.human = rig, human
     P.eyeL, P.eyeR = group_center(human, "joint-l-eye"), group_center(human, "joint-r-eye")
@@ -261,6 +311,7 @@ def build_human(P, macros, race, identity=(), skin=None, eyebrows="eyebrow001", 
     # no lash cards: at street distance they read as black wire; the lash line is painted into the skin
     bpy.data.objects.remove(lashes)
     P.tiles.pop("lashes", None)
+    mouth_cavity(P)
     return P
 
 
@@ -1924,6 +1975,8 @@ def finalize(P, rough=0.72):
             P.slot_colors[str(slot)] = sp["color"]
         apply_non_armature(o)
         remap_uvs(P, o, tiles, mode)
+        if o == P.human and getattr(P, "jaw", None) and o.data.attributes.get("origidx"):
+            add_jaw_key(P, o)
         at = o.data.attributes.get("_slot") or o.data.attributes.new("_slot", "FLOAT", "POINT")
         at.data.foreach_set("value", [float(slot)] * len(o.data.vertices))
         o.data.materials.clear()
@@ -1955,6 +2008,9 @@ def finalize(P, rough=0.72):
     lod.data = body.data.copy()
     lod.name = lod.data.name = f"{P.name}_lod1"
     bpy.context.collection.objects.link(lod)
+    if lod.data.shape_keys:  # the far copy has no open mouth (and decimation cannot run on a mesh with keys)
+        activate(lod)
+        bpy.ops.object.shape_key_remove(all=True, apply_mix=False)
     d = lod.modifiers.new("D", "DECIMATE")
     d.ratio = P.meta.get("lod_ratio", 0.2)
     d.use_collapse_triangulate = True
@@ -1963,6 +2019,20 @@ def finalize(P, rough=0.72):
     bpy.ops.object.modifier_apply(modifier="D")
     P.lod = lod
     return body
+
+
+def add_jaw_key(P, o):
+    """Basis + 'jaw' on the (culled) body, from the offsets kept by original vertex index."""
+    activate(o)
+    o.shape_key_add(name="Basis", from_mix=False)
+    k = o.shape_key_add(name="jaw", from_mix=False)
+    idx = [0] * len(o.data.vertices)
+    o.data.attributes["origidx"].data.foreach_get("value", idx)
+    for v, oi in zip(o.data.vertices, idx):
+        d = P.jaw.get(oi)
+        if d is not None:
+            k.data[v.index].co = v.co + d
+    o.data.attributes.remove(o.data.attributes["origidx"])
 
 
 def apply_non_armature(o):
@@ -1999,7 +2069,7 @@ def export(P, out_dir, extras=None):
     bpy.context.view_layer.objects.active = P.rig
     path = os.path.join(out_dir, f"{P.name}.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_image_format="WEBP", export_image_quality=82,
-                              export_morph=False, export_apply=False, export_skins=True, export_attributes=True, export_extras=True,
+                              export_morph=True, export_morph_normal=False, export_apply=False, export_skins=True, export_attributes=True, export_extras=True,
                               export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
                               export_optimize_animation_size=True, export_def_bones=False)
     n = tris(P.mesh)

@@ -342,7 +342,9 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
     const lineArms = line.map(arms), roweArms = arms(rowe)
     const agentArms = agents.map(arms)
-    return { lift, agentArms, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    // the crowd models' 'jaw' morph (the mouth open: people_lib capture_jaw), for the shout
+    const agentJaws = agents.map((a) => { const out: { m: SkinnedMesh; i: number }[] = []; a.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out })
+    return { lift, agentArms, agentJaws, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
@@ -855,9 +857,12 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       // the slogan (cue.sfx 'chant'): everyone in the crowd shouts it with a fist up, pumping on the beat of
       // 打倒 帝國主義 / 收回 租界 (about 1.1 s a phrase), each a little off the others, some with the left arm
       const ch = f.clock - f.chantAt
+      const ai = sim.agents.indexOf(a)
+      let jawV = 0
       if (ch >= 0 && ch < 7 && a.mode !== 'run' && !a.fall) {
-        const i = sim.agents.indexOf(a), arm = sim.agentArms[i]
+        const i = ai, arm = sim.agentArms[i]
         const w = ease((ch - (i % 5) * 0.12) / 0.5) * (1 - ease((ch - 5.6) / 0.9))
+        jawV = w * (0.3 + 0.45 * Math.abs(Math.sin((ch + i * 0.03) * Math.PI * 4.4))) // open on every syllable, never quite shut
         if (w > 0.01) {
           a.root.updateMatrixWorld(true)
           const left = i % 3 === 1, sd = left ? 'l' : 'r'
@@ -869,6 +874,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
           aimBone(arm[`lowerarm_${sd}`], tmp.e, w)
         }
       }
+      for (const j of sim.agentJaws[ai]) if (j.m.morphTargetInfluences) j.m.morphTargetInfluences[j.i] = jawV
       lod(a, a.root.position.distanceTo(camera.position))
     }
     for (let i = 0; i < sim.agents.length && st !== 'volley' && st !== 'after'; i++) { sim.circles[i].x = sim.agents[i].x; sim.circles[i].z = sim.agents[i].z }
