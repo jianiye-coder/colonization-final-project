@@ -1,10 +1,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { artifacts, pages, playable } from '../lib/content'
+import { playable } from '../lib/content'
 import { ACTS, BHAG_MEMORY, KEYS, LYLE_ACTS, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
 
-/** The second closing question (the proposal's): is the end of the legal privilege the end of the colonial city? */
-const END = pages.ending
-const TREATY = artifacts.find((a) => a.id === 'A11')!
 
 /** What you did in the street (#/walk saves it when the day ends). */
 type Played = { as: 'zhou' | 'bhag' | 'lyle'; noon: Noon | null; act: Act | null; bhag: BhagDay | null; lyle: LyleDay | null }
@@ -366,10 +363,13 @@ export default function Record() {
 
       <section className="rec__real rec__after">
         <p className="rec__kick">1943 · Eighteen years later</p>
-        <h2>{END.question}</h2>
+        <h2>The treaties changed. What would it take to change the city?</h2>
         <div className="rec__reading">
-          <h3 className="rec__h">{TREATY.title} <Tag kind="fact" /></h3>
-          <p>{TREATY.summary} <span className="rec__src">{TREATY.source}.</span></p>
+          <p>In January 1943, Britain and the United States signed treaties with China’s Nationalist government relinquishing extraterritorial rights and related privileges. The legal system that had placed their nationals beyond Chinese courts was being dismantled. <a className="rec__src" href="https://history.state.gov/historicaldocuments/frus1942China/d314" target="_blank" rel="noreferrer">Historical source</a></p>
+          <p>But this was no simple return to freedom. Japanese forces had occupied Shanghai’s International Settlement since December 1941. Later in 1943, Japan transferred its administration to Wang Jingwei’s collaborationist government. The end of Western legal privilege came while the city remained under occupation.</p>
+          <p>On Nanking Road in 1925, your identity shaped who protected you, whose orders you followed, and whether your own words entered the record.</p>
+          <p>Ending those legal privileges mattered. What else would have to change for the people on this street to have an equal voice?</p>
+          <p className="rec__src">Historical background: Robert Bickers, <i>Out of China: How the Chinese Ended the Era of Western Domination</i> (Allen Lane, 2017).</p>
         </div>
       </section>
 
