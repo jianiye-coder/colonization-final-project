@@ -2213,9 +2213,10 @@ def puttees(P, tile, z0, z1, slot=2, trousers=None):
         rows = []
         for k, z in enumerate(zs):
             cx, cy = cen[k]
-            grow = 0.017 + 0.007 * (k / 5)
-            mean = max(sum(sm[k]) / segs, 0.7 * top)
-            rr = [0.55 * sm[k][j] + 0.45 * mean + grow for j in range(segs)]
+            # (Jenny, again: "bhag小腿还是太细了". Thicker: more wool off the skin, rounder, and hardly narrower to the ankle)
+            grow = 0.027 + 0.008 * (k / 5)
+            mean = max(sum(sm[k]) / segs, 0.86 * top)
+            rr = [0.4 * sm[k][j] + 0.6 * mean + grow for j in range(segs)]
             if cap and k >= 4:  # the top tucks up under the breeches' gathered hem, not out past it in a cuff
                 rr = [min(r, cap[j] - 0.006) for j, r in enumerate(rr)] if k == 5 else [min(r, cap[j] + 0.004) for j, r in enumerate(rr)]
             rows.append([bm.verts.new((cx + rr[j] * d.x, cy + rr[j] * d.y, z)) for j, d in enumerate(dirs)])
