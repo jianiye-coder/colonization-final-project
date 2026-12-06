@@ -32,7 +32,8 @@ export const ROWE_COMES_AT = 30 // seconds into the afternoon: if you haven't go
 
 export const LYLE_INTRO = {
   title: 'You are Edward Lyle',
-  credit: 'Nanking Road looking west, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
+  img: '/images/portrait-lyle.jpg', // his portrait from #/select (Jenny: the person, not the street)
+  credit: 'Portrait of Edward Lyle (illustration). He is invented.',
   body: [
     { text: 'You are a junior partner in Lyle, Gresham & Co., a British house that sells Manchester cotton piece goods to Chinese dealers. You came out from Manchester in 1912. The firm is invented, and so are you.', tag: 'fiction' as const },
     { text: 'As a British subject you can be tried only by a British court, even here. As a foreign ratepayer you have a vote for the Shanghai Municipal Council, which governs the Settlement. Most of the Settlement’s people are Chinese, and they have no vote at all.', tag: 'fact' as const },

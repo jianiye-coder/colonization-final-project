@@ -47,7 +47,6 @@ const CHOICES: Record<'zhou' | 'bhag' | 'lyle', Choice> = {
   },
   lyle: {
     verb: 'That evening, you',
-    note: 'You could put your own words in front of readers. What the others did was written up by someone else.',
     options: [
       { id: 'paper', label: 'wrote to the Settlement Times', had: 'written to the Settlement Times', result: 'So the foreign paper prints your letter, signed A Ratepayer, with the editor’s note underneath.' },
       { id: 'council', label: 'wrote to the Council', had: 'written to the Council', result: 'So a copy of your letter, asking for an inquiry, is attached to the police file, where it can still be found.' },

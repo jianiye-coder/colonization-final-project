@@ -57,8 +57,8 @@ const SCREENS: Screen[] = [
   {
     kicker: `30 May 1925 · morning · ${yearsAgo()} years ago`,
     title: 'You are Zhou Desheng',
-    img: '/images/intro-west.jpg',
-    credit: 'Nanking Road looking west, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
+    img: '/images/portrait-zhou.jpg', // the chosen life's own portrait (as on #/select), not the street
+    credit: 'Portrait of Zhou Desheng (illustration). He is invented.',
     body: [
       { text: 'You pull a rickshaw on Nanking Road. You came from northern Jiangsu six years ago. The rickshaw isn’t yours: you rent it by the day, and the rent is due tonight whether the fares come or not.', tag: 'fiction' },
       { text: 'Your licence plate was issued by the Municipal Council. You cannot vote for it. If a constable charges you, you will stand before the Mixed Court.', tag: 'fact' },
@@ -71,14 +71,14 @@ const SCREENS: Screen[] = [
  * 'character' is the chosen life just before the street. who: the character screen for
  * another life (Lyle, Bhag Singh); the history screens are the same for everyone. */
 export default function Intro({ onDone, who, part = 'all', doneLabel }: {
-  onDone: () => void; who?: { title: string; credit: string; body: Screen['body'] }
+  onDone: () => void; who?: { title: string; credit: string; img?: string; body: Screen['body'] }
   part?: 'all' | 'history' | 'character'; doneLabel?: string
 }) {
   const [i, setI] = useState(0)
   const charScreen = SCREENS[SCREENS.length - 1]
   const list = part === 'history' ? SCREENS.slice(0, -1) : part === 'character' ? [charScreen] : SCREENS
   const isChar = list[i] === charScreen
-  const s = who && isChar ? { ...charScreen, title: who.title, credit: who.credit, body: who.body } : list[i]
+  const s = who && isChar ? { ...charScreen, title: who.title, credit: who.credit, img: who.img ?? charScreen.img, body: who.body } : list[i]
   const end = i === list.length - 1
   const next = () => (end ? onDone() : setI(i + 1))
   useEffect(() => {
@@ -94,7 +94,7 @@ export default function Intro({ onDone, who, part = 'all', doneLabel }: {
   })
   return (
     <div className={`intro${part === 'history' ? ' intro--page' : ''}`} key={i}>
-      <div className="intro__img" style={{ backgroundImage: `url(${s.img})` }} />
+      <div className={`intro__img${isChar ? ' intro__img--portrait' : ''}`} style={{ backgroundImage: `url(${s.img})` }} />
       <div className="intro__panel">
         <p className="intro__kicker">{s.kicker}</p>
         <h1>{s.title}</h1>
