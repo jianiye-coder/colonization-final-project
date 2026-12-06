@@ -21,7 +21,9 @@ export default function WuHandbill() {
     cols.forEach((col, i) => {
       const chars = [...col.replace(/　/g, ' ')]
       const first = i === 0
-      const size = first ? 34 : i === cols.length - 1 ? 16 : Math.min(26, Math.floor(470 / Math.max(10, chars.length)))
+      // every column inside the border (top 30, bottom 492): the longest ran past the sheet's foot at 18 px
+      const fit = Math.floor(462 / chars.length) - 2
+      const size = Math.min(first ? 34 : i === cols.length - 1 ? 16 : 26, fit, Math.floor(colW * 0.86))
       g.font = `${first ? 'bold ' : ''}${size}px "Songti TC", "Songti SC", "STSong", serif`
       g.fillStyle = first ? '#7a2a20' : '#1d1813'
       const x = 330 - colW * (i + 0.5)
