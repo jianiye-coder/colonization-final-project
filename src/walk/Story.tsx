@@ -16,6 +16,7 @@ import { MR_CHEN_OFFICE, OFFICE, OFFICE_SEAT } from './Office'
 import { WU_HANDBILL } from './WuHandbill'
 import { voiceSeconds } from './voice'
 import { rng } from '../lib/rand'
+import { POLES } from './LouzaSection'
 
 export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { kind: 'gateChoice' } | { kind: 'after' } | { kind: 'rowe' }
 
@@ -136,7 +137,7 @@ const PALETTE = [
 ]
 
 type Fall = { at: number; u: number; side: 1 | -1; spin: number; bend: number }
-type Agent = Rig & { x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone' | 'fall' | 'down'; speed: number; walkV: number; runV?: number; tx: number; tz: number; drifted: boolean; fall?: Fall }
+type Agent = Rig & { m: string; x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone' | 'fall' | 'down'; speed: number; walkV: number; runV?: number; tx: number; tz: number; drifted: boolean; fall?: Fall }
 
 /** How many fall at the gate: about four were killed there on the spot (police report, NCH, 東方雜誌). */
 const FALLEN_N = 4
@@ -213,6 +214,35 @@ function cushionLift() {
  * station front, past the east pier (GATEPOST) where Chen Liang sits, on a lane clear of the fallen (bodies: points
  * along each body). The first lane, from near to far, that keeps 0.55 m from all of them; the farthest if none does.
  */
+/** The telegraph poles are solid: a walked path (the sergeant's escort) bends round any it would pass through, and a
+ * walker inside one's radius is pushed back out of it (Jenny: the sergeant walked straight through a pole). */
+const POLE_CLEAR = 0.5 // m from a pole's centre to a walker's
+function aroundPoles(pts: { x: number; z: number }[]) {
+  const out = [pts[0]]
+  for (let k = 1; k < pts.length; k++) {
+    const a = out[out.length - 1], b = pts[k]
+    const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz
+    let hit: [number, number] | null = null, hu = 2
+    for (const [px, pz] of POLES) {
+      const u = L2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / L2)) : 0
+      if (u > 0.02 && u < 0.98 && Math.hypot(a.x + dx * u - px, a.z + dz * u - pz) < POLE_CLEAR && u < hu) { hit = [px, pz]; hu = u }
+    }
+    if (hit) { // a waypoint beside the pole, on the side the segment already passes
+      const L = Math.sqrt(L2), nx = -dz / L, nz = dx / L
+      const side = (a.x + dx * hu - hit[0]) * nx + (a.z + dz * hu - hit[1]) * nz >= 0 ? 1 : -1
+      out.push({ x: hit[0] + nx * side * (POLE_CLEAR + 0.15), z: hit[1] + nz * side * (POLE_CLEAR + 0.15) })
+    }
+    out.push(b)
+  }
+  return out
+}
+function pushOffPoles(p: { x: number; z: number }) {
+  for (const [px, pz] of POLES) {
+    const d = Math.hypot(p.x - px, p.z - pz)
+    if (d < POLE_CLEAR && d > 1e-6) { p.x = px + ((p.x - px) / d) * POLE_CLEAR; p.z = pz + ((p.z - pz) / d) * POLE_CLEAR }
+  }
+}
+
 function walkOut(x0: number, z0: number, bodies: { x: number; z: number }[]) {
   const clear = (a: { x: number; z: number }, b: { x: number; z: number }) => {
     let worst = Infinity
@@ -300,7 +330,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       const pal = R.pick(PALETTE)
       const r = makeRig(by[m], [pal[0], pal[1]], pal.join())
       const walks = (() => { try { return JSON.parse(String(r.data.walks ?? '{}')) as Record<string, { v?: number }> } catch { return {} } })()
-      const a: Agent = { ...r, x, z, yaw: 0, mode: 'stand', speed: 0, walkV: Number(r.data.walk_speed) || 1.1, runV: r.actions.Run ? walks.Run?.v || 3.2 : undefined, tx: x, tz: z, drifted: false }
+      const a: Agent = { ...r, m, x, z, yaw: 0, mode: 'stand', speed: 0, walkV: Number(r.data.walk_speed) || 1.1, runV: r.actions.Run ? walks.Run?.v || 3.2 : undefined, tx: x, tz: z, drifted: false }
       play(a, R.next() < 0.3 ? 'IdleB' : 'Idle', 0, 0.9 + R.next() * 0.2, true)
       agents.push(a)
     }
@@ -458,7 +488,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       if (esc) { // "He walks you through the gate himself": he leads a pace ahead along ESCORT, you follow (lockMove holds the keys).
         // After the firing (esc.out) he walks you out again: through the line and along the station front past the east pier,
         // where Chen Liang sits with Mr. Chen, and you keep them in view as you pass (Jenny: "Edward can't see Chen Liang")
-        if (!f.escPts) f.escPts = esc.out ? walkOut(fp.pos.x, fp.pos.z, sim.bodies) : [{ x: fp.pos.x, z: fp.pos.z }, ...ESCORT]
+        if (!f.escPts) f.escPts = aroundPoles(esc.out ? walkOut(fp.pos.x, fp.pos.z, sim.bodies) : [{ x: fp.pos.x, z: fp.pos.z }, ...ESCORT])
         const pts = f.escPts
         let total = 0
         for (let k = 1; k < pts.length; k++) total += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
@@ -485,7 +515,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         fp.pitch += (pt - fp.pitch) * Math.min(1, dt * 2)
         const rp = sim.rowe.root.position, dx = ahead.x - rp.x, dz = ahead.z - rp.z
         const gapTo = Math.hypot(dx, dz), stepped = Math.min(gapTo, 2.2 * dt) // from where he stood, he walks onto the path (no jump)
-        if (gapTo > 1e-6) { rp.x += (dx / gapTo) * stepped; rp.z += (dz / gapTo) * stepped }
+        if (gapTo > 1e-6) { rp.x += (dx / gapTo) * stepped; rp.z += (dz / gapTo) * stepped; pushOffPoles(rp) }
         rp.y = 0.12
         want = stepped > 1e-4 ? Math.atan2(dx, dz) : sim.rowe.root.rotation.y
         if (stepped / Math.max(dt, 1e-3) > 0.3) play(sim.rowe, 'Walk', 0.25, 1.15 / (Number(sim.rowe.data.walk_speed) || 1.1))
@@ -600,9 +630,14 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
           .sort((a, b) => Math.hypot(a.x - GATE.x, a.z - GATE.z) - Math.hypot(b.x - GATE.x, b.z - GATE.z))
         const R3 = rng(5301925)
         const placed: { x: number; z: number }[] = []
+        // men and women both (the front was all women once, by chance): one woman at most, the rest men. The thirteen
+        // named dead were men; the wounded were not all
+        let women = 0, men = 0
         for (const a of front) {
           if (placed.length >= FALLEN_N * BODY_AT.length) break
           if (Math.hypot(a.x - fp.pos.x, a.z - fp.pos.z) < 1.0) continue // not on top of you
+          const woman = a.m.startsWith('woman')
+          if (woman ? women >= 1 : men >= FALLEN_N - 1) continue
           // which way they go down: not into the line, not across the kerb, not onto another body or you; else away from the east pier
           const score = (side: 1 | -1) => {
             let worst = 0
@@ -617,6 +652,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
           if (s1 === -Infinity && s2 === -Infinity) continue // no room to fall here: the next one along
           const side: 1 | -1 = s1 >= s2 ? 1 : -1
           for (const d of BODY_AT) { const [x, z] = headAt(a, side, d); placed.push({ x, z }) }
+          if (woman) women++; else men++
           a.fall = { at: 0.08 + (placed.length / BODY_AT.length - 1) * 0.42 + R3.range(0, 0.3), u: 0, side, spin: R3.range(1.2, 1.4), bend: Math.round(R3.range(0.05, 0.2) * 20) / 20 }
         }
         for (const a of sim.agents) if (!a.fall) { a.mode = 'run'; a.speed = (a.runV ?? a.walkV * 1.45) * (1 + Math.random() * 0.12) } // the crowd breaks and runs past you (a captured Run if the model has one; else a hurried walk)
