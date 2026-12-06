@@ -179,7 +179,7 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 
 /* ending: three records (#/record) */
 .rec__title { font-size: clamp(2.2rem, 4vw, 3.4rem); }
-.rec__lead { max-width: 46rem; margin: 1rem 0 1.6rem; }
+.rec__lead { margin: 1rem 0 1.6rem; }
 .rec__acts, .rec__follow { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .rec__acts { margin-bottom: 1.2rem; }
 .rec__acts + .rec__note { margin-top: -0.6rem; }
@@ -222,24 +222,24 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .rec__gl { display: block; font: italic 0.82rem/1.45 var(--body); color: var(--ink-2); margin-bottom: 0.85rem !important; }
 .rec__strip .rec__gl { margin: 0.15rem 0 0 !important; }
 
-.rec__lead2 { max-width: 46rem; margin: -0.6rem 0 1.4rem; color: var(--ink-2); font-size: 1.05rem; line-height: 1.6; }
+.rec__lead2 { margin: -0.6rem 0 1.4rem; color: var(--ink-2); font-size: 1.05rem; line-height: 1.6; }
 .rec__m { background: none; color: inherit; transition: background 0.2s; } /* plain until you follow someone below */
 .rec__m.is-on { background: #ecc96f; border-bottom-color: var(--ink); box-shadow: 0 0 0 2px #ecc96f; }
 .rec__disclaim { font: italic 0.82rem var(--body); color: var(--ink-3); margin: 1rem 0 0; }
-.rec__own { max-width: 46rem; margin: 0 0 2rem; padding-left: 1rem; border-left: 3px solid var(--rust); color: var(--ink-2); font-size: 1.05rem; }
-.rec__real { margin-top: 4rem; max-width: 64rem; }
+.rec__own { margin: 0 0 2rem; padding-left: 1rem; border-left: 3px solid var(--rust); color: var(--ink-2); font-size: 1.05rem; }
+.rec__real { margin-top: 4rem; }
 .rec__real h2 { font-size: clamp(1.9rem, 3.2vw, 2.6rem); margin-bottom: 0.8rem; }
 .rec__cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); margin-top: 1.6rem; }
 .rec__card { background: var(--paper); padding: 1.1rem 1.3rem; }
 .rec__card h3 { font-size: 1.25rem; margin-bottom: 0.4rem; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .rec__card p { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .rec__src { font-size: 0.8rem !important; color: var(--ink-3); }
-.rec__last { font: italic 1.15rem/1.55 var(--body); margin: 0.6rem 0 0; max-width: 40rem; }
+.rec__last { font: italic 1.15rem/1.55 var(--body); margin: 0.6rem 0 0; }
 .rec__after { margin-top: 5rem; padding-top: 3rem; border-top: 1px solid var(--line); }
 .rec__kick { font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--rust); margin: 0 0 0.8rem; }
-.rec__cards--one { grid-template-columns: 1fr; max-width: 44rem; }
+.rec__cards--one { grid-template-columns: 1fr; }
 /* what you did, and beside it what the other choices would have left on paper */
-.rec__choice { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 2.4rem; max-width: 64rem; margin: 0.4rem 0 1.4rem; }
+.rec__choice { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 2.4rem; margin: 0.4rem 0 1.4rem; }
 .rec__did { font: 1.35rem/1.35 var(--display); margin: 0 0 0.5rem; }
 .rec__ended { font: italic 0.85rem var(--body); color: var(--ink-3); }
 .rec__result { font-size: 1.05rem; line-height: 1.6; margin: 0 0 0.6rem; }
@@ -247,7 +247,6 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .rec__else p { margin: 0 0 0.7rem; }
 .rec__h { font: 1.25rem/1.3 var(--display); margin: 1.8rem 0 0.6rem; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 /* the real records and the 1943 coda: running text, no boxes */
-.rec__reading { max-width: 46rem; }
 .rec__reading p { margin: 0 0 1rem; line-height: 1.65; }
 .rec__reading .rec__src { font-size: 0.82rem; color: var(--ink-3); }
 @media (max-width: 1000px) { .rec__choice { grid-template-columns: 1fr; gap: 1rem; } .rec__else { padding-left: 1rem; } }
@@ -294,7 +293,7 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__photo figcaption span { font: 0.68rem var(--mono); color: #8d8472; font-style: normal; }
 .walk__torecord { text-decoration: none; display: inline-block; }
 .walk__after--page { position: fixed; z-index: 50; }
-.rec__invented { max-width: 46rem; margin: -0.6rem 0 1.8rem; font-style: italic; color: var(--ink-2); }
+.rec__invented { margin: -0.6rem 0 1.8rem; font-style: italic; color: var(--ink-2); }
 .rec__deadlink { font: 0.78rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rust); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; margin-left: 0.4rem; cursor: pointer; font-style: normal; }
 @media (prefers-reduced-motion: reduce) { .walk canvas { transition: none; } .walk__deadp, .walk__after, .walk__card { animation: none; } }
 .walk__coda { font-style: italic; color: #f3ead6; }
