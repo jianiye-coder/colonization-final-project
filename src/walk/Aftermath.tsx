@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { THE_DEAD } from './dead'
-import Tag from '../ui/Tag'
 
 /** This session has already been through the photograph and the names of the dead (sessionStorage: a new visit,
  * or the next student at the same computer, starts again with them). */
@@ -38,12 +37,10 @@ export default function Aftermath({ onClose }: { onClose?: () => void }) {
       )}
       {(step === 1 || !THE_DEAD.photo) && (
         <section className="walk__dead">
-          {/* the break between the game and the record (Jenny: say, in form and in content, that this is the real event):
-              the street was dark and narrated; this is a sheet of paper, sourced, in the plain voice of a register */}
-          <p className="walk__break">The day you have just played is invented: its people, what they said, what you chose. <b>What follows is not.</b></p>
+          {/* the record after the game: sourced, in the plain voice of a register */}
           <article className="walk__sheet">
             <header className="walk__sheethead">
-              <p className="walk__sheetk">Historical record <Tag kind="fact" /></p>
+              <p className="walk__sheetk">Historical record</p>
               <h2>What happened at the Louza gate</h2>
               <p className="walk__sheetwhen">Saturday, 30 May 1925 · Nanking Road, Shanghai International Settlement</p>
             </header>
