@@ -127,7 +127,7 @@ export const AFTERNOON_CUES: Cue[] = [
   { at: 2, who: '', text: 'The pavement outside the station is packed. Somewhere ahead, a voice you know.' },
   { at: 7, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
   { at: 14, who: 'Chen Liang', text: 'They have taken our classmates into that station. We are here to ask for them back.', talk: true },
-  { at: 21, who: '', text: 'The crowd takes up the shout: “Down with imperialism! Take back the Settlement!”', sfx: 'chant' },
+  { at: 21, who: '', text: 'The crowd takes up the shout, “打倒帝國主義！收回租界！”, which means “Down with imperialism! Take back the Settlement!”', sfx: 'chant' },
   { at: 27, who: '', text: 'Chen Liang steps down and pushes toward the gate. The crowd moves with him, and you with it.' },
 ]
 export const GATE_CUES: Cue[] = [
