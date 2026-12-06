@@ -249,14 +249,21 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
     cloth(P, "binding", shade(top, 0.6), 1, noise=0.03, size=32)
     cloth(P, "bottom", bottom, 2, noise=0.05)
     sleeve = 0.55 if skirt_hem else 0.95
-    j = L.jacket(P, "top", hem=-0.1 if skirt_hem else -0.16, sleeve=sleeve, puff=0.014, flare=0.03, hem_curve=0.05)
+    if skirt_hem:
+        j = L.jacket(P, "top", hem=-0.1, sleeve=sleeve, puff=0.014, flare=0.03, hem_curve=0.05)
+    else:
+        # 袄 over trousers: cut from the body, a jacket that reaches the thighs wraps each leg and dips into the crotch
+        # (Jenny: "这个人的裤子不对", the hem read as a leotard). So, as the men's jackets: the body part stops at the
+        # hips and a lofted hem hangs straight across both legs to the upper thigh
+        j = L.jacket(P, "top", hem=-0.04, sleeve=sleeve, puff=0.02, flare=0.03)
+        L.skirt(P, "top", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.2, flare_front=0.03, flare_side=0.02, thigh_follow=0.55, name="JacketHem", rows=5, measure=False)
     L.dajin(P, j, "binding", 1)
     if skirt_hem:
         L.skirt(P, "bottom", slot=2, top=0.0, hem_z=skirt_hem, flare_front=0.06, flare_side=0.04, thigh_follow=0.5, panels=8, leg_pad=0.022)
         cloth(P, "stocking", "#3a3634", 0, noise=0.04, size=64)
         L.trousers(P, "stocking", slot=0, hem=0.02, puff=0.003, ankle_tight=0.0, name="Stockings", top_z=P.knee_z + 0.06)
     else:
-        L.trousers(P, "bottom", hem=0.06, puff=0.024)
+        L.trousers(P, "bottom", hem=0.05, puff=0.034, ankle_tight=0.0, waist=-0.02)  # looser straight legs, not leggings (0.05 went lumpy at the knee)
     if hair == "bob":  # solid shells now: MakeHuman's bob02 cards read as strips with gaps in the street
         L.hair_bob(P, "#141110", "hair")
     else:
