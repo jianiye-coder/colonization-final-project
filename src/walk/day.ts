@@ -157,7 +157,7 @@ export const AFTER: Record<string, Beat> = {
   },
   carry: {
     lines: [
-      { who: '', text: 'You get him into the seat where his bundle was this morning, and you pull.', tag: 'fiction' },
+      { who: '', text: 'He gets up, holding his shoulder, and climbs into the seat where his bundle was this morning. You pull.', tag: 'fiction' },
       { who: '', text: 'Someone shouts at you in English. You do not stop.', tag: 'fiction' },
     ],
     end: true,

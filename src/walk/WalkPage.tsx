@@ -277,10 +277,11 @@ export default function WalkPage() {
       return
     }
     if (beatId === 'after.ask') story.act = next as GateAct
-    if (beatId === 'after.ask' && next === 'carry') { // "You get him into the seat … and you pull": under a quick fade, he is in it and you are running
+    if (beatId === 'after.ask' && next === 'carry') { // under a quick fade you are between your shafts in the road by the pier; he gets up and
+      // climbs in behind you, in view (Story turns you to watch him, as in the morning), and once he is in the seat you run
       fadeThen(650, () => {
-        fp.pos.set(GATEPOST.x + 1.5, 0, GATEPOST.z + 1.6); fp.yaw = -Math.PI / 2; fp.pitch = -0.03 // in the road beside the pier, facing east
-        chen.state = 'ride'; story.escape = true; setEscape(true)
+        fp.pos.set(GATEPOST.x + 1.9, 0, GATEPOST.z + 3.2); fp.yaw = -Math.PI / 2; fp.pitch = -0.03 // south-east of the pier, clear of the pole, facing east
+        chen.state = 'board'; story.escape = true
       })
     }
     setBeatId(group + next); setLine(0)
@@ -306,6 +307,19 @@ export default function WalkPage() {
     }, 200)
     return () => clearInterval(id)
   }, [cue])
+  // carrying Chen Liang away: the run starts once he is in the seat, and its lines go on by themselves while you run (you
+  // ran to the end of the street before; "Someone shouts" waited for a key), then the street greys out
+  useEffect(() => {
+    if (beatId !== 'after.carry' || escape) return
+    const id = setInterval(() => { if (story.escape && chen.state === 'ride') setEscape(true) }, 100)
+    return () => clearInterval(id)
+  }, [beatId, escape])
+  useEffect(() => {
+    if (beatId !== 'after.carry' || !escape || !beat) return
+    const l = beat.lines[line]
+    const id = setTimeout(() => advance(), line === 0 ? 1800 : Math.max(2400, voiceSeconds(l.who, l.text) * 1000 + 800))
+    return () => clearTimeout(id)
+  }, [beatId, escape, line, beat, advance])
   // (the gate choice used to count down and choose 'stay' for you at 0: a timeout never chooses for the player)
   useEffect(() => { // card: continue with a key
     if (!card) return
