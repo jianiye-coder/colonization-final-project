@@ -631,7 +631,9 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         // where the body will be: the runners go round it, and so do you
         for (const d of [0.25, 0.75, 1.25]) { const [x, z] = headAt(a, a.fall.side, d); sim.bodies.push({ x, z }); crowd.circles.push({ x, z, r: 0.28 }) }
       }
-      if (f.volley && chen.state !== 'down' && !story.escape && t > 6) { chen.state = 'down'; chen.pos.set(GATEPOST.x, 0.12, GATEPOST.z) } // found when the crowd has run past
+      // hit, he stumbles from where he stood to the gatepost and sits on its plinth (ChenActor walks him there); he was set
+      // down on it in one frame before, and seemed to jump across
+      if (f.volley && chen.state !== 'down' && chen.state !== 'hurt' && !story.escape && t > 2.4) chen.state = 'hurt'
       if (!f.after && t > 14) { f.after = true; murmur(0.15, 4); ev.current({ kind: 'after' }) }
     }
 

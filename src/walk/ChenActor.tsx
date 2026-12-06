@@ -3,7 +3,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { AnimationClip, AnimationMixer, Bone, BoxGeometry, LoopRepeat, Mesh, MeshStandardMaterial, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three'
 import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp, groundY } from './scene'
-import { GATE, SPEAK, story } from './day'
+import { GATE, GATEPOST, SPEAK, story } from './day'
+
+const HURT_SPEED = 0.6 // m/s: hit, he goes slowly (the Walk clip slowed to match, so the feet don't slide)
 import { LEAFLETER } from './lyle'
 import { PEOPLE_V } from './PopulationCast'
 
@@ -155,9 +157,14 @@ export default function ChenActor() {
       const to = tmp.d.set(GATE.x + 2.2 - chen.pos.x, 0, GATE.z + 1.3 - chen.pos.z) // to the east end of the line
       if (to.length() > 0.2) { wantYaw = Math.atan2(to.x, to.z); play('Walk'); chen.pos.addScaledVector(to.normalize(), WALK_SPEED * dt) }
       else { wantYaw = Math.PI; play('Idle') }
+    } else if (chen.state === 'hurt') { // hit: a slow, stumbling walk to the gatepost, then down onto its plinth
+      const to = tmp.d.set(GATEPOST.x - chen.pos.x, 0, GATEPOST.z - chen.pos.z)
+      chen.pos.y = 0.12
+      if (to.length() > 0.08) { wantYaw = Math.atan2(to.x, to.z); play('Walk', 0.3); chen.pos.addScaledVector(to.normalize(), Math.min(to.length(), HURT_SPEED * dt)) }
+      else chen.state = 'down'
     } else if (chen.state === 'down') { // on the plinth of the gatepost, facing the road
-      wantYaw = chen.yaw = 0.7
-      chen.pos.y = 0.37 // the Sit clip puts his hips 0.26 m above his root (measured); the plinth's top is at 0.54, so this sits him on it (at 0.12 he was sunk in it to the waist)
+      wantYaw = 0.7
+      chen.pos.y += (0.37 - chen.pos.y) * Math.min(1, dt * 3) // eased up as he sits, not popped. The Sit clip puts his hips 0.26 m above his root (measured); the plinth's top is at 0.54, so this sits him on it (at 0.12 he was sunk in it to the waist)
       play('Sit', 0.6)
     } else if (chen.state === 'pace') {
       const to = tmp.d.subVectors(target.current, chen.pos)
@@ -173,6 +180,7 @@ export default function ChenActor() {
       play(chen.talking ? 'Talk' : 'Idle')
     }
     if (chen.state === 'ride') chen.yaw = wantYaw
+    if (rig.actions.Walk) rig.actions.Walk.timeScale = chen.state === 'hurt' ? HURT_SPEED / WALK_SPEED : 1
     const dy = Math.atan2(Math.sin(wantYaw - chen.yaw), Math.cos(wantYaw - chen.yaw))
     chen.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 1.2 * dt) // slow body turn; the head leads (review B4)
     if (root.current) {
