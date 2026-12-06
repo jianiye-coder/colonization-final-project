@@ -384,6 +384,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   const wuNod = useRef(0) // seconds since Mr. Wu began to nod at the handbill
   const fired = useRef({ chantAt: -99, roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), d: new Vector3(), e: new Vector3(), p: new Vector3(), s: new Vector3(1, 1, 1), m: new Matrix4(), q: new Quaternion() }), [])
+  const mcBend = useRef({ w: 0, arms: null as null | Record<string, Object3D | undefined> }) // Mr. Chen stooping over his brother (Lyle's afternoon)
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
@@ -695,16 +696,20 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     mc.root.visible = lyle && (st === 'stroll' || st === 'office' || st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
     if (mc.root.visible) {
       const p = mc.root.position
-      let want = mc.root.rotation.y, moving = 0
+      let want = mc.root.rotation.y, moving = 0, bend = 0
       if (st === 'office') { // noon: standing by your desk, facing you
         p.set(MR_CHEN_OFFICE.x, OFFICE.floor, MR_CHEN_OFFICE.z)
         want = Math.atan2(OFFICE_SEAT.x - p.x, OFFICE_SEAT.z - p.z)
       } else if (st === 'stroll') {
         p.set(MR_CHEN_DOOR.x, 0.12, MR_CHEN_DOOR.z)
         want = Math.atan2(fp.pos.x - p.x, fp.pos.z - p.z)
-      } else if ((st === 'volley' && t > 6) || st === 'after') {
-        p.set(GATEPOST.x + 0.8, 0.12, GATEPOST.z - 0.15) // beside him along the station front, turned to him (not between him and the road)
-        want = Math.atan2(GATEPOST.x - p.x, GATEPOST.z - p.z)
+      } else if ((st === 'volley' && t > 2.6) || st === 'after') {
+        // he goes to his brother: walks to his side along the station front (not between him and the road), and once his
+        // brother is down on the plinth, stoops over him with a hand on his shoulder (below). He was set there in one frame before
+        const tx = GATEPOST.x + 0.8, tz = GATEPOST.z - 0.15, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz)
+        if (d > 0.08) { const v = Math.min(1.6, 0.5 + d * 1.5), s = Math.min(d, v * dt); p.x += (dx / d) * s; p.z += (dz / d) * s; moving = v; want = Math.atan2(dx, dz) }
+        else { want = Math.atan2(chen.pos.x - p.x, chen.pos.z - p.z); bend = chen.state === 'down' ? 1 : 0 }
+        p.y = 0.12
       } else if (!story.lyle.met) { // half a pace behind you, on your left, toward the road
         const fx = -Math.sin(fp.yaw), fz = -Math.cos(fp.yaw)
         const tx = fp.pos.x - fx * 1.1 + fz * 0.75, tz = Math.max(-8.0, Math.min(8.0, fp.pos.z - fz * 1.1 - fx * 0.75))
@@ -718,6 +723,21 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       const wv = Number(mc.data.walk_speed) || 1.1
       if (moving > 0.3) play(mc, 'Walk', 0.25, Math.max(0.6, moving / wv)); else play(mc, 'Idle', 0.35, 1)
       mc.mixer.update(dt)
+      // stooping: the chest leans over him, and the near hand goes to his shoulder (over the Idle clip, eased in and out)
+      const mb = mcBend.current
+      mb.w += (bend - mb.w) * Math.min(1, dt * 2)
+      if (mb.w > 0.01) {
+        mb.arms ??= arms(mc)
+        mc.root.updateMatrixWorld(true)
+        const w = ease(mb.w), ry = mc.root.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry)
+        aimBone(mc.model.getObjectByName('spine_03') ?? undefined, tmp.d.set(fx * 0.55, 0.84, fz * 0.55).normalize(), w)
+        const sh = tmp.e.set(chen.pos.x + (p.x - chen.pos.x) * 0.2, chen.pos.y + 0.66, chen.pos.z + (p.z - chen.pos.z) * 0.2) // his shoulder, seated
+        const side = (sh.x - p.x) * Math.cos(ry) - (sh.z - p.z) * Math.sin(ry) >= 0 ? 'l' : 'r' // the arm on his side (the figure's left is +x at yaw 0)
+        for (const b of [`upperarm_${side}`, `lowerarm_${side}`]) {
+          const bone = mb.arms[b]
+          if (bone) aimBone(bone, tmp.p.subVectors(sh, bone.getWorldPosition(tmp.v)).normalize(), w)
+        }
+      }
       lod(mc, p.distanceTo(camera.position))
     }
     sim.wu.root.visible = lyle && st === 'stroll'
