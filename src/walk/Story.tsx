@@ -11,6 +11,8 @@ import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
 import { LINE_EYE, eyeScale } from './eyeHeight'
 import { LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
 import { murmur, volley } from './sound'
+import { MR_CHEN_OFFICE, OFFICE, OFFICE_SEAT } from './Office'
+import { WU_HANDBILL } from './WuHandbill'
 import { voiceSeconds } from './voice'
 import { rng } from '../lib/rand'
 
@@ -267,6 +269,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
   }, [sim])
 
+  const wuNod = useRef(0) // seconds since Mr. Wu began to nod at the handbill
   const fired = useRef({ escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), q: new Quaternion() }), [])
 
@@ -462,11 +465,14 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     // ---------- Edward Lyle's day: Mr. Chen (at the door in the morning; at your shoulder in the afternoon until the
     // sergeant stops him; with his brother at the pier afterwards), Mr. Wu at his shop, and your cane
     const mc = sim.mrChen
-    mc.root.visible = lyle && (st === 'stroll' || st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
+    mc.root.visible = lyle && (st === 'stroll' || st === 'office' || st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
     if (mc.root.visible) {
       const p = mc.root.position
       let want = mc.root.rotation.y, moving = 0
-      if (st === 'stroll') {
+      if (st === 'office') { // noon: standing by your desk, facing you
+        p.set(MR_CHEN_OFFICE.x, OFFICE.floor, MR_CHEN_OFFICE.z)
+        want = Math.atan2(OFFICE_SEAT.x - p.x, OFFICE_SEAT.z - p.z)
+      } else if (st === 'stroll') {
         p.set(MR_CHEN_DOOR.x, 0.12, MR_CHEN_DOOR.z)
         want = Math.atan2(fp.pos.x - p.x, fp.pos.z - p.z)
       } else if ((st === 'volley' && t > 6) || st === 'after') {
@@ -490,9 +496,28 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     sim.wu.root.visible = lyle && st === 'stroll'
     if (sim.wu.root.visible) {
       const d = Math.hypot(fp.pos.x - WU.x, fp.pos.z - WU.z)
-      const want = d < 5 ? Math.atan2(fp.pos.x - WU.x, fp.pos.z - WU.z) : Math.PI
+      let want = d < 5 ? Math.atan2(fp.pos.x - WU.x, fp.pos.z - WU.z) : Math.PI
+      // "(he nods at a printed sheet pasted on his shutter)": the body turns half way to the sheet, the head the rest,
+      // and he nods once
+      wuNod.current = story.wuNod ? wuNod.current + dt : 0
+      const toSheet = Math.atan2(WU_HANDBILL.x - WU.x, WU_HANDBILL.z - WU.z)
+      if (wuNod.current > 0) want += 0.5 * Math.atan2(Math.sin(toSheet - want), Math.cos(toSheet - want))
       sim.wu.root.rotation.y += Math.atan2(Math.sin(want - sim.wu.root.rotation.y), Math.cos(want - sim.wu.root.rotation.y)) * Math.min(1, dt * 2)
       sim.wu.mixer.update(dt)
+      const head = sim.wu.model.getObjectByName('head')
+      if (head && wuNod.current > 0) {
+        const w = Math.min(1, wuNod.current / 0.5)
+        sim.wu.root.updateMatrixWorld(true)
+        const hp = head.getWorldPosition(new Vector3())
+        const dir = new Vector3(WU_HANDBILL.x - hp.x, WU_HANDBILL.y - hp.y, WU_HANDBILL.z - hp.z).normalize()
+        const ry = sim.wu.root.rotation.y, fwd = new Vector3(Math.sin(ry), 0, Math.cos(ry))
+        const turn = new Quaternion().setFromUnitVectors(fwd, dir).slerp(new Quaternion(), 1 - 0.8 * w)
+        const tn = wuNod.current - 0.6 // the nod: down and back up, once
+        const nod = tn > 0 && tn < 0.7 ? Math.sin((tn / 0.7) * Math.PI) * 0.32 : 0
+        const right = new Vector3(Math.cos(ry), 0, -Math.sin(ry)).applyQuaternion(turn)
+        const qw = head.getWorldQuaternion(new Quaternion()).premultiply(turn).premultiply(new Quaternion().setFromAxisAngle(right, nod))
+        head.quaternion.copy(head.parent!.getWorldQuaternion(new Quaternion()).invert().multiply(qw))
+      }
       lod(sim.wu, d)
     }
     if (cane.current) { // held at your right side, the tip swinging a little with your stride; you see it when you look down

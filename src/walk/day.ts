@@ -37,6 +37,8 @@ export const story = {
   /** Zhou's 'carry': Chen Liang in the seat, and you pulling him away east at a run (WalkPage starts it, Story and FirstPerson follow it). */
   escape: false,
   paused: false, // Esc in the afternoon: the clock waits for you (WalkPage sets it)
+  /** Lyle's day: Mr. Wu is saying "(he nods at a printed sheet pasted on his shutter)" (WalkPage sets it; Story.tsx turns him to it). */
+  wuNod: false,
 }
 
 export const CHECKPOINT = { x: 24, z: -1.6 } // the Sikh constable at the Chekiang Road corner (compressed)

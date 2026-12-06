@@ -9,6 +9,9 @@ import Population from './Population'
 import { InkEdges } from './PopulationInk'
 import { PEOPLE_STYLE } from './PopulationCast'
 import LouzaSection, { LOUZA_RANGE } from './LouzaSection'
+import Office, { OFFICE, OFFICE_SEAT } from './Office'
+import WuHandbill from './WuHandbill'
+import ChargeRoom, { CHARGE, CHARGE_STAND } from './ChargeRoom'
 import Atmosphere, { AtmosphereGrade } from './Atmosphere'
 import TramCar from './TramCar'
 import TramTracks from './TramTracks'
@@ -141,7 +144,11 @@ export default function WalkPage() {
   useEffect(() => { if (guide === 'done') localStorage.setItem(GUIDE_KEY, '1') }, [guide])
 
   const cur = beat?.lines[line]
+  const bhagEvening = AS === 'bhag' && (beatId === 'bhag.statement' || !!beatId?.startsWith('signed.')) // the charge room
+  const lyleEvening = AS === 'lyle' && (beatId === 'lyle.letter' || !!beatId?.startsWith('wrote.')) // the office by lamplight
   useEffect(() => { chen.talking = !!cur?.talk; shownAt.current = performance.now() }, [cur])
+  // Mr. Wu turns to the handbill on his shutter while he says so, and while you look at it
+  useEffect(() => { story.wuNod = beatId === 'lyle.wu' && !!cur && (cur.text.includes('nods at a printed sheet') || cur.text.startsWith('The sheet is in Chinese')) }, [beatId, cur])
   // the hire: as the narration says, he hurries to your rickshaw at the kerb and sits in it
   useEffect(() => { if (beatId === 'hire' && line === 1 && chen.state === 'talk') chen.state = 'board' }, [beatId, line])
   useEffect(() => { if (cur) speak(cur.who, cur.text); else if (beatId === null) stopVoice() }, [cur, beatId])
@@ -167,7 +174,7 @@ export default function WalkPage() {
     unlockAudio(); relock()
     setCard(false)
     if (AS === 'bhag') { fp.pos.set(-17.2, 0, -8.0); fp.yaw = Math.PI; fp.pitch = -0.04 } // in the line across the gateway, facing the street
-    else if (AS === 'lyle') { fp.pos.set(3.5, 0.12, -7.4); fp.yaw = Math.PI / 2; fp.pitch = -0.02 } // on the north pavement east of the crowd, Mr. Chen beside you
+    else if (AS === 'lyle') { fp.pos.set(3.5, 0.12, -7.4); fp.yaw = Math.PI / 2; fp.pitch = -0.02; fp.eye = 1.70 } // (down from the office) // on the north pavement east of the crowd, Mr. Chen beside you
     else { fp.pos.set(-1.5, 0, -2.2); fp.yaw = Math.PI / 2; fp.pitch = 0 } // in the road, facing west toward the station
     chen.state = 'speak'; go('afternoon')
   }, [go, relock])
@@ -208,16 +215,29 @@ export default function WalkPage() {
     else if (beatId === 'bhag.search' || beatId === 'bhag.wave' || beatId === 'bhag.name') {
       story.bhag.noon = beatId.slice(5) as BhagNoon
       fadeThen(900, () => { chen.state = 'gone'; setCard(true) })
-    } else if (beatId === 'bhag.after') fadeThen(1400, () => { setBeatId('bhag.statement'); setLine(0) }, 'Evening.')
+    } else if (beatId === 'bhag.after') fadeThen(1400, () => {
+      // the charge room at Louza, at the desk across from Sergeant Rowe (a set of its own; the eye height carries its floor)
+      fp.pos.set(CHARGE_STAND.x, 0.12, CHARGE_STAND.z); fp.yaw = 0; fp.pitch = -0.12; fp.eye = CHARGE.floor - 0.12 + CHARGE_STAND.eye
+      setBeatId('bhag.statement'); setLine(0)
+    }, 'Evening.')
     else if (beatId.startsWith('signed.')) fadeThen(1200, toPhoto) // from the charge room straight to the photograph (no grey street in between)
-    else if (beatId === 'lyle.wu') fadeThen(1300, () => { chen.state = 'gone'; go('office'); setBeatId('lyle.noon'); setLine(0) }, 'Noon.')
+    else if (beatId === 'lyle.wu') fadeThen(1300, () => {
+      chen.state = 'gone'
+      // at your desk on the second floor, facing the open window (the eye height carries the floor: FirstPerson keeps your feet on the street)
+      fp.pos.set(OFFICE_SEAT.x, 0.12, OFFICE_SEAT.z); fp.yaw = 0; fp.pitch = -0.1; fp.eye = OFFICE.floor - 0.12 + OFFICE_SEAT.eye
+      go('office'); setBeatId('lyle.noon'); setLine(0)
+    }, 'Noon.')
     else if (beatId === 'lyle.translate' || beatId === 'lyle.keep' || beatId === 'lyle.police') {
       story.lyle.noon = beatId.slice(5) as LyleNoon
       fadeThen(900, () => setCard(true))
     } else if (beatId === 'lyle.boy' || beatId === 'lyle.speak' || beatId === 'lyle.inside') {
       story.lyle.ask = beatId.slice(5) as LyleAsk
       fadeThen(700, () => { fp.pos.set(BEHIND_LINE.x, 0, BEHIND_LINE.z); fp.yaw = Math.PI; fp.pitch = -0.02; story.lyle.behind = true; relock() })
-    } else if (beatId === 'lyle.after') fadeThen(1400, () => { setBeatId('lyle.letter'); setLine(0) }, 'Evening.')
+    } else if (beatId === 'lyle.after') fadeThen(1400, () => {
+      // back at your desk in the evening, the letter before you (the office again, by lamplight)
+      fp.pos.set(OFFICE_SEAT.x, 0.12, OFFICE_SEAT.z); fp.yaw = 0; fp.pitch = -0.22; fp.eye = OFFICE.floor - 0.12 + OFFICE_SEAT.eye
+      setBeatId('lyle.letter'); setLine(0)
+    }, 'Evening.')
     else if (beatId.startsWith('wrote.')) fadeThen(1200, toPhoto)
     else if (beatId.startsWith('noon.')) {
       story.noon = beatId.slice(5) as Noon
@@ -308,6 +328,9 @@ export default function WalkPage() {
         <Suspense fallback={null}>
           <World exclude={LOUZA_RANGE} />
           <LouzaSection />
+          {AS === 'lyle' && <Office on={stage === 'office' || lyleEvening} evening={lyleEvening} />}
+          {AS === 'lyle' && <WuHandbill />}
+          {AS === 'bhag' && <ChargeRoom on={bhagEvening} />}
           <TramTracks />
           <TramCar />
           <ChenActor />
@@ -399,8 +422,8 @@ export default function WalkPage() {
 
       {near && !held && <div className="walk__prompt"><kbd>E</kbd> {AS === 'lyle' ? 'Speak to Mr. Wu' : 'Speak to him'}</div>}
 
-      {(beatId === 'bhag.statement' || beatId?.startsWith('signed.')) && (
-        <div className="walk__evening" aria-hidden>
+      {bhagEvening && (
+        <div className="walk__evening walk__office" aria-hidden>
           {(beatId !== 'bhag.statement' || line >= 2) && (
             <div className="walk__paper">
               <p>{STATEMENT_TEXT}</p>
@@ -419,8 +442,8 @@ export default function WalkPage() {
           )}
         </div>
       )}
-      {(beatId === 'lyle.letter' || beatId?.startsWith('wrote.')) && (
-        <div className="walk__evening" aria-hidden>
+      {lyleEvening && (
+        <div className="walk__evening walk__office" aria-hidden>
           {(beatId !== 'lyle.letter' || line >= 1) && (
             <div className="walk__paper walk__letter">
               {beatId === 'wrote.cable' ? <p className="walk__cable">{CABLE_TEXT}</p> : <>

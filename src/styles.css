@@ -344,7 +344,7 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__sigline { margin: 1.6rem 0 0 !important; text-align: right; font-size: 0.9rem; }
 .walk__gurmukhi { font: 1.35rem 'Mukta Mahee', 'Gurmukhi MN', 'Raavi', serif; margin-right: 0.6rem; }
 /* Edward Lyle's noon (the handbill on his desk, in columns read right to left) and evening (his letter, his own words) */
-.walk__office { background: radial-gradient(ellipse at 50% 35%, #3a3024 0%, #17120d 72%); }
+.walk__office { background: none; } /* the office is drawn now (Office.tsx); only the handbill lies over it */
 .walk__handbill { display: grid; justify-items: center; gap: 1rem; width: min(40rem, 90vw); }
 .walk__hbcols { display: flex; flex-direction: row-reverse; gap: 0.8rem; height: min(27rem, 56vh); padding: 1.3rem 1.4rem; background: #e9e0c8; color: #1c1712; box-shadow: 0 18px 40px -16px #000; transform: rotate(0.8deg); }
 .walk__hbcols p { margin: 0; writing-mode: vertical-rl; font: 0.95rem/1.45 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; letter-spacing: 0.08em; }
