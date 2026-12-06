@@ -34,7 +34,6 @@ const AS = params.get('as') === 'bhag' ? 'bhag' : params.get('as') === 'lyle' ? 
 story.as = AS
 const WHO = AS === 'bhag' ? { name: 'Bhag Singh', role: 'constable 263, Shanghai Municipal Police' } : AS === 'lyle' ? { name: 'Edward Lyle', role: 'merchant, Lyle, Gresham & Co.' } : { name: 'Zhou Desheng', role: 'rickshaw puller' }
 const CARD = AS === 'bhag' ? BHAG_AFTERNOON_CARD : AS === 'lyle' ? LYLE_AFTERNOON_CARD : AFTERNOON_CARD
-const GUIDE_KEY = 'ws-walk-guide-done'
 export const STORY_KEY = 'ws-story' // what you did, for the record page: { as, noon, act, bhag, lyle }
 
 const prefixed = (p: string, beats: Record<string, Beat>) => Object.fromEntries(Object.entries(beats).map(([k, b]) => [p + k, b]))
@@ -67,7 +66,7 @@ export default function WalkPage() {
   const [locked, setLocked] = useState(false)
   const [intro, setIntro] = useState(params.get('intro') !== '0')
   const [entered, setEntered] = useState(false) // has the pointer been locked at least once
-  const [guide, setGuide] = useState<Guide>(() => (localStorage.getItem(GUIDE_KEY) ? 'done' : 'look'))
+  const [guide, setGuide] = useState<Guide>('look') // the look / walk tips at the start of every day (Jenny: not only the first time in a browser)
   const progress = useRef({ yaw: fp.yaw, pitch: fp.pitch, look: 0, from: fp.pos.clone(), since: 0 })
   const [stage, setStage] = useState<Stage>('morning')
   const [cue, setCue] = useState<Cue | null>(null) // a timed line in the afternoon: no key needed
@@ -81,7 +80,7 @@ export default function WalkPage() {
   const inDialogue = !!beat
   const held = inDialogue || intro || card || !!black || photo || grey
   const guideRef = useRef(guide); guideRef.current = guide
-  const coachHeld = useRef(false); coachHeld.current = held || (stage !== 'morning' && stage !== 'stroll') // the coaching clock stops while you're not walking
+  const coachHeld = useRef(false); coachHeld.current = held || (stage !== 'morning' && stage !== 'stroll' && stage !== 'post') // the coaching clock stops while you're not walking
   const metWu = useRef(false)
   const go = useCallback((s: Stage) => { story.stage = s; story.t = 0; setStage(s) }, [])
   // the sun and the tram follow the time of day: low in the west-south-west from the afternoon on (the shooting was at ~15:40)
@@ -142,7 +141,6 @@ export default function WalkPage() {
     }, 250)
     return () => clearInterval(id)
   }, [])
-  useEffect(() => { if (guide === 'done') localStorage.setItem(GUIDE_KEY, '1') }, [guide])
 
   const cur = beat?.lines[line]
   const bhagEvening = AS === 'bhag' && (beatId === 'bhag.statement' || !!beatId?.startsWith('signed.')) // the charge room
@@ -440,7 +438,7 @@ export default function WalkPage() {
           </dl>
         </aside>
       )}
-      {!held && locked && (stage === 'morning' || stage === 'stroll') && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
+      {!held && locked && (stage === 'morning' || stage === 'stroll' || stage === 'post') && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
 
       {near && !held && <div className="walk__prompt"><kbd>E</kbd> {AS === 'lyle' ? 'Speak to Mr. Wu' : 'Speak to him'}</div>}
 
