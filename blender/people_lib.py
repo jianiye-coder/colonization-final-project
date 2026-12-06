@@ -727,6 +727,77 @@ def stand_collar(P, garment, tile, slot, height=0.032):
     return c
 
 
+def fitted_collar(P, garment, tile, slot, piping=None, name="GownCollar"):
+    """A gown's stand collar (立领) fitted over its own neckline: at each height the band runs outside both the
+    garment's cut edge and the neck (support functions round the neck's centre), so the toothed neckline of a
+    garment cut from the body stays inside it. From just below the neck base to the collar top, the top drawn in
+    to the neck; 3 mm cloth, rounded; a thin piping of another tile round the top edge."""
+    nb, ct = P.neck_base, P.collar_top
+    mw, gw = P.human.matrix_world, garment.matrix_world
+    neck = [mw @ v.co for v in P.human.data.vertices if P.dom[v.index] == "neck_01"]
+    cloth = [gw @ v.co for v in garment.data.vertices]
+    band0 = [p for p in neck if abs(p.z - (nb + 0.012)) < 0.01]
+    cx = sum(p.x for p in band0) / len(band0)
+    cy = (min(p.y for p in band0) + max(p.y for p in band0)) / 2
+    segs = 40
+    zs = [nb - 0.006, nb + 0.006, ct - 0.008, ct + 0.006]
+    rows_sup = []
+    for k, z in enumerate(zs):
+        nk = [p for p in neck if abs(p.z - z) < 0.008] or band0
+        dirs, sn = section_support(nk, cx, cy, segs)
+        gk = [p for p in cloth if abs(p.z - z) < 0.008 and math.hypot(p.x - cx, p.y - cy) < 0.11]
+        sg = section_support(gk, cx, cy, segs)[1] if gk else sn
+        ease = (0.006, 0.005, 0.004, 0.003)[k]                 # a little over the gown at the foot, close at the top
+        rows_sup.append([max(sn[j] + 0.006, sg[j] + 0.002) + ease for j in range(segs)])
+    for k in (2, 1, 0):  # never narrower lower down
+        rows_sup[k] = [max(rows_sup[k][j], rows_sup[k + 1][j]) for j in range(segs)]
+    rows_sup[3] = [min(rows_sup[3][j], rows_sup[2][j]) for j in range(segs)]  # the top drawn in, not flaring out
+    # the foot dips at the front, where the gown's neckline is cut lowest, and rests on the cloth there
+    zf = [zs[0] - 0.018 * max(0.0, -d.y) ** 1.5 for d in dirs]
+    near = [p for p in cloth + neck if p.z < zs[1] and p.z > zs[0] - 0.035 and math.hypot(p.x - cx, p.y - cy) < 0.13]
+    for j, d in enumerate(dirs):
+        best = rows_sup[0][j] - 0.010
+        for p in near:
+            if abs(p.z - zf[j]) < 0.008:
+                q = Vector((p.x - cx, p.y - cy, 0))
+                if q.length > 1e-6 and q.normalized().dot(d) > 0.97:
+                    best = max(best, q.dot(d) + 0.002)
+        rows_sup[0][j] = max(rows_sup[0][j] - 0.004, best + 0.004)
+    bm = bmesh.new()
+    rows = [[bm.verts.new((cx + rows_sup[k][j] * d.x, cy + rows_sup[k][j] * d.y, zf[j] if k == 0 else z)) for j, d in enumerate(dirs)] for k, z in enumerate(zs)]
+    for a_, b_ in zip(rows, rows[1:]):
+        for j in range(segs):
+            bm.faces.new((a_[j], a_[(j + 1) % segs], b_[(j + 1) % segs], b_[j]))
+    c = new_obj(name, bm)
+    sol = c.modifiers.new("S", "SOLIDIFY")
+    sol.thickness = 0.003
+    sol.offset = 1
+    sub = c.modifiers.new("Sub", "SUBSURF")
+    sub.levels = 1
+    apply_mods(c)
+    bpy.ops.object.shade_smooth()
+    weight_all(c, "neck_01")
+    foot = [v.index for v in c.data.vertices if (c.matrix_world @ v.co).z < nb + 0.002]
+    if foot and "spine_03" in P.bones:  # the foot lies on the gown: half on the chest, so the join holds when the head turns
+        c.vertex_groups["neck_01"].add(foot, 0.5, "REPLACE")
+        (c.vertex_groups.get("spine_03") or c.vertex_groups.new(name="spine_03")).add(foot, 0.5, "REPLACE")
+    P.add(c, tile, uv="cyl", slot=slot)
+    if piping:
+        bm = bmesh.new()
+        top = rows_sup[3]
+        pr = [[bm.verts.new((cx + (top[j] + 0.0035) * d.x, cy + (top[j] + 0.0035) * d.y, z)) for j, d in enumerate(dirs)] for z in (zs[3] - 0.007, zs[3] + 0.0015)]
+        for j in range(segs):
+            bm.faces.new((pr[0][j], pr[0][(j + 1) % segs], pr[1][(j + 1) % segs], pr[1][j]))
+        t = new_obj(name + "Piping", bm)
+        sol = t.modifiers.new("S", "SOLIDIFY")
+        sol.thickness = 0.0025
+        apply_mods(t)
+        bpy.ops.object.shade_smooth()
+        weight_all(t, "neck_01")
+        P.add(t, piping, uv="cyl", slot=slot)
+    return c
+
+
 def surface_ribbon(P, garment, path_pts, width, tile, slot, lift=0.003, name="Ribbon", bone=None):
     """A narrow strip laid on a garment's surface along a polyline (the 大襟 overlap edge, lapels, a tie).
     Weights are copied from the nearest garment vertex so it moves with the cloth."""

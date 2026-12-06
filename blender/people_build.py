@@ -163,7 +163,11 @@ def v_gown(name, skin, age, ident, gown, hat=None, hair=CROP, vest=None, seed=0,
     cloth(P, "gown", gown, 1, noise=0.06)
     cloth(P, "binding", shade(gown, 0.7), 1, noise=0.03, size=32)
     cloth(P, "trousers", "#2a2a2e", 2)
-    g = L.jacket(P, "gown", hem=-0.06, sleeve=1.0, puff=0.016, flare=0.03, ring=True)
+    g = L.jacket(P, "gown", hem=-0.06, sleeve=1.0, puff=0.016, flare=0.03, ring=bool(vest))
+    if not vest:  # its own fitted stand collar with a piping (the generic ring, sized to the neck above the collar, sat
+        # inside the gown's toothed neckline and the teeth showed round it: the collar read as torn). Under a waistcoat
+        # the fitted foot spread over the waistcoat's neckline, so gown_a keeps the ring
+        L.fitted_collar(P, g, "gown", 1, piping="binding")
     if not vest:  # under a waistcoat the 大襟 is hidden, and where it ran out to the armpit it read as a tear
         L.dajin(P, g, "binding", 1)
     # the panels swing the cloth clear of the legs, so the gown no longer needs the old wide rest flare (0.13 / 0.08)
