@@ -40,7 +40,7 @@ export const LYLE_ACTS: { id: 'paper' | 'council' | 'cable'; label: string; you:
 ]
 export const LYLE_MEMORY = {
   noon: { translate: 'At noon Mr. Chen read you his brother’s handbill in English, word by word. It was about the by-laws you were to vote on.', keep: 'At noon Mr. Chen gave you his brother’s handbill. You put it in a drawer without knowing what it said.', police: 'At noon you sent his brother’s handbill to the police. It named the printer.' },
-  ask: { boy: 'At the gate you asked the sergeant to let you take the boy home. He said: not now, sir.', speak: 'At the gate you told the sergeant the students were only speaking. He said you had not been there since two.', inside: 'At the gate you asked to be let through, out of the crowd. He walked you in himself.' },
+  ask: { boy: 'At the gate you asked the sergeant to let you take Mr. Chen’s brother home. He said: not now, sir.', speak: 'At the gate you told the sergeant the students were only speaking. He said you had not been there since two.', inside: 'At the gate you asked to be let through, out of the crowd. He walked you in himself.' },
 }
 
 /** What you did at noon, as you remember it (only you know; only one record does, and only one way). */

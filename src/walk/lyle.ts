@@ -23,6 +23,9 @@ export const WU = { x: -26.6, z: 8.1 } // Mr. Wu's piece-goods shop, at the Louz
 export const ROWE_GATE = { x: -13.3, z: -6.45 } // the sergeant by the east gate pier in the afternoon, on the street side of the line
 export const BEHIND_LINE = { x: -16.8, z: -9.8 } // where he puts you: inside the gateway, behind the rifles, in the gap between a Sikh and a Chinese constable
 export const ROWE_BEHIND = { x: -15.5, z: -9.5 }
+/** "He walks you through the gate himself": in front of the line, through the gap between the fourth Sikh and the
+ * first Chinese constable, to BEHIND_LINE (you start wherever you are; the sergeant walks a pace ahead). */
+export const ESCORT = [{ x: -16.8, z: -6.9 }, { x: -16.8, z: -8.7 }, { x: -16.8, z: -9.8 }]
 export const ROWE_ASK_DIST = 2.6
 export const ROWE_HEARS_AT = 18.5 // he is busy until then (and Mr. Chen has had time to translate, and to ask you to ask)
 export const ROWE_COMES_AT = 30 // seconds into the afternoon: if you haven't gone to him, he calls you over
@@ -83,7 +86,7 @@ export const LYLE_BEATS: Record<string, Beat> = {
       { who: 'Mr. Chen', text: '(reading slowly, putting it into English as he goes) “On the second of June the foreign ratepayers will vote on new by-laws. Under the printing by-law, no paper or book of ours may be printed without the Council’s licence.”', tag: 'fiction' },
       { who: 'Mr. Chen', text: '“We pay the rates and have no vote. They vote, and we obey. The blood of Gu Zhenghong is not yet dry. Compatriots, rise.”', tag: 'fiction' },
       { who: 'Mr. Chen', text: '(he stops) That is all, sir. The rest is the printer’s name.', tag: 'fiction' },
-      { who: '', text: 'He has just read sedition aloud to his employer, and you both know it. You tell him he may have the afternoon.', tag: 'fiction' },
+      { who: '', text: 'He has just read a politically dangerous leaflet aloud to you, his British employer. You both understand the risk he has taken. You give him the afternoon off.', tag: 'fiction' },
     ],
     end: true,
   },
@@ -110,7 +113,7 @@ export const LYLE_BEATS: Record<string, Beat> = {
       { who: '', text: 'Mr. Chen stops where the sergeant’s hand tells him to. You walk on. Nobody puts out a hand to you.', tag: 'fiction' },
     ],
     choices: [
-      { key: '1', label: 'Ask him to let you take the boy home: he is your clerk’s brother', next: 'boy' },
+      { key: '1', label: 'Ask him to let you take the student who was speaking home: he is Mr. Chen’s brother', next: 'boy' },
       { key: '2', label: 'Tell him the students are only speaking', next: 'speak' },
       { key: '3', label: 'Ask to be let through, out of the crowd', next: 'inside' },
     ],
@@ -164,7 +167,7 @@ export const LYLE_CUES: Cue[] = [
   { at: 8.5, who: 'Mr. Chen', text: '(beside you) That is my brother. He says: Gu Zhenghong was a worker, they shot him at the mill, and when we said his name they arrested us for it.' },
   { at: 16, who: 'Chen Liang', text: '(in Chinese, louder. The crowd answers him.)', talk: true },
   { at: 19.5, who: 'Mr. Chen', text: 'They have taken his classmates into the station, and they have come to ask for them back. (quieter) Sir, you could ask. They would listen to you.' },
-  { at: 26, who: '', text: 'The crowd takes up a shout in Chinese. You cannot understand it.' },
+  { at: 26, who: '', text: 'The crowd takes up a shout in Chinese. You cannot understand it.', sfx: 'chant' }, // 打倒帝国主义, 收回租界: heard, not translated
 ]
 export const LYLE_GATE_CUES: Cue[] = [
   { at: 1, who: '', text: 'Between the constables’ shoulders you can see the street: the student at the front of the crowd, and somewhere behind him, Mr. Chen.' },
@@ -174,7 +177,7 @@ export const LYLE_ORDER: Cue = { at: 0, who: '', text: 'Seconds later, he gives 
 
 export const LYLE_AFTER: Beat = {
   lines: [
-    { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. Between the constables’ legs you can just make out people lying where they fell.', tag: 'fiction' },
+    { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. Beyond the line of police officers, you can see people lying on the street.', tag: 'fiction' },
     { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
     { who: '', text: 'By the east pier the student who was speaking is sitting against the stone, holding his shoulder. Mr. Chen is with him.', tag: 'fiction' },
     { who: 'Sergeant Rowe', text: 'You had better go home, Mr. Lyle. Nobody will stop you.', tag: 'fiction' },
@@ -202,7 +205,7 @@ export const LYLE_LETTER = (noon: LyleNoon | null): Beat => ({
     { key: '3', label: 'Tear it up and send the cable', next: 'cable' },
   ],
 })
-const QUORUM = { who: '', text: 'On Tuesday, 2 June, the ratepayers’ special meeting failed to reach a quorum, and no vote was taken on the by-laws.', tag: 'fact' as const }
+const QUORUM = { who: '', text: 'On Tuesday, 2 June, too few ratepayers came to the special meeting to make a quorum, so no vote was taken. The printing by-law, the one the handbill was against and you were to vote on, was never passed that day.', tag: 'fact' as const }
 export const LYLE_WROTE: Record<LyleWrote, Beat> = {
   paper: {
     lines: [

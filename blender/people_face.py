@@ -209,7 +209,7 @@ def paint_skin(P, a, spec):
     red = np.array([0.80, 0.42, 0.38], np.float32)
     rgb = rgb * (1 - 0.22 * R["red"][..., None]) + red * (0.22 * R["red"][..., None]) * (rgb.mean(-1, keepdims=True) / 0.55)
     # under-eye: a little darker, cooler
-    rgb *= 1 - 0.12 * R["under"][..., None] * np.array([1.0, 1.05, 0.95], np.float32)
+    rgb *= 1 - 0.12 * spec.get("under", 1.0) * R["under"][..., None] * np.array([1.0, 1.05, 0.95], np.float32)
     # lash line and lid crease (read as lashes and depth at a distance)
     rgb *= 1 - 0.55 * R["lash"][..., None]  # the lash line (no lash cards in the crowd)
     rgb *= 1 - 0.12 * R["crease"][..., None]

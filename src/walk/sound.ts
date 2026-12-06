@@ -101,6 +101,22 @@ export function volley({ shots = 44, spread = 10, distant = false } = {}) {
   return times.map((t) => t + 0.05)
 }
 
+/** The crowd's slogan, 打倒帝国主义 / 收回租界 twice (public/audio/sfx/chant-zh.mp3: macOS Mandarin voices layered at
+ * different pitches and offsets). Not a voice line: it plays with voices off too, as the murmur and the volley do. */
+let chantBuf: Promise<AudioBuffer> | null = null
+export function chant(level = 0.85) {
+  const c = ac()
+  chantBuf ??= fetch(`${import.meta.env.BASE_URL}audio/sfx/chant-zh.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b))
+  void chantBuf.then((buf) => {
+    const src = c.createBufferSource(), g = c.createGain()
+    src.buffer = buf; g.gain.value = level
+    src.connect(g).connect(master!)
+    live.push(g)
+    src.start()
+    src.onended = () => { g.disconnect(); const i = live.indexOf(g); if (i >= 0) live.splice(i, 1) }
+  }).catch(() => { chantBuf = null })
+}
+
 /** Leaving the street: everything stops, including shots already scheduled. */
 export function stopAll() {
   if (!ctx) return

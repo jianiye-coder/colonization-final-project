@@ -9,7 +9,7 @@ import { chen, crowd, fp, groundY, parked as kerb } from './scene'
 import { AFTERNOON_CUES, CHECKPOINT, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
 import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
 import { LINE_EYE, eyeScale } from './eyeHeight'
-import { LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
+import { BEHIND_LINE, ESCORT, LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
 import { murmur, volley } from './sound'
 import { MR_CHEN_OFFICE, OFFICE, OFFICE_SEAT } from './Office'
 import { WU_HANDBILL } from './WuHandbill'
@@ -106,6 +106,23 @@ function play(r: Rig, name: string, fade = 0.3, timeScale = 1, randomStart = fal
   r.cur = name
 }
 
+/** Turn a bone (in world space) so that it points along `dir`, by weight w (0 = as animated). MPFB bones run
+ * along their local +Y. Used on top of the clips: the line raising its rifles, the sergeant's raised hand. */
+const _cur = new Vector3(), _q = new Quaternion(), _qw = new Quaternion(), _qp = new Quaternion(), _id = new Quaternion()
+function aimBone(b: Object3D | undefined, dir: Vector3, w: number) {
+  if (!b || w < 1e-3) return
+  b.getWorldQuaternion(_qw)
+  _cur.set(0, 1, 0).applyQuaternion(_qw).normalize()
+  _q.setFromUnitVectors(_cur, dir).slerp(_id, 1 - w)
+  _qw.premultiply(_q)
+  b.parent!.getWorldQuaternion(_qp).invert()
+  b.quaternion.copy(_qp.multiply(_qw))
+  b.updateMatrixWorld(true)
+}
+const arms = (r: Rig) => Object.fromEntries(['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'].map((n) => [n, r.model.getObjectByName(n) ?? undefined])) as Record<string, Object3D | undefined>
+const _up = new Vector3()
+const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
+
 function lod(r: Rig, d: number) {
   if (!r.lod1.length) return
   const near = d < LOD_NEAR
@@ -173,7 +190,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   const group = useRef<Group>(null)
   const ev = useRef(onEvent); ev.current = onEvent
   const plinth = useRef<Mesh>(null)
-  const rifles = useRef<InstancedMesh>(null), leaflets = useRef<InstancedMesh>(null), litter = useRef<Group>(null)
+  const rifles = useRef<InstancedMesh>(null), flashes = useRef<InstancedMesh>(null), leaflets = useRef<InstancedMesh>(null), litter = useRef<Group>(null)
 
   const sim = useMemo(() => {
     // --- the cart: Zhou Desheng's rig, his puller folded away when you are him (Bhag's morning shows him pulling it)
@@ -230,7 +247,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const line = LINE.map((l) => { const r = makeRig(by[l.model]); r.root.scale.setScalar(eyeScale(r.model, LINE_EYE)); play(r, 'Watch', 0, 1, true); r.root.position.set(l.x, 0.12, l.z); return r })
     for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
-    return { rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    const lineArms = line.map(arms), roweArms = arms(rowe)
+    return { lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
@@ -270,8 +288,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   }, [sim])
 
   const wuNod = useRef(0) // seconds since Mr. Wu began to nod at the handbill
-  const fired = useRef({ escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
-  const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), q: new Quaternion() }), [])
+  const fired = useRef({ gesture: 0, shots: [] as number[], metAt: -1, escFrom: null as null | { x: number; z: number }, turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
+  const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), d: new Vector3(), e: new Vector3(), p: new Vector3(), s: new Vector3(1, 1, 1), m: new Matrix4(), q: new Quaternion() }), [])
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
@@ -339,11 +357,52 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const lyleGate = lyle && (st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
     sim.rowe.root.visible = st === 'post' || lyleGate
     if (lyleGate) { // Lyle's day: the sergeant by the east pier; once you are behind the line, beside you
-      const at = story.lyle.behind ? ROWE_BEHIND : ROWE_GATE
-      sim.rowe.root.position.set(at.x, 0.12, at.z)
-      const want = story.lyle.behind ? Math.PI : Math.atan2(fp.pos.x - at.x, fp.pos.z - at.z)
+      const esc = story.lyle.escort
+      let want: number
+      if (esc) { // "He walks you through the gate himself": he leads a pace ahead along ESCORT, you follow (lockMove holds the keys)
+        if (!f.escFrom) f.escFrom = { x: fp.pos.x, z: fp.pos.z }
+        const pts = [f.escFrom, ...ESCORT]
+        const at = (s: number) => { // a point s metres along the path
+          for (let k = 1; k < pts.length; k++) {
+            const a = pts[k - 1], b2 = pts[k], L = Math.hypot(b2.x - a.x, b2.z - a.z)
+            if (s <= L || k === pts.length - 1) { const u = Math.min(1, s / L); return { x: a.x + (b2.x - a.x) * u, z: a.z + (b2.z - a.z) * u, end: k === pts.length - 1 && s >= L } }
+            s -= L
+          }
+          return { ...pts[pts.length - 1], end: true }
+        }
+        esc.s += 1.15 * dt
+        const me = at(esc.s), ahead = at(esc.s + 1.1)
+        const hx = me.x - fp.pos.x, hz = me.z - fp.pos.z
+        fp.pos.x = me.x; fp.pos.z = me.z; fp.moving = Math.hypot(hx, hz) / Math.max(dt, 1e-3)
+        if (Math.hypot(hx, hz) > 1e-4) { const yw = Math.atan2(-hx, -hz); fp.yaw += Math.atan2(Math.sin(yw - fp.yaw), Math.cos(yw - fp.yaw)) * Math.min(1, dt * 3) }
+        const rp = sim.rowe.root.position, dx = ahead.x - rp.x, dz = ahead.z - rp.z
+        rp.set(ahead.x, 0.12, ahead.z)
+        want = Math.hypot(dx, dz) > 1e-4 ? Math.atan2(dx, dz) : sim.rowe.root.rotation.y
+        play(sim.rowe, 'Walk', 0.25, 1.15 / (Number(sim.rowe.data.walk_speed) || 1.1))
+        if (me.end) { story.lyle.escort = null; story.lyle.behind = true; fp.pos.set(BEHIND_LINE.x, 0, BEHIND_LINE.z); fp.moving = 0; f.escFrom = null }
+      } else {
+        const at = story.lyle.behind ? ROWE_BEHIND : ROWE_GATE
+        const rp = sim.rowe.root.position
+        if (story.lyle.behind && Math.hypot(rp.x - at.x, rp.z - at.z) > 0.05) { // steps aside to his place beside you
+          const dx = at.x - rp.x, dz = at.z - rp.z, d = Math.hypot(dx, dz), v = Math.min(d, 1.1 * dt)
+          rp.x += (dx / d) * v; rp.z += (dz / d) * v; want = Math.atan2(dx, dz); play(sim.rowe, 'Walk', 0.25, 1)
+        } else { rp.set(at.x, 0.12, at.z); want = story.lyle.behind ? Math.PI : Math.atan2(fp.pos.x - at.x, fp.pos.z - at.z); play(sim.rowe, 'Watch', 0.35, 1) }
+        if (story.lyle.behind) { fp.yaw += Math.atan2(Math.sin(Math.PI - fp.yaw), Math.cos(Math.PI - fp.yaw)) * Math.min(1, dt * 1.5) * (f.turned ? 0 : 1); if (Math.abs(Math.sin((fp.yaw - Math.PI) / 2)) < 0.02) f.turned = true }
+      }
       sim.rowe.root.rotation.y += Math.atan2(Math.sin(want - sim.rowe.root.rotation.y), Math.cos(want - sim.rowe.root.rotation.y)) * Math.min(1, dt * 2)
       sim.rowe.mixer.update(dt)
+      // "Not you. Back.": his hand comes up toward Mr. Chen, palm out, and stays while the two lines are read
+      // held until you answer him (the gate beat's choice), then lowered
+      const up = f.metAt >= 0 && !story.lyle.behind && !esc && !story.lyle.ask && t - f.metAt > 0.15 ? 1 : 0
+      f.gesture += (up - f.gesture) * Math.min(1, dt * 4)
+      const g = ease(f.gesture)
+      if (g > 0) {
+        sim.rowe.root.updateMatrixWorld(true)
+        const mc = sim.mrChen.root.position, rp = sim.rowe.root.position
+        tmp.v.set(mc.x - rp.x, 0, mc.z - rp.z).normalize()
+        aimBone(sim.roweArms.upperarm_r, tmp.h.copy(tmp.v).multiplyScalar(0.92).add(_up.set(0, 0.22, 0)).normalize(), g)
+        aimBone(sim.roweArms.lowerarm_r, tmp.h.copy(tmp.v).multiplyScalar(0.3).add(_up.set(0, 0.95, 0)).normalize(), g)
+      }
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     } else if (st === 'post') {
       const want = Math.atan2(fp.pos.x - ROWE.x, fp.pos.z - ROWE.z)
@@ -392,7 +451,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       if (t > 27) for (const a of sim.agents) if (a.mode === 'stand' && !a.drifted) { a.mode = 'drift'; a.drifted = true; a.tx = a.x + (GATE.x - a.x) * 0.3; a.tz = Math.max(a.z + (GATE.z + 1.4 - a.z) * 0.3, a.x > -20.4 && a.x < -13.4 ? -5.9 : -8.0) }
       if (lyle) {
         // the sergeant hears you when you reach him, or calls you over if you hang back; the gate comes once you are behind the line
-        if (!story.lyle.met && !story.paused && t > ROWE_HEARS_AT && (Math.hypot(fp.pos.x - ROWE_GATE.x, fp.pos.z - ROWE_GATE.z) < ROWE_ASK_DIST || t > ROWE_COMES_AT)) { story.lyle.met = true; ev.current({ kind: 'rowe' }) }
+        if (!story.lyle.met && !story.paused && t > ROWE_HEARS_AT && (Math.hypot(fp.pos.x - ROWE_GATE.x, fp.pos.z - ROWE_GATE.z) < ROWE_ASK_DIST || t > ROWE_COMES_AT)) { story.lyle.met = true; f.metAt = t; ev.current({ kind: 'rowe' }) }
         if (story.lyle.behind && t > 34) { story.stage = 'gate'; murmur(1, 4) }
       } else if (t > 34 || (!bhag && t > 27 && Math.hypot(fp.pos.x - GATE.x, fp.pos.z - GATE.z) < 6.5)) { story.stage = 'gate'; murmur(1, 4) }
     }
@@ -405,7 +464,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       if (t < 0.1) murmur(0, 0.25) // two seconds of silence
       if (!f.volley && t > 2) {
         f.volley = true
-        volley({ shots: 44, spread: 10 }) // 44 by the police count; how long it lasted is not known
+        f.shots = volley({ shots: 44, spread: 10 }).map((x) => t + x) // 44 by the police count; how long it lasted is not known. Kept for the muzzle flashes
         story.shake = bhag && story.bhag.fire === 'fire' ? 1.25 : lyle ? 0.75 : 1 // your own rifle kicks too; behind the line, a flinch
         // the front of the crowd, by the gate (never by the east pier, where Chen Liang is found): these fall
         const front = sim.agents.filter((a) => a.x > -20.6 && a.x < -13.0 && Math.hypot(a.x - GATEPOST.x, a.z - GATEPOST.z) > 3.2)
@@ -532,14 +591,43 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     }
 
     // ---------- the line at the gate
+    // at the order the line brings its rifles up to the shoulder, fires (a flash at a muzzle for each of the 44 shots),
+    // and lowers them: from any of the three places you can see who is firing
+    const lastShot = f.shots.length ? Math.max(...f.shots) : 12 // the volley's ragged single shots tail off over ~10 s
+    const aim = st === 'volley' ? ease((t - 0.6) / 1.0) * (1 - ease((t - lastShot - 0.5) / 1.5)) : 0
+    const m4 = tmp.m, qr = tmp.q, sc = tmp.s, pos = tmp.p
     for (let i = 0; i < sim.line.length; i++) {
       const r = sim.line[i]
       r.root.visible = afternoon && !(bhag && i === BHAG_SPOT)
-      if (!r.root.visible) continue
+      if (!r.root.visible) { if (rifles.current) { m4.makeScale(0, 0, 0); rifles.current.setMatrixAt(i, m4); flashes.current?.setMatrixAt(i, m4) } continue }
       r.mixer.update(dt)
+      r.root.updateMatrixWorld(true)
+      const A = sim.lineArms[i], fwd = tmp.v.set(0, 0, 1), side = tmp.h.set(1, 0, 0) // the line faces the street (+z)
+      if (aim > 0) {
+        aimBone(A.upperarm_r, _up.copy(fwd).multiplyScalar(0.45).addScaledVector(side, -0.55).add(tmp.d.set(0, -0.55, 0)).normalize(), aim) // elbow out to the right
+        aimBone(A.lowerarm_r, _up.copy(fwd).multiplyScalar(0.55).addScaledVector(side, 0.55).add(tmp.d.set(0, 0.25, 0)).normalize(), aim)  // hand back to the stock
+        aimBone(A.upperarm_l, _up.copy(fwd).multiplyScalar(0.75).addScaledVector(side, -0.15).add(tmp.d.set(0, -0.45, 0)).normalize(), aim) // left hand under the barrel
+        aimBone(A.lowerarm_l, _up.copy(fwd).multiplyScalar(0.95).addScaledVector(side, -0.25).add(tmp.d.set(0, 0.1, 0)).normalize(), aim)
+      }
+      if (rifles.current) {
+        const s0 = r.root.scale.x, l = LINE[i]
+        // at the order: butt by the right foot, upright; aimed: along +z at the shoulder, butt at the shoulder
+        const ox = l.x - 0.2 * s0, oy = 0.12 + 0.62 * s0, oz = l.z + 0.2 * s0
+        const hr = A.hand_r?.getWorldPosition(tmp.e) ?? tmp.e.set(l.x + 0.15, 1.35, l.z + 0.25)
+        const ax = hr.x - 0.03, ay = hr.y + 0.06, az = hr.z + 0.62 * s0
+        pos.set(ox + (ax - ox) * aim, oy + (ay - oy) * aim, oz + (az - oz) * aim)
+        qr.setFromAxisAngle(side, (Math.PI / 2) * aim * 0.97) // tipped from upright to level, a touch down
+        rifles.current.setMatrixAt(i, m4.compose(pos, qr, sc.set(s0, s0, s0)))
+        if (flashes.current) { // a flash at the muzzle for 70 ms at each shot that falls to this rifle
+          const hit = aim > 0.8 && f.shots.some((x, k) => k % sim.line.length === i && t >= x && t < x + 0.08)
+          tmp.d.set(0, 0.62 * s0 + 0.08, 0).applyQuaternion(qr).add(pos)
+          flashes.current.setMatrixAt(i, m4.compose(tmp.d, qr, sc.setScalar(hit ? 1 : 0)))
+        }
+      }
       lod(r, r.root.position.distanceTo(camera.position))
     }
-    if (rifles.current) rifles.current.visible = afternoon
+    if (rifles.current) { rifles.current.visible = afternoon; rifles.current.instanceMatrix.needsUpdate = true }
+    if (flashes.current) { flashes.current.visible = afternoon; flashes.current.instanceMatrix.needsUpdate = true }
 
     // ---------- crowd motion
     for (const a of sim.agents) {
@@ -583,6 +671,10 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
 
   return (
     <group ref={group}>
+      <instancedMesh ref={flashes} args={[undefined, undefined, LINE.length]} visible={false} frustumCulled={false}>
+        <sphereGeometry args={[0.07, 8, 6]} />
+        <meshBasicMaterial color="#ffd796" toneMapped={false} transparent opacity={0.9} depthWrite={false} />
+      </instancedMesh>
       <instancedMesh ref={rifles} args={[undefined, undefined, LINE.length]} visible={false} castShadow>
         <boxGeometry args={[0.05, 1.24, 0.08]} />
         <meshStandardMaterial color="#4a3220" roughness={0.55} metalness={0.25} />

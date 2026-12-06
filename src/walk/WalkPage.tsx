@@ -19,11 +19,11 @@ import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import Story, { type StoryEvent } from './Story'
 import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage, GATEPOST } from './day'
-import { murmur, stopAll, unlockAudio, volley } from './sound'
+import { chant, murmur, stopAll, unlockAudio, volley } from './sound'
 import { onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
 import Aftermath, { deadSeen, markDeadSeen } from './Aftermath'
 import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BHAG_STATEMENT, ORDER, STATEMENT_TEXT, type BhagFire, type BhagNoon, type BhagSign } from './bhag'
-import { BEHIND_LINE, CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote } from './lyle'
+import { CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote } from './lyle'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
 
@@ -151,6 +151,10 @@ export default function WalkPage() {
   useEffect(() => { story.wuNod = beatId === 'lyle.wu' && !!cur && (cur.text.includes('nods at a printed sheet') || cur.text.startsWith('The sheet is in Chinese')) }, [beatId, cur])
   // the hire: as the narration says, he hurries to your rickshaw at the kerb and sits in it
   useEffect(() => { if (beatId === 'hire' && line === 1 && chen.state === 'talk') chen.state = 'board' }, [beatId, line])
+  // "He walks you through the gate himself": the walk starts as that line is read (Story moves the sergeant and you)
+  useEffect(() => {
+    if ((beatId === 'lyle.boy' || beatId === 'lyle.speak' || beatId === 'lyle.inside') && beat && line === beat.lines.length - 1 && !story.lyle.behind && !story.lyle.escort) story.lyle.escort = { s: 0 }
+  }, [beatId, line, beat])
   useEffect(() => { if (cur) speak(cur.who, cur.text); else if (beatId === null) stopVoice() }, [cur, beatId])
   const [voiceOff, setVoiceOff] = useState(voicesOff)
   useEffect(() => onVoicesOff(setVoiceOff), [])
@@ -232,7 +236,8 @@ export default function WalkPage() {
       fadeThen(900, () => setCard(true))
     } else if (beatId === 'lyle.boy' || beatId === 'lyle.speak' || beatId === 'lyle.inside') {
       story.lyle.ask = beatId.slice(5) as LyleAsk
-      fadeThen(700, () => { fp.pos.set(BEHIND_LINE.x, 0, BEHIND_LINE.z); fp.yaw = Math.PI; fp.pitch = -0.02; story.lyle.behind = true; relock() })
+      if (!story.lyle.behind && !story.lyle.escort) story.lyle.escort = { s: 0 } // (normally already walking: it starts on the last line)
+      relock()
     } else if (beatId === 'lyle.after') fadeThen(1400, () => {
       // back at your desk in the evening, the letter before you (the office again, by lamplight)
       fp.pos.set(OFFICE_SEAT.x, 0.12, OFFICE_SEAT.z); fp.yaw = 0; fp.pitch = -0.22; fp.eye = OFFICE.floor - 0.12 + OFFICE_SEAT.eye
@@ -280,6 +285,7 @@ export default function WalkPage() {
     chen.talking = !!cue?.talk
     if (!cue) return
     speak(cue.who, cue.text)
+    if (cue.sfx === 'chant') chant()
     const id = setTimeout(() => { setCue(null); chen.talking = false }, Math.max(5600, voiceSeconds(cue.who, cue.text) * 1000 + 700))
     return () => clearTimeout(id)
   }, [cue])
@@ -338,7 +344,7 @@ export default function WalkPage() {
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
         <Suspense fallback={null}><Story onEvent={onStory} /></Suspense>
-        <FirstPerson paused={held} lockMove={(AS === 'bhag' && ['afternoon', 'gate', 'volley', 'after'].includes(stage)) || (AS === 'lyle' && (stage === 'office' || story.lyle.behind))} tether={AS === 'bhag' && stage === 'post' ? BHAG_POST : undefined} run={escape && !photo ? ESCAPE_RUN : undefined} />
+        <FirstPerson paused={held} lockMove={(AS === 'bhag' && ['afternoon', 'gate', 'volley', 'after'].includes(stage)) || (AS === 'lyle' && (stage === 'office' || story.lyle.behind || !!story.lyle.escort))} tether={AS === 'bhag' && stage === 'post' ? BHAG_POST : undefined} run={escape && !photo ? ESCAPE_RUN : undefined} />
         {params.get('debug') !== 'nofx' && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.9} distanceFalloff={0.8} intensity={2.0} color="#2b1c12" quality="medium" />

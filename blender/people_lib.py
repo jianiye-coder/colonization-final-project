@@ -251,7 +251,7 @@ def build_human(P, macros, race, identity=(), skin=None, eyebrows="eyebrow001", 
     # skin tile from a MakeHuman texture with an optional tone change
     male = macros.get("gender", 1.0) > 0.5
     P.face = dict(seed=P.seed, age=macros.get("age", 0.5), stubble=skin.get("stubble", 0.55 if male and macros.get("age", 0.5) > 0.45 else 0.0),
-                  iris=skin.get("iris", (0.17, 0.10, 0.065)))
+                  iris=skin.get("iris", (0.17, 0.10, 0.065)), under=skin.get("under", 1.0))  # under: how dark the under-eye is painted
     P.tile("skin", kind="image", path=skin["path"], size=1024, tone=skin.get("tone"), sat=skin.get("sat", 0.95))
     P.tile("eyes", kind="image", path=os.path.join(MH, "eyes/materials/brown_eye.png") if skin.get("eye") is None else skin["eye"], size=256, rough=0.06)
     P.tile("brows", kind="image", path=os.path.join(MH, f"eyebrows/{eyebrows}/{eyebrows}.png"), size=256, tone=skin.get("brow_tone", "#211a15"), brows=True, rough=0.6)

@@ -113,11 +113,14 @@ def finish_shoes(P, kind="cloth", upper="#141416", sole="#d9d3c4", sock="#e4ddcc
 
 
 def v_jacket(name, skin, age, ident, coat, trousers_c, hair=CROP, hat=None, seed=0, height=0.5, weight=0.45, muscle=0.55, sleeve=1.0, roll=0.04,
-             shoes="cloth", bare_feet=False, tan=None, towel=False, stubble=None, coat_noise=0.07, drape_towel=False):
+             shoes="cloth", bare_feet=False, tan=None, towel=False, stubble=None, coat_noise=0.07, drape_towel=False, under_eye=None, face_exclude=()):
     """Working man / shop hand in a short side-fastening jacket (短打) and loose trousers."""
     P = L.Person(name)
+    if face_exclude:
+        P.meta["face_exclude"] = face_exclude
+    extra = ({} if stubble is None else {"stubble": stubble}) | ({} if under_eye is None else {"under": under_eye})
     L.build_human(P, dict(gender=1.0, age=age, muscle=muscle, weight=weight, proportions=0.55, height=height), ASIAN, ident,
-                  skin=dict(path=SKIN[skin], tone=tan, sat=0.84, **({} if stubble is None else {"stubble": stubble})))
+                  skin=dict(path=SKIN[skin], tone=tan, sat=0.84, **extra))
     L.remember_feet(P)
     cloth(P, "coat", coat, 1, noise=coat_noise)
     cloth(P, "trousers", trousers_c, 2)
@@ -569,6 +572,8 @@ def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weig
     cloth(P, "sole", "#1a1716", 0, noise=0.03, size=64)
     L.shoes(P, "shoe", "sole", None, boot=0.09, height=0.052)
     P.meta.update(kind="sentry", idles=[("Watch", "watch", 7), ("AtEase", "behind", 6)])
+    if name == "constable":  # also Sergeant Rowe (tinted), who walks Lyle in through the gate
+        P.meta["walks_too"] = True
     return P
 
 
@@ -644,8 +649,11 @@ CAST = {
     # Chinese working men in 短打
     "jacket_a": lambda: v_jacket("jacket_a", "young_asian", 0.47, [("head/head-oval", 0.3), ("cheek/l-cheek-bones-incr", 0.25), ("cheek/r-cheek-bones-incr", 0.25), ("nose/nose-flaring-incr", 0.2), ("chin/chin-width-incr", 0.2), ("mouth/mouth-scale-horiz-incr", 0.1)],
                                  "#3e4c63", "#2f3542", hair=SHAVED, tan="#b78b67"),
-    "jacket_b": lambda: v_jacket("jacket_b", "middle_asian", 0.62, [("head/head-square", 0.35), ("head/head-fat-incr", 0.2), ("nose/nose-scale-horiz-incr", 0.15), ("eyebrows/eyebrows-angle-down", 0.3), ("chin/chin-prominent-decr", 0.2), ("cheek/l-cheek-volume-incr", 0.2), ("cheek/r-cheek-volume-incr", 0.2)],
-                                 "#cfc3a8", "#3b3128", hat="skullcap", hair=SHAVED, weight=0.55, tan="#bd9170", height=0.42),
+    "jacket_b": lambda: v_jacket("jacket_b", "middle_asian", 0.62, [("eyes/l-eye-bag-decr", 0.6), ("eyes/r-eye-bag-decr", 0.6), ("head/head-square", 0.35), ("head/head-fat-incr", 0.2), ("nose/nose-scale-horiz-incr", 0.15), ("eyebrows/eyebrows-angle-down", 0.3), ("chin/chin-prominent-decr", 0.2), ("cheek/l-cheek-volume-incr", 0.2), ("cheek/r-cheek-volume-incr", 0.2)],
+                                 "#cfc3a8", "#3b3128", hat="skullcap", hair=SHAVED, weight=0.55, tan="#bd9170", height=0.42,
+                                 # the eye bags read far too heavy in the street (Jenny, 6 Dec): flatten them, drop the random
+                                 # narrowed eyes and hooded lids that puffed the lower lid, and paint the under-eye lighter
+                                 under_eye=0.4, face_exclude=("eye-height1", "eyefold-down")),
     # men in long gowns (长衫): a shop assistant / clerk, a student
     "gown_a": lambda: v_gown("gown_a", "middle_asian", 0.66, [("head/head-oval", 0.4), ("head/head-fat-decr", 0.2), ("nose/nose-hump-incr", 0.25), ("nose/nose-scale-vert-incr", 0.2), ("chin/chin-height-incr", 0.2), ("eyes/l-eye-bag-incr", 0.4), ("eyes/r-eye-bag-incr", 0.4), ("mouth/mouth-angles-down", 0.25)],
                              "#8c8c88", hat="skullcap", hair=SHAVED, vest="#1c1b1d", hem=0.16),
@@ -805,9 +813,15 @@ def build(name):
         else:
             for nm, style, sec in P.meta["idles"]:
                 clips.append(A.clip_idle(Z, nm, sec, style, amp=0.6))
+            if P.meta.get("walks_too"):  # a sentry who also walks (the sergeant leading Lyle in through the gate)
+                gait = dict(GAIT["walk"])
+                gait["v"] = round(gait["v"] * min(1.0, sum(Z.L["l"]) / 0.79) ** 1.6, 3)
+                act, N, _ = A.clip_walk(Z, "Walk", **gait)
+                clips.append((act, N))
+                P.meta["walk_speed"] = gait["v"]
         A.push(Z, clips)
         L.finalize(P)
-        path, n = L.export(P, OUT, {"variant": name})
+        path, n = L.export(P, OUT, {"variant": name, "walk_speed": P.meta.get("walk_speed", 0.0)})
         render_previews(P, name, clips, idle=clips[0][0].name)
         with open(os.path.join(PREV, f"{name}.json"), "w") as f:
             json.dump({"tris": n, "kb": os.path.getsize(path) // 1024}, f)

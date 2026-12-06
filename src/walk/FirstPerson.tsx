@@ -54,7 +54,7 @@ export default function FirstPerson({ paused, lockMove = false, tether, run }: {
     const dt = Math.min(rawDt, 0.05)
     const k = nav.keys
     let mx = 0, mz = 0
-    if (!paused && !lockMove) {
+    if (!paused && !lockMove && !(story.as === 'lyle' && (story.lyle.escort || story.lyle.behind))) {
       if (k.has('KeyW') || k.has('ArrowUp')) mz += 1
       if (k.has('KeyS') || k.has('ArrowDown')) mz -= 1
       if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1
@@ -71,7 +71,9 @@ export default function FirstPerson({ paused, lockMove = false, tether, run }: {
       r.set(Math.cos(fp.yaw), 0, -Math.sin(fp.yaw))
       fp.pos.addScaledVector(f, (mz / len) * fp.moving * dt).addScaledVector(r, (mx / len) * fp.moving * dt)
     }
-    if (lockMove) { fp.moving = 0 } else {
+    // Lyle walked in by the sergeant, and then behind the line: read every frame (the prop only follows React renders)
+    const held = lockMove || (story.as === 'lyle' && (!!story.lyle.escort || story.lyle.behind))
+    if (held) { if (!story.lyle.escort) fp.moving = 0 } else {
     // the street's edges, the tram, and Chen Liang are solid
     fp.pos.x = Math.max(-STREET.x, Math.min(STREET.x, fp.pos.x))
     fp.pos.z = Math.max(STREET.zMin, Math.min(STREET.zMax, fp.pos.z))

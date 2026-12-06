@@ -28,7 +28,9 @@ export const story = {
   /** Bhag Singh's choices: at the corner, at the order, over the statement (bhag.ts). */
   bhag: { noon: null as BhagNoon | null, fire: null as BhagFire | null, sign: null as BhagSign | null },
   /** Edward Lyle's choices (lyle.ts), and where he is in the afternoon: met = the sergeant has stopped Mr. Chen; behind = behind the line. */
-  lyle: { noon: null as LyleNoon | null, ask: null as LyleAsk | null, wrote: null as LyleWrote | null, met: false, behind: false },
+  lyle: { noon: null as LyleNoon | null, ask: null as LyleAsk | null, wrote: null as LyleWrote | null, met: false, behind: false,
+    /** the sergeant walking you in through the gate: how far along ESCORT you are (Story moves you both; WalkPage starts it) */
+    escort: null as null | { s: number } },
   /** Things the player can't walk through that aren't in the crowd: the constable at the crossing. */
   solids: [] as { x: number; z: number; r: number }[],
   /** The cart you pull (pull / checkpoint): hitch at you, body trailing. Chen rides at its seat. */
@@ -57,7 +59,7 @@ export const GATEPOST = { x: -12.9, z: -7.0 } // where he is after the firing: t
 export const resetStory = () => {
   story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
   story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null // story.as stays: it comes from the URL
-  story.lyle.noon = null; story.lyle.ask = null; story.lyle.wrote = null; story.lyle.met = false; story.lyle.behind = false
+  story.lyle.noon = null; story.lyle.ask = null; story.lyle.wrote = null; story.lyle.met = false; story.lyle.behind = false; story.lyle.escort = null
   story.cart.on = false; story.escape = false
 }
 
@@ -115,12 +117,12 @@ export const AFTERNOON_CARD = {
 }
 
 /** Timed lines in the afternoon (seconds into the stage); they play out on their own while you move. */
-export type Cue = { at: number; who: string; text: string; talk?: boolean; stage?: Stage }
+export type Cue = { at: number; who: string; text: string; talk?: boolean; stage?: Stage; sfx?: 'chant' } // sfx: a sound with the line (the crowd's slogan)
 export const AFTERNOON_CUES: Cue[] = [
   { at: 2, who: '', text: 'The pavement outside the station is packed. Somewhere ahead, a voice you know.' },
   { at: 7, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
   { at: 14, who: 'Chen Liang', text: 'They have taken our classmates into that station. We are here to ask for them back.', talk: true },
-  { at: 21, who: '', text: 'The crowd takes up the shout: “Down with imperialism! Take back the Settlement!”' },
+  { at: 21, who: '', text: 'The crowd takes up the shout: “Down with imperialism! Take back the Settlement!”', sfx: 'chant' },
   { at: 27, who: '', text: 'Chen Liang steps down and pushes toward the gate. The crowd moves with him, and you with it.' },
 ]
 export const GATE_CUES: Cue[] = [
