@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { artifacts, pages, playable } from '../lib/content'
-import { ACTS, BHAG_ACTS, BHAG_MEMORY, KEYS, LYLE_ACTS, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
+import { ACTS, BHAG_MEMORY, KEYS, LYLE_ACTS, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
 
 /** The second closing question (the proposal's): is the end of the legal privilege the end of the colonial city? */
 const END = pages.ending
@@ -28,6 +28,36 @@ function played(): Played {
     return { as: bhag ? 'bhag' : lyle ? 'lyle' : 'zhou', noon, act, bhag, lyle }
   } catch { return { as: 'zhou', noon: null, act: null, bhag: null, lyle: null } }
 }
+/** The choice that decides what the three records say, for each life: what you did and what it left on paper,
+ * and the same for the other options (shown beside it). Bhag Singh's records follow his signature, not his rifle. */
+type Choice = { verb: string; note?: string; options: { id: string; label: string; had?: string; result: string }[] } // had: the label after "If you had"
+const CHOICES: Record<'zhou' | 'bhag' | 'lyle', Choice> = {
+  zhou: {
+    verb: 'At the gate, you',
+    options: [
+      { id: 'carry', label: 'carried Chen Liang out', result: 'So the police file has your licence number taking a wounded man away, the foreign paper has a coolie making off with an agitator, and the Chinese paper has a puller, name unknown, who braved the bullets.' },
+      { id: 'stay', label: 'stayed with the crowd', result: 'So the police file counts you among the “coolies and loafers” and notes your overturned rickshaw by its number, the foreign paper calls you “the rougher element”, and the Chinese paper counts you among the workers who stood bare-handed.' },
+      { id: 'flee', label: 'pulled out with your rickshaw', result: 'So none of the three records mentions you. The police file and the foreign paper note only that the traffic had cleared the road.' },
+    ],
+  },
+  bhag: {
+    verb: 'That evening, you',
+    note: 'Whether you fired or lowered your rifle, the statement says the same.',
+    options: [
+      { id: 'sign', label: 'signed the statement', result: 'So the police file attaches a statement in your name, typed in English by Sergeant Rowe, saying that you fired when the order was given.' },
+      { id: 'refuse', label: 'refused to sign', result: 'So the police file notes that P.C. 263 declined to sign his statement and is to be charged with disobedience. The statement goes into the file all the same.' },
+    ],
+  },
+  lyle: {
+    verb: 'That evening, you',
+    note: 'Of the three lives, only yours can change what the papers say.',
+    options: [
+      { id: 'paper', label: 'wrote to the Settlement Times', had: 'written to the Settlement Times', result: 'So the foreign paper prints your letter, signed A Ratepayer, with the editor’s note underneath.' },
+      { id: 'council', label: 'wrote to the Council', had: 'written to the Council', result: 'So a copy of your letter, asking for an inquiry, is attached to the police file, where it can still be found.' },
+      { id: 'cable', label: 'cabled Manchester', result: 'So your words are in none of the three records. The cable said: local disturbance, no cause for concern.' },
+    ],
+  },
+}
 /** What the others are called from where Bhag Singh stood. */
 const BHAG_SEES: Partial<Record<Key, string>> = { zhou: 'The puller from the morning', chen: 'The student from the rickshaw', bhag: 'You', crowd: 'A wall of faces', fire: 'The inspector’s order, and the line', dead: 'Nobody will ever ask you' }
 /** …and from where Edward Lyle stood. */
@@ -46,7 +76,7 @@ const NEXT = Object.fromEntries((['zhou', 'bhag', 'lyle'] as const).map((w) => {
   return [w, { name: c?.name ?? LIVES[w].label, role: c?.role ?? '', portrait: c?.portrait, hook: HOOK[w] }]
 })) as Record<'zhou' | 'bhag' | 'lyle', { name: string; role: string; portrait?: string; hook: string }>
 import Tag from '../ui/Tag'
-import Aftermath, { INVENTED } from '../walk/Aftermath'
+import { INVENTED } from '../walk/Aftermath'
 
 const MARK = /\[\[(\w+)\|(.+?)\]\]/g
 
@@ -75,22 +105,24 @@ function spans(paras: Para[], key: Key, field: 'text' | 'gloss') {
 export default function Record() {
   const [mine] = useState(played)
   const isBhag = mine.as === 'bhag', isLyle = mine.as === 'lyle'
-  const [wrote, setWrote] = useState<'paper' | 'council' | 'cable'>(mine.lyle?.wrote ?? 'paper')
-  const [act, setAct] = useState<Act>(mine.act ?? 'carry')
-  const [fire, setFire] = useState<'fire' | 'lower'>(mine.bhag?.fire ?? 'fire')
-  const [on, setOn] = useState<Key | null>(isBhag ? 'bhag' : isLyle ? 'lyle' : 'zhou')
-  // the follow-someone highlight only shows while its panel is open
-  const [follow, setFollow] = useState(false)
-  const [dead, setDead] = useState(false) // the photograph and the names of the dead, opened again
-  const hl = follow ? on : null
+  // the records follow what you did; a day ended early takes the first option
+  const wrote = mine.lyle?.wrote ?? 'paper'
+  const act: Act = mine.act ?? 'carry'
+  const sign = mine.bhag?.sign ?? 'sign'
+  const [on, setOn] = useState<Key | null>(null) // nothing marked until you pick someone to follow
+  const hl = on
   const next = useRef<HTMLElement>(null)
   const others = (['zhou', 'bhag', 'lyle'] as const).filter((w) => w !== mine.as)
-  const bhagDay: BhagDay | null = isBhag ? { ...mine.bhag!, fire } : null
+  const bhagDay: BhagDay | null = isBhag ? { ...mine.bhag!, sign } : null
   const lyleDay: LyleDay | null = isLyle ? { ...mine.lyle!, wrote } : null
+  const choice = CHOICES[mine.as]
+  const chosenId = isLyle ? wrote : isBhag ? sign : act
+  const chosen = choice.options.find((o) => o.id === chosenId) ?? choice.options[0]
+  const ended = isLyle ? !mine.lyle?.wrote : isBhag ? !mine.bhag?.sign : !mine.act // left the day before choosing
   // on Bhag Singh's and Edward Lyle's days the puller stayed in the crowd: that is the version of him the records get
   const bodies = RECORDS.map((r) => r.body(isBhag || isLyle ? 'stay' : act, isBhag || isLyle ? null : mine.noon, bhagDay, lyleDay))
   const keys = KEYS.filter((x) => x.id !== 'lyle' || isLyle)
-  const k0 = !follow ? undefined : keys.find((x) => x.id === on)
+  const k0 = keys.find((x) => x.id === on)
   const sees = isBhag ? BHAG_SEES : isLyle ? LYLE_SEES : null
   const k = k0 && sees ? { ...k0, you: sees[k0.id] ?? k0.you } : k0
 
@@ -100,35 +132,27 @@ export default function Record() {
       <h1 className="rec__title">Three records of one afternoon</h1>
       <p className="lead rec__lead">What you did today changed what happened at the gate, so it changes what was written down. The three records below follow your choices.</p>
       <p className="rec__lead2">But none of them is yours. A police sergeant, a foreign reporter and a Chinese newspaper each wrote about the same afternoon from where they stood, for their own readers. Each keeps what its writer saw and needed to say, and leaves the rest out. Read what each one calls the people at the gate, and who in each one does the shooting.</p>
-      <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not. <button className="rec__deadlink" onClick={() => setDead(true)}>The dead of 30 May 1925 →</button></p>
-      {dead && <Aftermath onClose={() => setDead(false)} />}
+      <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not.</p>
 
-      {isLyle ? <>
-        <div className="rec__acts" role="radiogroup" aria-label="What Edward Lyle did that evening">
-          <span>That evening, you…</span>
-          {LYLE_ACTS.map((a) => (
-            <button key={a.id} role="radio" aria-checked={wrote === a.id} className={wrote === a.id ? 'is-on' : ''} onClick={() => setWrote(a.id)}>{a.label}</button>
-          ))}
+      {/* what you did, and so what was written down; beside it, what the other choices would have left */}
+      <section className="rec__choice">
+        <div className="rec__chosen">
+          <p className="rec__kick">What you did</p>
+          <p className="rec__did">{choice.verb} <b>{chosen.label}</b>.{ended && <span className="rec__ended"> (You left the day before choosing; the records take this.)</span>}</p>
+          <p className="rec__result">{chosen.result}</p>
+          {choice.note && <p className="rec__note">{choice.note}</p>}
         </div>
-        <p className="rec__note">Of the three lives, only yours can change what the papers say.</p>
-        <p className="rec__own">Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have written anything, anywhere, and been read.</>}</p>
-      </> : isBhag ? <>
-        <div className="rec__acts" role="radiogroup" aria-label="What Bhag Singh did at the order">
-          <span>At the order, you…</span>
-          {BHAG_ACTS.map((a) => (
-            <button key={a.id} role="radio" aria-checked={fire === a.id} className={fire === a.id ? 'is-on' : ''} onClick={() => setFire(a.id)}>{a.label}</button>
+        <aside className="rec__else">
+          <p className="rec__kick">Had you chosen otherwise</p>
+          {choice.options.filter((o) => o.id !== chosen.id).map((o) => (
+            <p key={o.id}><b>If you had {o.had ?? o.label}:</b> {o.result}</p>
           ))}
-        </div>
-        <p className="rec__own">Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</p>
-      </> : <>
-        <div className="rec__acts" role="radiogroup" aria-label="What Zhou did at the gate">
-          <span>At the gate, you…</span>
-          {ACTS.map((a) => (
-            <button key={a.id} role="radio" aria-checked={act === a.id} className={act === a.id ? 'is-on' : ''} onClick={() => setAct(a.id)}>{a.label}</button>
-          ))}
-        </div>
-        <p className="rec__own">Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</p>
-      </>}
+        </aside>
+      </section>
+      <p className="rec__own">{isLyle
+        ? <>Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have written anything, anywhere, and been read.</>}</>
+        : isBhag ? <>Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</>
+          : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
 
       <div className="rec__docs">
         {RECORDS.map((r, i) => (
@@ -139,7 +163,7 @@ export default function Record() {
               <header className="rec__mast">{r.masthead.map((m, j) => <p key={j}>{m}</p>)}</header>
               <div className="rec__body">
                 {bodies[i].map((p, j) => (
-                  <Fragment key={act + wrote + fire + j}>
+                  <Fragment key={act + wrote + sign + j}>
                     <p className={r.id === 'chinese' ? 'rec__zh' : ''}>{marked(p.text, hl)}</p>
                     {p.gloss && <p className="rec__gl">{marked(p.gloss, hl)}</p>}
                   </Fragment>
@@ -152,8 +176,8 @@ export default function Record() {
       </div>
       <p className="rec__disclaim">All three records are composites written for this project in the manner of their kind of document. Neither paper is real, and no real file or issue is quoted.</p>
 
-      <details className="rec__more" onToggle={(e) => setFollow(e.currentTarget.open)}>
-        <summary>Follow one person through all three records</summary>
+      <section className="rec__more">
+        <h2 className="rec__h">Follow one person through all three records</h2>
         <div className="rec__follow">
           {keys.map((x) => (
             <button key={x.id} className={`rec__chip rec__chip--${x.id}${on === x.id ? ' is-on' : ''}`} aria-pressed={on === x.id} onClick={() => setOn(on === x.id ? null : x.id)}>{x.label}</button>
@@ -173,10 +197,9 @@ export default function Record() {
             })}
           </div>
         )}
-      </details>
+      </section>
 
       <section className="rec__next" ref={next}>
-        <p className="rec__kick">Same afternoon · another life</p>
         <h2>Now stand somewhere else at 3.37</h2>
         <div className="rec__lives">
           {others.map((w) => {
@@ -200,29 +223,25 @@ export default function Record() {
       <section className="rec__real">
         <h2>Who gets to write history?</h2>
         <p className="rec__last">This game is a record too. It was written in English, a century later, by people who were not there. Read it the way you have just read the other three.</p>
-        <details className="rec__more">
-          <summary>The real records behind these three, and how to read them</summary>
-          <div className="rec__cards">
-            {REAL.map((c) => (
-              <section key={c.title} className="rec__card">
-                <h3>{c.title}{c.tag !== 'fact' && <> <Tag kind={c.tag} /></>}</h3>
-                <p>{c.text}</p>
-                {c.source && <p className="rec__src">{c.source}</p>}
-              </section>
-            ))}
-          </div>
-        </details>
+        {/* an afterword, not a grid of cards: the real records first, then how to read them */}
+        <div className="rec__reading">
+          <h3 className="rec__h">The real records behind these three</h3>
+          {REAL.filter((c) => c.tag === 'fact').map((c) => (
+            <p key={c.title}><b>{c.title}.</b> {c.text}{c.source && <span className="rec__src"> {c.source}.</span>}</p>
+          ))}
+          <h3 className="rec__h">How to read them</h3>
+          {REAL.filter((c) => c.tag !== 'fact').map((c) => (
+            <p key={c.title}><b>{c.title}.</b> {c.text}{c.source && <span className="rec__src"> {c.source}.</span>}</p>
+          ))}
+        </div>
       </section>
 
       <section className="rec__real rec__after">
         <p className="rec__kick">1943 · Eighteen years later</p>
         <h2>{END.question}</h2>
-        <div className="rec__cards rec__cards--one">
-          <section className="rec__card">
-            <h3>{TREATY.title} <Tag kind="fact" /></h3>
-            <p>{TREATY.summary}</p>
-            <p className="rec__src">{TREATY.source}</p>
-          </section>
+        <div className="rec__reading">
+          <h3 className="rec__h">{TREATY.title} <Tag kind="fact" /></h3>
+          <p>{TREATY.summary} <span className="rec__src">{TREATY.source}.</span></p>
         </div>
       </section>
     </main>

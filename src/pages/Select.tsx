@@ -34,14 +34,13 @@ export default function Select() {
                 <div><dt>Council vote</dt><dd className={c.vote === 'None' ? 'is-none' : 'is-yes'}>{c.vote}</dd></div>
                 <div><dt>Today</dt><dd>{c.goal}</dd></div>
               </dl>
-              <details className="pcard__more">
-                <summary>Read the full file</summary>
+              <div className="pcard__more">
                 <dl>
                   <dt>Work</dt><dd>{c.work}</dd>
                   <dt>Before the law</dt><dd>{c.legal}</dd>
                   <dt>In the city</dt><dd>{c.civic}</dd>
                 </dl>
-              </details>
+              </div>
               <button className="btn btn--ink btn--block pcard__go" onClick={() => enter(c.id as CharId)}>
                 {`Enter as ${c.name.split(' ')[0]}`} →
               </button>
