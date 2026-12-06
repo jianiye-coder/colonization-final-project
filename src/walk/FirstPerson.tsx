@@ -17,6 +17,8 @@ let stepPhase = 0
  */
 /** lockMove: you can look but not walk (Bhag Singh's place in the rifle line). tether: walk, but only within r of a point (his post).
  * run: you run on your own, along (x, z) at `speed` m/s, whatever the keys and even under a line of text (Zhou pulling Chen Liang away). */
+const NOPAUSE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nopause') // dev: move without the pointer lock
+
 export default function FirstPerson({ paused, lockMove = false, tether, run }: { paused: boolean; lockMove?: boolean; tether?: { x: number; z: number; r: number }; run?: { x: number; z: number; speed: number } }) {
   const { camera, gl } = useThree()
 
@@ -54,7 +56,8 @@ export default function FirstPerson({ paused, lockMove = false, tether, run }: {
     const dt = Math.min(rawDt, 0.05)
     const k = nav.keys
     let mx = 0, mz = 0
-    if (!paused && !lockMove && !(story.as === 'lyle' && (story.lyle.escort || story.lyle.behind))) {
+    // keys move you only while you are in the street (pointer locked): on the Paused screen the arrows do nothing
+    if (!paused && (fp.locked || NOPAUSE) && !lockMove && !(story.as === 'lyle' && (story.lyle.escort || story.lyle.behind))) {
       if (k.has('KeyW') || k.has('ArrowUp')) mz += 1
       if (k.has('KeyS') || k.has('ArrowDown')) mz -= 1
       if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1
@@ -72,7 +75,7 @@ export default function FirstPerson({ paused, lockMove = false, tether, run }: {
       fp.pos.addScaledVector(f, (mz / len) * fp.moving * dt).addScaledVector(r, (mx / len) * fp.moving * dt)
     }
     // Lyle walked in by the sergeant, and then behind the line: read every frame (the prop only follows React renders)
-    const held = lockMove || (story.as === 'lyle' && (!!story.lyle.escort || story.lyle.behind))
+    const held = lockMove || (story.as === 'lyle' && (!!story.lyle.escort || story.lyle.behind)) || (story.as === 'bhag' && !!story.bhag.lift)
     if (held) { if (!story.lyle.escort) fp.moving = 0 } else {
     // the street's edges, the tram, and Chen Liang are solid
     fp.pos.x = Math.max(-STREET.x, Math.min(STREET.x, fp.pos.x))
@@ -84,7 +87,7 @@ export default function FirstPerson({ paused, lockMove = false, tether, run }: {
     const ox = TRAM.half + 0.35 - Math.abs(fp.pos.x - nav.tramX), oz = TRAM.width + 0.35 - Math.abs(fp.pos.z - TRAM.z)
     if (ox > 0 && oz > 0) { if (ox < oz) fp.pos.x += Math.sign(fp.pos.x - nav.tramX || 1) * ox; else fp.pos.z += Math.sign(fp.pos.z - TRAM.z || 1) * oz }
     const dx = fp.pos.x - chen.pos.x, dz = fp.pos.z - chen.pos.z, d = Math.hypot(dx, dz)
-    if (chen.state !== 'ride' && d < 0.75 && d > 1e-4) { fp.pos.x = chen.pos.x + (dx / d) * 0.75; fp.pos.z = chen.pos.z + (dz / d) * 0.75 }
+    if (chen.state !== 'ride' && chen.state !== 'board' && d < 0.75 && d > 1e-4) { fp.pos.x = chen.pos.x + (dx / d) * 0.75; fp.pos.z = chen.pos.z + (dz / d) * 0.75 }
     for (const [px, pz] of POLES) { // telegraph poles are solid
       const ex = fp.pos.x - px, ez = fp.pos.z - pz, ed = Math.hypot(ex, ez)
       if (ed < 0.42 && ed > 1e-4) { fp.pos.x = px + (ex / ed) * 0.42; fp.pos.z = pz + (ez / ed) * 0.42 }

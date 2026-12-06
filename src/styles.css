@@ -216,53 +216,13 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .rec__strip p { margin: 0 0 0.35rem; font-size: 0.95rem; }
 .rec__who { font: 500 0.66rem/1.3 var(--mono) !important; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); }
 .rec__absent { font-style: italic; color: var(--ink-3); }
-.rec__docs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; align-items: start; }
+.rec__docs { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr) minmax(0, 1.1fr); gap: 1.8rem; align-items: start; }
 .rec__by { font: italic 0.85rem/1.45 var(--body); color: var(--ink-2); min-height: 3.8em; margin: 0 0 0.8rem; }
-.rec__paper { padding: 1.3rem 1.3rem 1.5rem; background: #f7f0dc; box-shadow: 0 1px 0 var(--line), 0 10px 24px -14px rgba(35, 27, 19, 0.5); }
-.rec__paper p { margin: 0 0 0.75rem; }
-.rec__mast { text-align: center; border-bottom: 1.5px solid var(--ink); padding-bottom: 0.6rem; margin-bottom: 0.9rem; }
-.rec__mast p { margin: 0 !important; }
-.rec__doc--police .rec__paper { font: 0.84rem/1.55 'Courier New', var(--mono); background: #f3efe2; }
-.rec__doc--police .rec__mast p:first-child { font-weight: 700; letter-spacing: 0.08em; }
-.rec__doc--foreign .rec__paper { font: 0.92rem/1.5 var(--body); text-align: justify; hyphens: auto; }
-.rec__doc--foreign .rec__mast p:first-child { font: 1.7rem/1 var(--display); letter-spacing: 0.02em; }
-.rec__doc--foreign .rec__mast p:last-child { font: 600 0.8rem/1.3 var(--body); letter-spacing: 0.06em; margin-top: 0.5rem !important; }
-.rec__doc--chinese .rec__mast p:first-child { font: 700 1.8rem/1.1 'Songti TC', 'Songti SC', 'STSong', serif; letter-spacing: 0.3em; }
-.rec__doc--chinese .rec__mast p:last-child { font: 700 1rem/1.4 'Songti TC', 'Songti SC', serif; margin-top: 0.4rem !important; }
 .rec__zh { font: 1.02rem/1.85 'Songti TC', 'Songti SC', 'STSong', serif; letter-spacing: 0.04em; margin-bottom: 0.2rem !important; }
 .rec__gl { display: block; font: italic 0.82rem/1.45 var(--body); color: var(--ink-2); margin-bottom: 0.85rem !important; }
 .rec__strip .rec__gl { margin: 0.15rem 0 0 !important; }
-.rec__sig { text-align: right; margin-top: 1.2rem !important; }
 
-/* the three records as paper: aged newsprint and a typed police form (fictional documents; the look only) */
 .rec__lead2 { max-width: 46rem; margin: -0.6rem 0 1.4rem; color: var(--ink-2); font-size: 1.05rem; line-height: 1.6; }
-.rec__paper { position: relative; border: 1px solid #d6c7a2; background-color: #f2e8cd;
-  background-image: radial-gradient(ellipse at 25% 15%, rgba(255, 252, 240, 0.55), transparent 60%), radial-gradient(ellipse at 85% 95%, rgba(140, 100, 40, 0.16), transparent 55%), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.33 0 0 0 0 0.25 0 0 0 0 0.14 0 0 0 0.10 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 2px 2px rgba(35, 27, 19, 0.12), 0 14px 28px -16px rgba(35, 27, 19, 0.55); }
-.rec__doc--foreign .rec__paper { transform: rotate(-0.35deg); }
-.rec__doc--chinese .rec__paper { transform: rotate(0.3deg); }
-/* the foreign daily: double rules, a dateline, two ruled columns, a drop cap */
-.rec__doc--foreign .rec__mast { border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); padding: 0.55rem 0 0.5rem; }
-.rec__doc--foreign .rec__mast p:first-child { font: 700 1.75rem/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
-.rec__doc--foreign .rec__mast p:nth-child(2) { font: 0.66rem/1.2 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 0.25rem 0; margin: 0.45rem 0 0.5rem !important; }
-.rec__doc--foreign .rec__mast p:last-child { font: 800 0.86rem/1.25 var(--body); letter-spacing: 0.05em; text-transform: uppercase; }
-.rec__doc--foreign .rec__body { columns: 2; column-gap: 1rem; column-rule: 1px solid rgba(35, 27, 19, 0.3); font-size: 0.84rem; line-height: 1.42; }
-.rec__doc--foreign .rec__body p { margin: 0 0 0.55rem; text-indent: 1em; }
-.rec__doc--foreign .rec__body p:first-child { text-indent: 0; }
-.rec__doc--foreign .rec__body p:first-child::first-letter { float: left; font: 700 2.7em/0.82 var(--display); padding: 0.06em 0.08em 0 0; }
-/* the Chinese daily: a boxed masthead and a double frame round the page */
-.rec__doc--chinese .rec__paper { outline: 3px double rgba(35, 27, 19, 0.55); outline-offset: -9px; padding: 1.6rem 1.5rem 1.7rem; }
-.rec__doc--chinese .rec__mast { border-bottom: 3px double var(--ink); }
-.rec__doc--chinese .rec__mast p:first-child { display: inline-block; border: 2px solid var(--ink); padding: 0.2rem 0.5rem 0.25rem 0.8rem; }
-.rec__doc--chinese .rec__mast p:nth-child(2) { font: 0.9rem/1.4 'Songti TC', 'Songti SC', serif; margin-top: 0.35rem !important; }
-/* the police form: typed on ruled foolscap, a red margin, punch holes and the station's stamp */
-.rec__doc--police .rec__paper { background-color: #f1eee2; padding-left: 2.1rem; padding-bottom: 3.4rem;
-  background-image: linear-gradient(90deg, transparent 1.45rem, rgba(170, 50, 40, 0.45) 1.45rem, rgba(170, 50, 40, 0.45) calc(1.45rem + 1px), transparent calc(1.45rem + 1px)),
-    radial-gradient(circle at 0.72rem 22%, #e6dcc3 0.32rem, rgba(35, 27, 19, 0.25) 0.34rem, transparent 0.38rem),
-    radial-gradient(circle at 0.72rem 78%, #e6dcc3 0.32rem, rgba(35, 27, 19, 0.25) 0.34rem, transparent 0.38rem),
-    repeating-linear-gradient(180deg, transparent 0, transparent calc(1.55em - 1px), rgba(60, 90, 140, 0.13) calc(1.55em - 1px), rgba(60, 90, 140, 0.13) 1.55em), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.33 0 0 0 0 0.25 0 0 0 0 0.14 0 0 0 0.10 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
-.rec__doc--police .rec__paper::after { content: 'S.M.P. · LOUZA'; position: absolute; right: 1.2rem; bottom: 0.9rem; transform: rotate(-7deg); font: 700 0.7rem/1 var(--mono); letter-spacing: 0.18em; color: rgba(165, 40, 32, 0.6); border: 2px solid rgba(165, 40, 32, 0.55); border-radius: 3px; padding: 0.35rem 0.5rem; pointer-events: none; }
-@media (max-width: 1000px) { .rec__doc--foreign .rec__body { columns: 1; } .rec__doc--foreign .rec__paper, .rec__doc--chinese .rec__paper { transform: none; } }
 .rec__m { background: none; color: inherit; transition: background 0.2s; } /* plain until you follow someone below */
 .rec__m.is-on { background: #ecc96f; border-bottom-color: var(--ink); box-shadow: 0 0 0 2px #ecc96f; }
 .rec__disclaim { font: italic 0.82rem var(--body); color: var(--ink-3); margin: 1rem 0 0; }
@@ -295,11 +255,11 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 @media (max-width: 560px) { .rec__next { padding: 1.6rem 1.1rem 1.2rem; margin-left: -0.4rem; margin-right: -0.4rem; } .rec__life { grid-template-columns: 6.5rem 1fr; gap: 0.9rem; } .rec__life img { min-height: 10rem; } .rec__lifebody { padding: 0.9rem 0.9rem 1rem 0; } .rec__lifebody b { font-size: 1.4rem; } }
 
 /* walk: objective, first-visit coaching, sign reading */
-.walk__obj { position: absolute; top: 2.6rem; left: 1.1rem; width: min(20rem, 40vw); padding: 0.7rem 0.9rem 0.75rem; background: rgba(246, 238, 216, 0.88); border-left: 3px solid var(--rust); color: var(--ink); }
-.walk__obj b { display: block; font: 1.15rem/1.2 var(--display); font-weight: 400; margin-bottom: 0.25rem; }
-.walk__obj p { margin: 0; font-size: 0.86rem; line-height: 1.45; }
-.walk__obj kbd { font: 0.7rem var(--mono); padding: 0.05em 0.35em; border: 1px solid var(--ink-3); border-radius: 2px; }
-.walk__objk { font: 500 0.6rem/1.3 var(--mono) !important; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rust); margin-bottom: 0.3rem !important; }
+.walk__obj { position: absolute; top: 2.6rem; left: 1.1rem; width: min(23rem, 42vw); padding: 0.8rem 1rem 0.85rem; background: rgba(246, 238, 216, 0.88); border-left: 3px solid var(--rust); color: var(--ink); }
+.walk__obj b { display: block; font: 1.32rem/1.2 var(--display); font-weight: 400; margin-bottom: 0.25rem; }
+.walk__obj p { margin: 0; font-size: 1rem; line-height: 1.45; }
+.walk__obj kbd { font: 0.8rem var(--mono); padding: 0.05em 0.35em; border: 1px solid var(--ink-3); border-radius: 2px; }
+.walk__objk { font: 500 0.68rem/1.3 var(--mono) !important; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rust); margin-bottom: 0.3rem !important; }
 
 .walk__intro { gap: 0.5rem; padding: 1.1rem 1.5rem 1.2rem; max-width: 27rem; top: 54%; }
 .walk__intro.is-paused b { font-size: 1.15rem; }
@@ -332,23 +292,12 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__photo img { width: 100%; display: block; filter: grayscale(1) sepia(0.15); }
 .walk__photo figcaption { margin-top: 0.7rem; font: italic 0.95rem var(--body); color: #cfc6b3; display: grid; gap: 0.25rem; }
 .walk__photo figcaption span { font: 0.68rem var(--mono); color: #8d8472; font-style: normal; }
-.walk__dead { max-width: 40rem; padding: 3rem 2rem; }
-.walk__deadp { font-size: 1.15rem; line-height: 1.65; margin: 0 0 1rem; animation: coach-in 0.9s ease both; }
-.walk__names { list-style: none; padding: 0; margin: 1.6rem 0; display: grid; gap: 0.6rem; }
-.walk__names li { font-size: 1.05rem; }
-.walk__names b { font: 700 1.2rem 'Songti TC', 'Songti SC', serif; margin-right: 0.5rem; letter-spacing: 0.08em; }
-.walk__names span { display: block; font: italic 0.85rem var(--body); color: #a99f8b; }
-.walk__deadsrc { font: 0.7rem/1.5 var(--mono); color: #8d8472; margin: 1.4rem 0 2rem; }
 .walk__torecord { text-decoration: none; display: inline-block; }
 .walk__after--page { position: fixed; z-index: 50; }
 .rec__invented { max-width: 46rem; margin: -0.6rem 0 1.8rem; font-style: italic; color: var(--ink-2); }
 .rec__deadlink { font: 0.78rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rust); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; margin-left: 0.4rem; cursor: pointer; font-style: normal; }
 @media (prefers-reduced-motion: reduce) { .walk canvas { transition: none; } .walk__deadp, .walk__after, .walk__card { animation: none; } }
-.walk__deadnote { font: italic 0.82rem var(--body); color: #a99f8b; margin: -0.6rem 0 1.4rem; }
 .walk__coda { font-style: italic; color: #f3ead6; }
-.walk__names { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.6rem; }
-@media (max-width: 700px) { .walk__names { grid-template-columns: 1fr; } }
-.walk__dead { max-width: 46rem; }
 
 /* Bhag Singh's evening: the charge room, the typed statement */
 .walk__evening { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 14vh; background: radial-gradient(ellipse at 50% 40%, #2a2219 0%, #120e0a 70%); animation: coach-in 0.8s ease both; }
@@ -367,3 +316,111 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__letter { font-family: Georgia, 'Times New Roman', serif; font-style: italic; transform: rotate(0.4deg); }
 .walk__letterhead { font: 0.72rem var(--mono) !important; letter-spacing: 0.12em; font-style: normal; text-align: center; opacity: 0.75; }
 .walk__cable { font: 1.02rem/1.8 'Courier New', var(--mono); letter-spacing: 0.06em; font-style: normal; }
+
+/* the dead (Aftermath): the game ends at a line; below it, a sheet of paper in a register's plain voice */
+.walk__dead { max-width: 48rem; padding: 3rem 1.6rem 3.5rem; }
+.walk__break { margin: 0 0 1.8rem; font: italic 1.15rem/1.55 var(--body); color: #cfc6b3; text-align: center; }
+.walk__break b { display: block; margin-top: 0.35rem; font: 400 1.55rem/1.3 var(--display); font-style: normal; color: #f3ead6; letter-spacing: 0.01em; }
+.walk__sheet { position: relative; background: #efe7d4; color: #1f1b16; padding: 2.4rem 2.6rem 2rem; box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 24px 60px rgba(0,0,0,0.55);
+  background-image: linear-gradient(rgba(120, 96, 60, 0.05) 1px, transparent 1px), radial-gradient(ellipse at 20% 10%, rgba(255,255,255,0.35), transparent 60%), radial-gradient(ellipse at 90% 100%, rgba(120,90,50,0.12), transparent 55%);
+  background-size: 100% 1.65rem, 100% 100%, 100% 100%; animation: coach-in 0.9s ease both; }
+.walk__sheethead { border-bottom: 2px solid #1f1b16; padding-bottom: 0.9rem; margin-bottom: 1.4rem; }
+.walk__sheethead h2 { margin: 0.35rem 0 0.3rem; font: 400 2rem/1.15 var(--display); }
+.walk__sheetk { margin: 0; font: 600 0.68rem var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #6b5a44; display: flex; align-items: center; gap: 0.7rem; }
+.walk__sheetwhen { margin: 0; font: 0.74rem var(--mono); letter-spacing: 0.06em; color: #5d5245; }
+.walk__sheet .walk__deadp { font-size: 1.08rem; line-height: 1.65; margin: 0 0 1rem; animation: coach-in 0.9s ease both; }
+.walk__regh { margin: 1.8rem 0 0.4rem; font: 600 0.68rem var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: #6b5a44; }
+.walk__names { list-style: none; counter-reset: dead; padding: 0; margin: 0 0 1.2rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; border-top: 1px solid #1f1b16; }
+.walk__names li { counter-increment: dead; position: relative; padding: 0.55rem 0 0.5rem 2rem; border-bottom: 1px solid rgba(31, 27, 22, 0.28); font-size: 1rem; }
+.walk__names li::before { content: counter(dead); position: absolute; left: 0; top: 0.7rem; font: 0.7rem var(--mono); color: #7a6b57; }
+.walk__names b { font: 700 1.2rem 'Songti TC', 'Songti SC', serif; margin-right: 0.45rem; letter-spacing: 0.08em; }
+.walk__names i { font-style: normal; }
+.walk__names span { display: block; font: italic 0.84rem var(--body); color: #5d5245; }
+.walk__deadnote { font: italic 0.84rem var(--body); color: #5d5245; margin: 0 0 1rem; }
+.walk__deadsrc { font: 0.72rem/1.55 var(--mono); color: #4f463b; margin: 0; padding-top: 0.8rem; border-top: 1px solid rgba(31, 27, 22, 0.28); }
+.walk__deadsrc b { font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.walk__dead > .walk__torecord { margin-top: 2rem; }
+@media (max-width: 700px) { .walk__names { grid-template-columns: 1fr; } .walk__sheet { padding: 1.6rem 1.2rem; } }
+@media (prefers-reduced-motion: reduce) { .walk__sheet { animation: none; } }
+
+/* ---------- the three records as documents (#/record; composites, the look only) ----------
+   paper: generated textures (public/textures/paper); ink: SVG filters in Record.tsx (#rec-ink letterpress, #rec-type
+   typewriter, #rec-pencil); the two cuttings torn (clip-path), so their shadow is a drop-shadow on the wrapper */
+.rec__filters { position: absolute; width: 0; height: 0; }
+.rec__sheet { position: relative; isolation: isolate; }
+/* the shadow: not a filter on the sheet (a drop-shadow over the ink filters inside blanked whole lines of type in Chrome),
+   but a blurred copy of the sheet's outline behind it; the torn ones share their clip-path through --torn */
+.rec__sheet::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(35, 27, 19, 0.42); clip-path: var(--torn, none); transform: translate(2px, 9px); filter: blur(9px); }
+.rec__sheet--police::before { background: rgba(35, 27, 19, 0.3); }
+.rec__sheet--foreign .rec__paper, .rec__sheet--chinese .rec__paper { clip-path: var(--torn); }
+.rec__paper { position: relative; color: #1c1813; background: #ece1c6 center / 100% 100% no-repeat; }
+.rec__paper p { margin: 0 0 0.7rem; }
+
+/* the police file: a printed form on foolscap, the report typed into it, a clip, the headquarters' stamp, a red-pencil minute */
+.rec__sheet--police { transform: rotate(-0.6deg); }
+.rec__sheet--police .rec__paper { background-image: url('/textures/paper/paper-foolscap.jpg'); padding: 1.6rem 1.4rem 8rem 2.3rem; }
+.rec__sheet--police .rec__paper::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent 1.6rem, rgba(176, 48, 40, 0.5) 1.6rem, rgba(176, 48, 40, 0.5) calc(1.6rem + 1px), transparent calc(1.6rem + 1px)),
+    radial-gradient(circle at 0.8rem 23%, rgba(60, 45, 30, 0.55) 0.3rem, rgba(60, 45, 30, 0.2) 0.36rem, transparent 0.42rem),
+    radial-gradient(circle at 0.8rem 77%, rgba(60, 45, 30, 0.55) 0.3rem, rgba(60, 45, 30, 0.2) 0.36rem, transparent 0.42rem); }
+.rec__clip { position: absolute; z-index: 2; top: -0.7rem; left: 2.6rem; width: 0.9rem; height: 3.2rem; border: 2px solid #8a8d90; border-radius: 0.45rem; border-bottom-color: #6f7275;
+  box-shadow: 1px 1px 1px rgba(0, 0, 0, 0.25); }
+.rec__clip::after { content: ''; position: absolute; left: 0.12rem; top: 0.5rem; width: 0.35rem; height: 2.2rem; border: 2px solid #8a8d90; border-top: 0; border-radius: 0 0 0.3rem 0.3rem; }
+.rec__form { text-align: center; font-family: 'Old Standard TT', var(--body); filter: url(#rec-ink); }
+.rec__formno { font: 0.62rem/1.2 'Old Standard TT', serif !important; letter-spacing: 0.06em; text-align: left; margin: 0 0 0.6rem !important; color: #3a3329; }
+.rec__formorg { font: 700 1.02rem/1.15 'Old Standard TT', serif; letter-spacing: 0.16em; margin: 0 0 0.15rem !important; }
+.rec__formtitle { font: 700 0.78rem/1.2 'Old Standard TT', serif; letter-spacing: 0.3em; margin: 0 0 0.75rem !important; padding-bottom: 0.55rem; border-bottom: 1.5px solid #1c1813; }
+.rec__fields { display: grid; grid-template-columns: 1fr 1.4fr 1.2fr; gap: 0.6rem; margin: 0 0 1rem; text-align: left; }
+.rec__fields div { border-bottom: 1px dotted #3a3329; padding-bottom: 0.1rem; }
+.rec__fields dt { font: italic 0.66rem 'Old Standard TT', serif; color: #4a4134; }
+.rec__fields dd { margin: 0; font: 0.86rem 'Special Elite', 'Courier New', monospace; color: #23212a; }
+.rec__typed { font: 0.84rem/1.62 'Special Elite', 'Courier New', monospace; color: #23212a; text-shadow: 0 0 0.7px rgba(35, 33, 42, 0.55); }
+.rec__form .rec__fields dd, .rec__sheet--police .rec__sig { filter: url(#rec-type); }
+.rec__sheet--police .rec__body p { margin: 0 0 0.85rem; }
+.rec__sheet--police .rec__sig { text-align: right; margin: 1.1rem 0 0 !important; }
+.rec__stamp { position: absolute; right: 1.1rem; bottom: 1rem; width: 6.6rem; height: 6.6rem; border-radius: 50%; border: 2.5px solid rgba(92, 52, 128, 0.62); outline: 1px solid rgba(92, 52, 128, 0.45); outline-offset: -6px;
+  display: grid; place-content: center; text-align: center; transform: rotate(-12deg); color: rgba(92, 52, 128, 0.72); font: 600 0.5rem/1.25 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; filter: url(#rec-pencil); pointer-events: none; }
+.rec__stamp b { font-weight: 700; font-size: 0.48rem; }
+.rec__stamp i { font: 700 0.72rem/1.4 var(--mono); font-style: normal; letter-spacing: 0.04em; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; margin: 0.12rem 0; }
+.rec__pencil { position: absolute; left: 2.4rem; bottom: 1.3rem; transform: rotate(-4deg); font: 1.35rem/1 'Reenie Beanie', cursive; color: rgba(178, 36, 30, 0.85); filter: url(#rec-pencil); pointer-events: none; }
+
+/* the Settlement Times: a cutting from the front page of a 1920s English daily: blackletter title, ears, a ruled
+   dateline, stacked headline decks, narrow justified columns, small advertisements at the foot */
+.rec__sheet--foreign { transform: rotate(0.35deg); }
+.rec__sheet--foreign .rec__paper { background-image: url('/textures/paper/paper-news.jpg'); padding: 1.3rem 1.2rem 1.6rem; font-family: 'Old Standard TT', var(--body); }
+.rec__np { filter: url(#rec-ink); }
+.rec__ears { display: grid; grid-template-columns: 3.9rem minmax(0, 1fr) 3.9rem; align-items: center; gap: 0.5rem; padding-bottom: 0.35rem; }
+.rec__ear { border: 1px solid #1c1813; padding: 0.25rem 0.3rem; font: 0.5rem/1.3 'Old Standard TT', serif; text-transform: uppercase; letter-spacing: 0.06em; text-align: center; }
+.rec__npname { margin: 0; text-align: center; font: clamp(1.15rem, 1.7vw, 1.9rem)/1 'UnifrakturMaguntia', var(--display); letter-spacing: 0.01em; white-space: nowrap; }
+.rec__npline { display: flex; justify-content: space-between; gap: 0.4rem; border-top: 3px double #1c1813; border-bottom: 1px solid #1c1813; padding: 0.2rem 0 0.18rem; margin: 0 0 0.6rem !important;
+  font: 0.55rem/1.2 'Old Standard TT', serif; text-transform: uppercase; letter-spacing: 0.1em; }
+.rec__hl1 { margin: 0; text-align: center; font: 700 1.22rem/1.08 'Old Standard TT', serif; letter-spacing: 0.02em; text-transform: uppercase; filter: url(#rec-ink); }
+.rec__hl2 { text-align: center; font: 700 0.92rem/1.15 'Old Standard TT', serif !important; letter-spacing: 0.12em; text-transform: uppercase; margin: 0.3rem 0 0.25rem !important; padding-top: 0.3rem; border-top: 1px solid rgba(28, 24, 19, 0.7); filter: url(#rec-ink); }
+.rec__hl3 { text-align: center; font: italic 0.76rem/1.25 'Old Standard TT', serif !important; margin: 0 auto 0.6rem !important; padding-bottom: 0.45rem; border-bottom: 1px solid rgba(28, 24, 19, 0.7); filter: url(#rec-ink); }
+.rec__sheet--foreign .rec__body { columns: 2; column-gap: 0.85rem; column-rule: 1px solid rgba(28, 24, 19, 0.45); font: 0.8rem/1.36 'Old Standard TT', serif; text-align: justify; hyphens: auto; text-shadow: 0 0 0.6px rgba(28, 24, 19, 0.6); }
+.rec__sheet--foreign .rec__body p { margin: 0 0 0.4rem; text-indent: 0.9em; }
+.rec__sheet--foreign .rec__body p:first-child { text-indent: 0; }
+.rec__sheet--foreign .rec__body p:first-child::first-letter { float: left; font: 700 2.6em/0.8 'Old Standard TT', serif; padding: 0.05em 0.07em 0 0; }
+.rec__ads { margin-top: 0.7rem; border-top: 3px double #1c1813; padding-top: 0.45rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; filter: url(#rec-ink); }
+.rec__ads p { margin: 0 !important; border: 1px solid rgba(28, 24, 19, 0.7); padding: 0.3rem 0.35rem; font: 0.56rem/1.3 'Old Standard TT', serif; text-align: center; }
+.rec__ads b { display: block; font: 700 0.6rem/1.2 'Old Standard TT', serif; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.15rem; }
+
+/* 滬聲日報: set vertically, right to left, as Shanghai dailies were; boxed masthead, heavy headline, a framed page,
+   a small advertisement; the English translation on a slip under the cutting */
+.rec__sheet--chinese { transform: rotate(-0.25deg); }
+.rec__sheet--chinese .rec__paper { background-image: url('/textures/paper/paper-bamboo.jpg'); padding: 1.1rem; }
+.rec__zhpage { writing-mode: vertical-rl; box-sizing: border-box; width: 100%; height: 41rem; overflow-x: auto; overflow-y: hidden; border: 3px double rgba(28, 24, 19, 0.75); padding: 0.7rem 0.6rem;
+  font-family: 'Songti TC', 'Noto Serif TC', 'STSong', serif; scrollbar-width: thin; }
+.rec__zhmast, .rec__zhh1, .rec__zhh2, .rec__zhbody { text-shadow: 0 0 0.6px rgba(28, 24, 19, 0.6); }
+.rec__zhmast { display: flex; flex-direction: column; align-items: center; margin-left: 0.7rem; padding-left: 0.6rem; border-left: 2px solid #1c1813; }
+.rec__zhmast b { font: 900 1.9rem/1 'Noto Serif TC', 'Songti TC', serif; letter-spacing: 0.3em; border: 2.5px solid #1c1813; padding: 0.5rem 0.25rem 0.3rem; background: rgba(28, 24, 19, 0.04); }
+.rec__zhmast span { font: 0.7rem/1.4 'Songti TC', 'Noto Serif TC', serif; letter-spacing: 0.15em; margin-top: 0.6rem; }
+.rec__zhh1 { margin: 0 0 0 0.3rem; font: 900 1.55rem/1.1 'Noto Serif TC', 'Songti TC', serif; letter-spacing: 0.25em; }
+.rec__zhh2 { margin: 0 0 0 0.6rem !important; padding-left: 0.5rem; border-left: 1px solid rgba(28, 24, 19, 0.7); font: 700 1.02rem/1.2 'Noto Serif TC', 'Songti TC', serif !important; letter-spacing: 0.2em; }
+.rec__zhbody p { margin: 0 0 0 0.25rem !important; font: 500 0.9rem/1.6 'Songti TC', 'Noto Serif TC', 'STSong', serif; letter-spacing: 0.06em; text-indent: 2em; }
+.rec__zhpage .rec__m.is-on { box-shadow: 0 0 0 2px #ecc96f; }
+.rec__zhtr { margin: 0.9rem 0.4rem 0; padding: 0.7rem 0.85rem 0.3rem; background: rgba(250, 246, 234, 0.9); border: 1px solid #d6c7a2; transform: rotate(0.6deg); box-shadow: 0 6px 12px -8px rgba(35, 27, 19, 0.5); }
+.rec__zhtr p { margin: 0 0 0.55rem; font: italic 0.84rem/1.45 var(--body); color: var(--ink-2); }
+.rec__trk { font: 500 0.62rem/1.3 var(--mono) !important; font-style: normal !important; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rust) !important; }
+@media (max-width: 1100px) { .rec__docs { grid-template-columns: 1fr; max-width: 34rem; } .rec__sheet { transform: none !important; } }
+.walk__after > .walk__dead { align-self: start; } /* taller than the screen: start at the top (centred, the top was cut off) */

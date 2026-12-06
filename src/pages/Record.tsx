@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { artifacts, pages, playable } from '../lib/content'
 import { ACTS, BHAG_MEMORY, KEYS, LYLE_ACTS, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
 
@@ -98,6 +98,123 @@ function spans(paras: Para[], key: Key, field: 'text' | 'gloss') {
   return paras.flatMap((p) => [...(p[field] ?? '').matchAll(MARK)].filter((m) => m[1] === key).map((m) => m[2]))
 }
 
+/** A torn edge for a cutting (deterministic): a polygon round the box, jittered along the sides given. */
+function ragged(seed: number, sides: { t?: number; r?: number; b?: number; l?: number }) {
+  let x = seed
+  const rnd = () => { x = (x * 16807) % 2147483647; return x / 2147483647 }
+  const pts: string[] = []
+  const N = 46
+  const j = (amt?: number) => (amt ? (rnd() * amt).toFixed(2) : '0')
+  for (let k = 0; k <= N; k++) pts.push(`${((k / N) * 100).toFixed(2)}% ${j(sides.t)}%`)
+  for (let k = 1; k <= N; k++) pts.push(`calc(100% - ${j(sides.r)}%) ${((k / N) * 100).toFixed(2)}%`)
+  for (let k = N - 1; k >= 0; k--) pts.push(`${((k / N) * 100).toFixed(2)}% calc(100% - ${j(sides.b)}%)`)
+  for (let k = N - 1; k >= 1; k--) pts.push(`${j(sides.l)}% ${((k / N) * 100).toFixed(2)}%`)
+  return `polygon(${pts.join(', ')})`
+}
+const TORN = { foreign: ragged(19250601, { r: 0.9, b: 0.7 }), chinese: ragged(19250605, { l: 1.1, b: 0.6, t: 0.4 }) }
+
+/** Ink on paper: letterpress (the edges of the type a little rough and spread), typewriter (rough, patchy where the
+ * ribbon was dry), pencil (grainy). SVG filters, defined once and used from CSS. */
+function PaperFilters() {
+  return (
+    <svg className="rec__filters" aria-hidden width="0" height="0">
+      <filter id="rec-ink" x="-2%" y="-2%" width="104%" height="104%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feGaussianBlur in="d" stdDeviation="0.18" result="b" />
+        <feComponentTransfer in="b"><feFuncA type="linear" slope="1.25" /></feComponentTransfer>
+      </filter>
+      <filter id="rec-type" x="-2%" y="-2%" width="104%" height="104%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="7" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="1.3" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="11" result="patch" />
+        <feColorMatrix in="patch" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.75" result="a" />
+        <feComposite in="d" in2="a" operator="in" />
+      </filter>
+      <filter id="rec-pencil">
+        <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="1" seed="5" result="n" />
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.6" result="a" />
+        <feComposite in="SourceGraphic" in2="a" operator="in" />
+      </filter>
+    </svg>
+  )
+}
+
+/** One record, set as its kind of document (all three are composites; the look only). */
+function Doc({ r, paras, hl, k }: { r: (typeof RECORDS)[number]; paras: Para[]; hl: Key | null; k: string }) {
+  const body = paras.map((p, j) => <p key={k + j}>{marked(p.text, hl)}</p>)
+  if (r.id === 'police') {
+    const [org, title, date] = r.masthead
+    return (
+      <div className="rec__sheet rec__sheet--police">
+        <span className="rec__clip" aria-hidden />
+        <div className="rec__paper">
+          <header className="rec__form">
+            <p className="rec__formno">S.M.P. Form No. 14 · Crime Branch</p>
+            <p className="rec__formorg">{org}</p>
+            <p className="rec__formtitle">{title.split(' · ')[1] ?? title}</p>
+            <dl className="rec__fields">
+              <div><dt>Station</dt><dd>Louza</dd></div>
+              <div><dt>Date</dt><dd>{date}</dd></div>
+              <div><dt>File No.</dt><dd>D. 6214/25</dd></div>
+            </dl>
+          </header>
+          <div className="rec__body rec__typed">{body}</div>
+          {r.footer && <p className="rec__sig rec__typed">{r.footer}</p>}
+          <span className="rec__stamp" aria-hidden><b>Police Headquarters</b>Received<i>31 May 1925</i>Shanghai</span>
+          <span className="rec__pencil" aria-hidden>Seen. To C.P. — 31/5</span>
+        </div>
+      </div>
+    )
+  }
+  if (r.id === 'foreign') {
+    const [name, date, head] = r.masthead
+    const [hl1, hl2] = head.split(' · ')
+    return (
+      <div className="rec__sheet rec__sheet--foreign" style={{ '--torn': TORN.foreign } as CSSProperties}>
+        <div className="rec__paper">
+          <header className="rec__np">
+            <div className="rec__ears">
+              <span className="rec__ear">Weather<br />Fair and warm; light S.E. winds</span>
+              <h3 className="rec__npname">{name.replace(/^THE /, 'The ').replace('SETTLEMENT TIMES', 'Settlement Times')}</h3>
+              <span className="rec__ear">Price<br />Ten Cents</span>
+            </div>
+            <p className="rec__npline"><span>Vol. LXI · No. 18,214</span><span>Shanghai, {date}</span><span>Est. 1864</span></p>
+          </header>
+          <h4 className="rec__hl1">{hl1}</h4>
+          <p className="rec__hl2">{hl2}</p>
+          <p className="rec__hl3">Station in Danger of Being Rushed · Mob Led by Students</p>
+          <div className="rec__body">{body}</div>
+          <div className="rec__ads" aria-label="Advertisements">
+            <p><b>Special Meeting of Ratepayers.</b> Town Hall, Tuesday, 2nd June, at 3 p.m. By order, Secretary.</p>
+            <p><b>Manchester Piece Goods.</b> Shirtings, drills and greys, ex godown. Lyle, Gresham &amp; Co., Nanking Road.</p>
+            <p><b>To Let.</b> Furnished flat, Bubbling Well Road. Apply Box 412, this office.</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+  // the Chinese daily: set vertically, right to left, as Shanghai papers were in 1925; the English translation under it
+  const [name, date, head] = r.masthead
+  const [h1, h2] = head.split(' · ')
+  return (
+    <div className="rec__sheet rec__sheet--chinese" style={{ '--torn': TORN.chinese } as CSSProperties}>
+      <div className="rec__paper">
+        <div className="rec__zhpage" lang="zh-Hant">
+          <header className="rec__zhmast"><b>{name}</b><span>{date}　星期五</span></header>
+          <h4 className="rec__zhh1">{h1}</h4>
+          <p className="rec__zhh2">{h2}</p>
+          <div className="rec__zhbody">{paras.map((p, j) => <p key={k + j}>{marked(p.text, hl)}</p>)}</div>
+        </div>
+      </div>
+      <div className="rec__zhtr">
+        <p className="rec__trk">In English</p>
+        {paras.filter((p) => p.gloss).map((p, j) => <p key={k + j}>{marked(p.gloss!, hl)}</p>)}
+      </div>
+    </div>
+  )
+}
+
 /**
  * The ending (#/record): who gets to write history? One moment at the Louza gate, the player's own memory
  * of it, and three records written by people who were not standing there.
@@ -154,23 +271,13 @@ export default function Record() {
         : isBhag ? <>Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</>
           : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
 
+      <PaperFilters />
       <div className="rec__docs">
         {RECORDS.map((r, i) => (
           <article key={r.id} className={`rec__doc rec__doc--${r.id}`}>
             <div className="rec__head"><b>{r.kind}</b><Tag kind="fiction" /></div>
             <p className="rec__by">{r.author}</p>
-            <div className="rec__paper">
-              <header className="rec__mast">{r.masthead.map((m, j) => <p key={j}>{m}</p>)}</header>
-              <div className="rec__body">
-                {bodies[i].map((p, j) => (
-                  <Fragment key={act + wrote + sign + j}>
-                    <p className={r.id === 'chinese' ? 'rec__zh' : ''}>{marked(p.text, hl)}</p>
-                    {p.gloss && <p className="rec__gl">{marked(p.gloss, hl)}</p>}
-                  </Fragment>
-                ))}
-              </div>
-              {r.footer && <p className="rec__sig">{r.footer}</p>}
-            </div>
+            <Doc r={r} paras={bodies[i]} hl={hl} k={act + wrote + sign} />
           </article>
         ))}
       </div>
@@ -199,26 +306,6 @@ export default function Record() {
         )}
       </section>
 
-      <section className="rec__next" ref={next}>
-        <h2>Now stand somewhere else at 3.37</h2>
-        <div className="rec__lives">
-          {others.map((w) => {
-            const c = NEXT[w]
-            return (
-              <a key={w} className="rec__life" href={LIVES[w].href}>
-                {c.portrait && <img src={c.portrait} alt="" />}
-                <span className="rec__lifebody">
-                  <small>{c.role}</small>
-                  <b>{c.name}</b>
-                  <span className="rec__hook">{c.hook}</span>
-                  <span className="btn btn--ink">Play this life →</span>
-                </span>
-              </a>
-            )
-          })}
-        </div>
-        <p className="rec__again"><a href={LIVES[mine.as].href}>Play this day again</a></p>
-      </section>
 
       <section className="rec__real">
         <h2>Who gets to write history?</h2>
@@ -243,6 +330,28 @@ export default function Record() {
           <h3 className="rec__h">{TREATY.title} <Tag kind="fact" /></h3>
           <p>{TREATY.summary} <span className="rec__src">{TREATY.source}.</span></p>
         </div>
+      </section>
+
+      {/* last (Jenny): the other lives, after the real records and the 1943 coda */}
+      <section className="rec__next" ref={next}>
+        <h2>Now stand somewhere else at 3.37</h2>
+        <div className="rec__lives">
+          {others.map((w) => {
+            const c = NEXT[w]
+            return (
+              <a key={w} className="rec__life" href={LIVES[w].href}>
+                {c.portrait && <img src={c.portrait} alt="" />}
+                <span className="rec__lifebody">
+                  <small>{c.role}</small>
+                  <b>{c.name}</b>
+                  <span className="rec__hook">{c.hook}</span>
+                  <span className="btn btn--ink">Play this life →</span>
+                </span>
+              </a>
+            )
+          })}
+        </div>
+        <p className="rec__again"><a href={LIVES[mine.as].href}>Play this day again</a></p>
       </section>
     </main>
   )

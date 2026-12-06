@@ -97,7 +97,7 @@ export default function WalkPage() {
   useEffect(() => {
     useGame.getState().setPhase('morning'); resetScene(); resetStory(); nav.keys.clear()
     if (AS === 'bhag') { // on traffic duty at the corner, facing west down Nanking Road
-      fp.pos.set(24, 0, -1.6); fp.yaw = Math.PI / 2; fp.pitch = -0.03
+      fp.pos.set(24, 0, -1.6); fp.yaw = 2.4; fp.pitch = -0.03 // turned toward the sergeant across the road; he points you down the road west, where the rickshaws come from
       chen.state = 'gone'; story.stage = 'post'; setStage('post')
     } else if (AS === 'lyle') { // at the door of the firm, by the Chekiang Road corner, facing west down the south pavement
       fp.pos.set(LYLE_START.x, 0.12, LYLE_START.z); fp.yaw = Math.PI / 2; fp.pitch = -0.03
@@ -155,6 +155,16 @@ export default function WalkPage() {
   useEffect(() => {
     if ((beatId === 'lyle.boy' || beatId === 'lyle.speak' || beatId === 'lyle.inside') && beat && line === beat.lines.length - 1 && !story.lyle.behind && !story.lyle.escort) story.lyle.escort = { s: 0 }
   }, [beatId, line, beat])
+  // Bhag at the corner: "You lift the corner of the cushion an inch. Printed paper." / "Under the cushion, a cloth bundle"
+  useEffect(() => {
+    if (AS !== 'bhag') return
+    const kind = beatId === 'bhag.wave' ? (line === 0 ? 'corner' : 'down') : beatId === 'bhag.search' ? (line === 0 ? 'up' : 'taken') : null
+    if (!kind) story.bhag.lift = null
+    else if (story.bhag.lift?.kind !== kind) story.bhag.lift = { kind, t: 0 }
+  }, [beatId, line])
+  useEffect(() => { story.roweSays = cur?.who === 'Sergeant Rowe' || cue?.who === 'Sergeant Rowe' }, [cur, cue])
+  // after the firing: "You had better go home, Mr. Lyle. I'll see you out." and he walks you out past the east pier
+  useEffect(() => { if (beatId === 'lyle.after' && cur?.who === 'Sergeant Rowe' && !story.lyle.escort?.out) story.lyle.escort = { s: 0, out: true } }, [beatId, cur])
   useEffect(() => { if (cur) speak(cur.who, cur.text); else if (beatId === null) stopVoice() }, [cur, beatId])
   const [voiceOff, setVoiceOff] = useState(voicesOff)
   useEffect(() => onVoicesOff(setVoiceOff), [])
@@ -240,6 +250,7 @@ export default function WalkPage() {
       relock()
     } else if (beatId === 'lyle.after') fadeThen(1400, () => {
       // back at your desk in the evening, the letter before you (the office again, by lamplight)
+      story.lyle.escort = null; story.lyle.behind = true // (the walk out is over; this keeps you seated, the keys held)
       fp.pos.set(OFFICE_SEAT.x, 0.12, OFFICE_SEAT.z); fp.yaw = 0; fp.pitch = -0.22; fp.eye = OFFICE.floor - 0.12 + OFFICE_SEAT.eye
       setBeatId('lyle.letter'); setLine(0)
     }, 'Evening.')
@@ -286,14 +297,15 @@ export default function WalkPage() {
     if (!cue) return
     speak(cue.who, cue.text)
     if (cue.sfx === 'chant') chant()
-    const id = setTimeout(() => { setCue(null); chen.talking = false }, Math.max(5600, voiceSeconds(cue.who, cue.text) * 1000 + 700))
-    return () => clearTimeout(id)
+    // its time on screen counts only while the street is running: on the Paused screen it waits with you
+    let left = Math.max(5600, voiceSeconds(cue.who, cue.text) * 1000 + 700)
+    const id = setInterval(() => {
+      if (!story.paused && (fp.locked || params.has('nopause'))) left -= 200
+      if (left <= 0) { clearInterval(id); setCue(null); chen.talking = false }
+    }, 200)
+    return () => clearInterval(id)
   }, [cue])
-  useEffect(() => { // the crowd decides for you if you don't
-    if (gateLeft <= 0 || beatId !== 'gate') return
-    const id = setTimeout(() => { if (gateLeft <= 1) choose('stay'); else setGateLeft(gateLeft - 1) }, 1000)
-    return () => clearTimeout(id)
-  }, [gateLeft, beatId, choose])
+  // (the gate choice used to count down and choose 'stay' for you at 0: a timeout never chooses for the player)
   useEffect(() => { // card: continue with a key
     if (!card) return
     const k = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); startAfternoon() } }
@@ -466,7 +478,7 @@ export default function WalkPage() {
         <div className="walk__sub" onClick={advance}>
           {cur.who && <p className="walk__who">{cur.who}</p>}
           <p className={`walk__line${cur.who ? '' : ' is-narr'}`}>{cur.text}</p>
-          <div className="walk__meta">{!showChoices && <span>E / click to continue</span>}{beatId === 'gate' && gateLeft > 0 && <span>The crowd is still pushing… {gateLeft}</span>}</div>
+          <div className="walk__meta">{!showChoices && <span>E / click to continue</span>}{beatId === 'gate' && gateLeft > 0 && <span>The crowd is still pushing.</span>}</div>
           {showChoices && (
             <div className="walk__choices">
               {beat!.choices!.map((c) => <button key={c.key} onClick={(e) => { e.stopPropagation(); choose(c.next) }}><kbd>{c.key}</kbd> {c.label}</button>)}

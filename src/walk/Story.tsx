@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { BoxGeometry, CanvasTexture, Mesh as ThreeMesh, MeshStandardMaterial as StdMat, SRGBColorSpace } from 'three'
 import { AnimationClip, AnimationMixer, Bone, Color, QuaternionKeyframeTrack, VectorKeyframeTrack, DoubleSide, Euler, Group, LoopRepeat, Matrix4, Quaternion, Vector3, type InstancedMesh, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { modelUrl } from './PopulationCast'
@@ -21,16 +22,15 @@ export type StoryEvent = { kind: 'checkpoint' } | { kind: 'cue'; cue: Cue } | { 
 // gown_a is left out: its waistcoat and gown layers z-fight in the Run clip (white patches as the crowd flees)
 const CROWD_MODELS = ['jacket_a', 'jacket_b', 'gown_b', 'woman_a', 'woman_b'] as const
 // zhou / bhag: the two playable lives as the others see them, built after their portraits on #/select
-const MODELS = ['zhou', 'bhag', 'sikh', 'constable', 'constable_b', 'constable_c', 'gown_a', ...CROWD_MODELS] // gown_a: Mr. Chen on Lyle's day (he walks, never runs)
+const MODELS = ['zhou', 'bhag', 'sikh', 'constable', 'rowe', 'constable_b', 'constable_c', 'gown_a', ...CROWD_MODELS] // gown_a: Mr. Chen on Lyle's day (he walks, never runs)
 const CROWD_N = 26
 /** Bhag Singh's place in the line (?as=bhag): the fourth Sikh constable from the west is you. */
 export const BHAG_SPOT = 3
 const NPC_CART = { from: 3, to: 21.2, z: -3.1 } // Bhag's morning: Zhou's rickshaw comes up the eastbound lane to the corner
-const ROWE = { x: 19.5, z: 6.4 } // the sergeant, across the road and a little west, where you can see him
+const ROWE = { x: 21.0, z: 5.4 } // the sergeant, across the road at the kerb and a little west, where you can see him call to you
 /** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
 const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : ['constable', 'constable_b', 'constable_c', 'constable_b'][i - 4] })) // three men, not one face four times
 const PARK = { x: 1.0, z: -4.25, yaw: Math.PI / 2 } // your rickshaw at the kerb in the afternoon, facing east
-const MORNING_PARK = { x: 6.3, z: 4.25, yaw: Math.PI / 2 } // Zhou's morning: left at the south kerb beside the pavement where Chen Liang waits (the seat ~4.8)
 const TRAIL = 1.7 // hitch (you) to axle, m
 const LEAFLETS = 46
 const LOD_NEAR = 7 // a packed crowd: full meshes only for the people right around you
@@ -175,6 +175,65 @@ function lieClip(idle: AnimationClip, sit: AnimationClip, k: number) {
   return clip
 }
 
+/** Printed sheets, for the paper under the cushion: off-white, columns of characters, a woodcut-dark block (the drawing of a man on the ground). */
+function sheetTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#e9e1cc'; g.fillRect(0, 0, 128, 256)
+  g.fillStyle = '#1d1a17'; g.font = 'bold 15px serif'
+  const text = '顧正紅之血未乾同胞速起反對工部局提案我們納稅而無代表'
+  for (let col = 0; col < 6; col++) for (let r = 0; r < 9; r++) g.fillText(text[(col * 9 + r) % text.length], 104 - col * 18, 22 + r * 17)
+  g.fillRect(14, 182, 100, 56); g.fillStyle = '#e9e1cc'; g.fillRect(26, 214, 70, 8) // the drawing: a figure lying down, in reverse
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace
+  return t
+}
+/**
+ * Bhag Singh at the corner lifting the stopped rickshaw's cushion (cart space: the cushion spans x ±0.33, y 0.80–0.84,
+ * z −1.3…−1.8; −x is the cart's right, your side when it stops eastbound). The cart's own cushion is one mesh with the cart,
+ * so the lifted part is an overlay: a flap hinged along its inner edge, the dark seat board under it, and the paper on the board.
+ */
+function cushionLift() {
+  const red = new StdMat({ color: '#5a2a24', roughness: 0.9 })
+  const root = new Group(); root.visible = false
+  const board = new ThreeMesh(new BoxGeometry(0.13, 0.006, 0.4), new StdMat({ color: '#21160f', roughness: 0.7 })); board.position.set(-0.265, 0.843, -1.5)
+  const tex = sheetTexture()
+  const paperMat = [new StdMat({ color: '#d9d0b8', roughness: 0.95 }), new StdMat({ color: '#d9d0b8', roughness: 0.95 }), new StdMat({ map: tex, roughness: 0.95 }), new StdMat({ color: '#d9d0b8' }), new StdMat({ color: '#d9d0b8' }), new StdMat({ color: '#d9d0b8' })]
+  const sheets = new ThreeMesh(new BoxGeometry(0.13, 0.016, 0.26), paperMat); sheets.position.set(-0.275, 0.854, -1.42); sheets.rotation.y = 0.1 // a corner of the stack showing past the cushion's edge
+  const bundle = new ThreeMesh(new BoxGeometry(0.2, 0.07, 0.27), new StdMat({ color: '#33405a', roughness: 0.95 })); bundle.position.set(-0.21, 0.88, -1.5) // the cloth bundle (search)
+  const hinge = new Group(); hinge.position.set(-0.2, 0.842, -1.5)
+  const flap = new ThreeMesh(new BoxGeometry(0.135, 0.045, 0.4), red); flap.position.set(-0.0675, -0.02, 0)
+  hinge.add(flap)
+  for (const m of [board, sheets, bundle, flap]) { m.castShadow = true; m.receiveShadow = true }
+  root.add(board, sheets, bundle, hinge)
+  return { root, hinge, sheets, bundle, angle: 0 }
+}
+
+/**
+ * Lyle walked out after the firing: from behind the line, out through the gap he came in by, then east along the
+ * station front, past the east pier (GATEPOST) where Chen Liang sits, on a lane clear of the fallen (bodies: points
+ * along each body). The first lane, from near to far, that keeps 0.55 m from all of them; the farthest if none does.
+ */
+function walkOut(x0: number, z0: number, bodies: { x: number; z: number }[]) {
+  const clear = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+    let worst = Infinity
+    for (let k = 0; k <= 20; k++) {
+      const u = k / 20, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u
+      for (const p of bodies) worst = Math.min(worst, Math.hypot(p.x - x, p.z - z))
+    }
+    return worst
+  }
+  const gap = { x: -16.8, z: -7.3 }
+  let best: { x: number; z: number }[] = [], bestC = -1
+  for (const lane of [-4.8, -5.2, -4.4, -5.6, -4.0, -3.6]) { // about 2 m out from the pier: both of them in view, side by side
+    const pts = [{ x: x0, z: z0 }, { x: gap.x, z: -8.7 }, gap, { x: gap.x + 0.4, z: lane }, { x: GATEPOST.x - 1.2, z: lane }, { x: GATEPOST.x + 1.6, z: lane + 0.2 }, { x: GATEPOST.x + 3.4, z: lane + 0.3 }]
+    let c = Infinity
+    for (let k = 2; k < pts.length; k++) c = Math.min(c, clear(pts[k - 1], pts[k]))
+    if (c >= 0.55) return pts
+    if (c > bestC) { bestC = c; best = pts }
+  }
+  return best
+}
+
 /**
  * The 3D half of Zhou Desheng's day after the hire: the rickshaw you pull (and later leave at the kerb),
  * the constable at the Chekiang Road corner, and the afternoon crowd outside Louza (26 people), which presses
@@ -206,14 +265,18 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     })
     for (const m of [...cart.lod0, ...cart.lod1]) m.castShadow = true
     play(cart, 'PullIdle', 0)
-    const seat = new Vector3(...((cart.data.seat as number[]) ?? [0, 0.45, -1.5]))
+    // the model's seat point put him at the front edge of the cushion with the cushion through his waist (Jenny, 6 Dec):
+    // measured in the game, his Sit clip puts his hips only 0.26 m above his root, so at 0.45 they were 9 cm under the
+    // cushion top (0.84) and his feet under the footboard. Up 23 cm (hips ~0.94, feet just over the board) and back 15 cm
+    const seat = new Vector3(...((cart.data.seat as number[]) ?? [0, 0.45, -1.5])).add(new Vector3(0, 0.23, -0.15))
     const wheelR = Number(cart.data.wheel_r) || 0.55
+    const lift = cushionLift(); cart.root.add(lift.root)
 
     // --- the constable at the corner, Bhag Singh (Zhou's and Lyle's days), and the sergeant across the road (Bhag's)
     const cop = makeRig(by.bhag)
     cop.root.scale.setScalar(eyeScale(cop.model, LINE_EYE)) // as tall as he is in the line, and as you are on his day
     play(cop, 'Watch', 0, 1, true)
-    const rowe = makeRig(by.constable, ['#1c2230', '#1a1d24', '#15181e'], 'rowe')
+    const rowe = makeRig(by.rowe) // Sergeant Rowe: the constable's uniform with a European face (rowe.glb)
     play(rowe, 'Watch', 0, 1, true)
     rowe.root.position.set(ROWE.x, 0.12, ROWE.z)
     // --- Edward Lyle's day: Mr. Chen, the comprador's clerk (grey summer gown, black waistcoat), and Mr. Wu, the dealer
@@ -248,7 +311,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
     const lineArms = line.map(arms), roweArms = arms(rowe)
-    return { lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    return { lift, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
@@ -288,7 +351,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   }, [sim])
 
   const wuNod = useRef(0) // seconds since Mr. Wu began to nod at the handbill
-  const fired = useRef({ gesture: 0, shots: [] as number[], metAt: -1, escFrom: null as null | { x: number; z: number }, turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
+  const fired = useRef({ roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), d: new Vector3(), e: new Vector3(), p: new Vector3(), s: new Vector3(1, 1, 1), m: new Matrix4(), q: new Quaternion() }), [])
 
   useFrame((_, rawDt) => {
@@ -304,16 +367,17 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
 
     // ---------- the cart
     const cart = sim.cart
-    const pulling = st === 'pull' || st === 'checkpoint' || story.escape
+    // Zhou's day: from the first frame you are between your own shafts (Jenny: not a rickshaw left at the kerb); Chen Liang climbs in behind you
+    const pulling = st === 'pull' || st === 'checkpoint' || story.escape || (story.as === 'zhou' && st === 'morning')
     if (story.escape && !f.escape) { f.escape = true; sim.last.set(0, 0, 0) } // fresh hitch: the cart trails behind you from here
     const parked = story.as === 'zhou' && (st === 'afternoon' || st === 'gate')
-    const waiting = story.as === 'zhou' && st === 'morning' // you left it at the kerb to find a fare; Chen Liang gets into it
     const npc = st === 'post' && t > POST_RICKSHAW_AT // Bhag's morning: Zhou's rickshaw, pulled by Zhou
-    cart.root.visible = pulling || parked || waiting || npc
-    if (!waiting) kerb.on = false
+    cart.root.visible = pulling || parked || npc
+    kerb.on = false
     story.cart.on = pulling
     if (pulling) {
       const hitch = tmp.v.set(fp.pos.x, 0, fp.pos.z)
+      if (hitch.distanceTo(sim.last) > 1.5) sim.last.set(0, 0, 0) // you were moved under a fade (the pull east): the cart comes with you, behind you
       if (sim.last.lengthSq() === 0) { sim.heading.set(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw)); sim.axle.copy(hitch).addScaledVector(sim.heading, -TRAIL); sim.last.copy(hitch) }
       const moved = hitch.distanceTo(sim.last) * Math.sign(tmp.h.subVectors(hitch, sim.last).dot(sim.heading) || 1) // backing up turns the wheels back
       const h = tmp.h.copy(hitch).sub(sim.axle)
@@ -334,11 +398,10 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       play(cart, moving ? 'PullWalk' : 'PullIdle', 0.3, 1)
       if (!f.npcGo) { f.npcGo = true; chen.state = 'ride' } // once: after the noon beat he gets down
       if (!moving && !f.npcAt) { f.npcAt = true; ev.current({ kind: 'checkpoint' }) }
-    } else if (parked || waiting) {
-      const at = parked ? PARK : MORNING_PARK
+    } else if (parked) {
+      const at = PARK
       cart.root.position.set(at.x, 0, at.z)
       cart.root.rotation.y = at.yaw
-      kerb.on = waiting; kerb.z = at.z; kerb.x0 = at.x - 2.4; kerb.x1 = at.x + 0.5
       play(cart, 'PullIdle', 0)
       sim.last.set(0, 0, 0)
     }
@@ -352,6 +415,39 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       lod(cart, cart.root.position.distanceTo(camera.position))
     }
 
+    // ---------- Zhou's hire: you turn and watch him climb into your rickshaw behind you, and keep him in view while he talks from the seat
+    if (story.as === 'zhou' && st === 'morning' && (chen.state === 'board' || chen.state === 'ride')) {
+      const tx = chen.pos.x - fp.pos.x, tz = chen.pos.z - fp.pos.z
+      const ty = chen.pos.y + (chen.state === 'ride' ? 0.8 : 1.2) - (fp.pos.y + fp.eye)
+      const yw = Math.atan2(-tx, -tz), pt = Math.max(-0.5, Math.atan2(ty, Math.hypot(tx, tz)))
+      const k = Math.min(1, dt * 3.5)
+      fp.yaw += Math.atan2(Math.sin(yw - fp.yaw), Math.cos(yw - fp.yaw)) * k
+      fp.pitch += (pt - fp.pitch) * k
+    }
+
+    // ---------- Bhag at the corner: you step to the side of the stopped rickshaw and lift the cushion (story.bhag.lift)
+    const L = story.bhag.lift, lift = sim.lift
+    if (L && npc) {
+      if (!story.paused) L.t += dt
+      const open = L.kind === 'corner' ? 0.85 : L.kind === 'up' ? 1.3 : 0
+      lift.angle = open ? open * ease(L.t / 0.7) : Math.max(0, lift.angle - dt * 2.2) // up over 0.7 s; let fall a little faster
+      lift.hinge.rotation.z = -lift.angle // the outer edge comes up
+      lift.root.visible = lift.angle > 0.01
+      lift.bundle.visible = L.kind === 'up'
+      lift.sheets.visible = L.kind !== 'taken'
+      // where you stand: beside the seat on your side of the cart; you look at the corner, then up at him
+      cart.root.updateMatrixWorld(true)
+      const stand = tmp.p.set(-0.95, 0, -1.2).applyMatrix4(cart.root.matrixWorld)
+      fp.pos.x += (stand.x - fp.pos.x) * Math.min(1, dt * 2.5); fp.pos.z += (stand.z - fp.pos.z) * Math.min(1, dt * 2.5)
+      const look = L.kind === 'corner' || L.kind === 'up'
+        ? (L.t < 1.9 ? tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(cart.root.matrixWorld) : tmp.e.set(chen.pos.x, chen.pos.y + 0.78, chen.pos.z))
+        : tmp.e.set(ROWE.x, 1.5, ROWE.z) // let fall / taken: your eyes go across the road to the sergeant
+      const lx = look.x - fp.pos.x, lz = look.z - fp.pos.z, ly = look.y - (fp.pos.y + fp.eye)
+      const k = Math.min(1, dt * (L.t < 0.4 ? 2 : 3.2))
+      fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
+      fp.pitch += (Math.atan2(ly, Math.hypot(lx, lz)) - fp.pitch) * k
+    } else if (lift.root.visible) { lift.angle = 0; lift.root.visible = false }
+
     // ---------- the constable at the corner
     const lyle = story.as === 'lyle'
     const lyleGate = lyle && (st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
@@ -359,27 +455,45 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     if (lyleGate) { // Lyle's day: the sergeant by the east pier; once you are behind the line, beside you
       const esc = story.lyle.escort
       let want: number
-      if (esc) { // "He walks you through the gate himself": he leads a pace ahead along ESCORT, you follow (lockMove holds the keys)
-        if (!f.escFrom) f.escFrom = { x: fp.pos.x, z: fp.pos.z }
-        const pts = [f.escFrom, ...ESCORT]
+      if (esc) { // "He walks you through the gate himself": he leads a pace ahead along ESCORT, you follow (lockMove holds the keys).
+        // After the firing (esc.out) he walks you out again: through the line and along the station front past the east pier,
+        // where Chen Liang sits with Mr. Chen, and you keep them in view as you pass (Jenny: "Edward can't see Chen Liang")
+        if (!f.escPts) f.escPts = esc.out ? walkOut(fp.pos.x, fp.pos.z, sim.bodies) : [{ x: fp.pos.x, z: fp.pos.z }, ...ESCORT]
+        const pts = f.escPts
+        let total = 0
+        for (let k = 1; k < pts.length; k++) total += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
         const at = (s: number) => { // a point s metres along the path
           for (let k = 1; k < pts.length; k++) {
             const a = pts[k - 1], b2 = pts[k], L = Math.hypot(b2.x - a.x, b2.z - a.z)
-            if (s <= L || k === pts.length - 1) { const u = Math.min(1, s / L); return { x: a.x + (b2.x - a.x) * u, z: a.z + (b2.z - a.z) * u, end: k === pts.length - 1 && s >= L } }
+            if (s <= L || k === pts.length - 1) { const u = Math.min(1, s / Math.max(L, 1e-6)); return { x: a.x + (b2.x - a.x) * u, z: a.z + (b2.z - a.z) * u } }
             s -= L
           }
-          return { ...pts[pts.length - 1], end: true }
+          return { ...pts[pts.length - 1] }
         }
-        esc.s += 1.15 * dt
-        const me = at(esc.s), ahead = at(esc.s + 1.1)
+        // going in, you end where he put you; going out, you stop a pace behind him at the end of the path
+        const mine = esc.out ? total - 1.1 : total
+        if (!esc.done) esc.s = Math.min(mine, esc.s + 1.15 * dt)
+        const me = at(esc.s), ahead = at(Math.min(total, esc.s + 1.1))
         const hx = me.x - fp.pos.x, hz = me.z - fp.pos.z
         fp.pos.x = me.x; fp.pos.z = me.z; fp.moving = Math.hypot(hx, hz) / Math.max(dt, 1e-3)
-        if (Math.hypot(hx, hz) > 1e-4) { const yw = Math.atan2(-hx, -hz); fp.yaw += Math.atan2(Math.sin(yw - fp.yaw), Math.cos(yw - fp.yaw)) * Math.min(1, dt * 3) }
+        let yw = Math.hypot(hx, hz) > 1e-4 ? Math.atan2(-hx, -hz) : fp.yaw, pt = fp.pitch
+        if (esc.out && me.x > GATE.x + 0.6) { // out in front of the line: your eyes go to the two of them by the pier
+          const lx = GATEPOST.x + 0.3 - me.x, lz = GATEPOST.z + 0.2 - me.z
+          yw = Math.atan2(-lx, -lz); pt = Math.atan2(0.75 - fp.eye, Math.hypot(lx, lz))
+        }
+        fp.yaw += Math.atan2(Math.sin(yw - fp.yaw), Math.cos(yw - fp.yaw)) * Math.min(1, dt * 3)
+        fp.pitch += (pt - fp.pitch) * Math.min(1, dt * 2)
         const rp = sim.rowe.root.position, dx = ahead.x - rp.x, dz = ahead.z - rp.z
-        rp.set(ahead.x, 0.12, ahead.z)
-        want = Math.hypot(dx, dz) > 1e-4 ? Math.atan2(dx, dz) : sim.rowe.root.rotation.y
-        play(sim.rowe, 'Walk', 0.25, 1.15 / (Number(sim.rowe.data.walk_speed) || 1.1))
-        if (me.end) { story.lyle.escort = null; story.lyle.behind = true; fp.pos.set(BEHIND_LINE.x, 0, BEHIND_LINE.z); fp.moving = 0; f.escFrom = null }
+        const gapTo = Math.hypot(dx, dz), stepped = Math.min(gapTo, 2.2 * dt) // from where he stood, he walks onto the path (no jump)
+        if (gapTo > 1e-6) { rp.x += (dx / gapTo) * stepped; rp.z += (dz / gapTo) * stepped }
+        rp.y = 0.12
+        want = stepped > 1e-4 ? Math.atan2(dx, dz) : sim.rowe.root.rotation.y
+        if (stepped / Math.max(dt, 1e-3) > 0.3) play(sim.rowe, 'Walk', 0.25, 1.15 / (Number(sim.rowe.data.walk_speed) || 1.1))
+        else play(sim.rowe, 'Watch', 0.4, 1)
+        if (esc.s >= mine - 1e-3) {
+          if (esc.out) { esc.done = true; fp.moving = 0 } // you stand there until the scene ends (the fade to the evening)
+          else { story.lyle.escort = null; story.lyle.behind = true; fp.pos.set(BEHIND_LINE.x, 0, BEHIND_LINE.z); fp.moving = 0; f.escPts = null }
+        }
       } else {
         const at = story.lyle.behind ? ROWE_BEHIND : ROWE_GATE
         const rp = sim.rowe.root.position
@@ -408,6 +522,21 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       const want = Math.atan2(fp.pos.x - ROWE.x, fp.pos.z - ROWE.z)
       sim.rowe.root.rotation.y += Math.atan2(Math.sin(want - sim.rowe.root.rotation.y), Math.cos(want - sim.rowe.root.rotation.y)) * Math.min(1, dt * 1.5)
       sim.rowe.mixer.update(dt)
+      // "(from across the road) Two-six-three! Every ricsha that comes past...": while a line of his is up he calls to you, arm up
+      // and pointing at you, then sweeps it down the road to the west where the rickshaws come from, and lowers it
+      if (story.roweSays) f.roweSay += dt; else f.roweSay = 0
+      const sayW = story.roweSays ? ease(f.roweSay / 0.35) * (1 - ease((f.roweSay - 4.6) / 0.6)) : 0
+      f.roweArm += (sayW - f.roweArm) * Math.min(1, dt * 6)
+      if (f.roweArm > 0.01) {
+        sim.rowe.root.updateMatrixWorld(true)
+        const rp = sim.rowe.root.position
+        const toYou = tmp.v.set(fp.pos.x - rp.x, 0, fp.pos.z - rp.z).normalize()
+        const west = tmp.h.set(-1, 0, 0)
+        const u = ease((f.roweSay - 1.4) / 0.8) // from you to the road
+        const dir = tmp.d.copy(toYou).lerp(west, u).normalize()
+        aimBone(sim.roweArms.upperarm_r, tmp.e.copy(dir).multiplyScalar(0.9).add(_up.set(0, 0.32 - 0.25 * u, 0)).normalize(), f.roweArm)
+        aimBone(sim.roweArms.lowerarm_r, tmp.e.copy(dir).add(_up.set(0, 0.18 - 0.12 * u, 0)).normalize(), f.roweArm)
+      }
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     }
     const cop = sim.cop
@@ -535,7 +664,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         p.set(MR_CHEN_DOOR.x, 0.12, MR_CHEN_DOOR.z)
         want = Math.atan2(fp.pos.x - p.x, fp.pos.z - p.z)
       } else if ((st === 'volley' && t > 6) || st === 'after') {
-        p.set(GATEPOST.x + 0.7, 0.12, GATEPOST.z + 0.55)
+        p.set(GATEPOST.x + 0.8, 0.12, GATEPOST.z - 0.15) // beside him along the station front, turned to him (not between him and the road)
         want = Math.atan2(GATEPOST.x - p.x, GATEPOST.z - p.z)
       } else if (!story.lyle.met) { // half a pace behind you, on your left, toward the road
         const fx = -Math.sin(fp.yaw), fz = -Math.cos(fp.yaw)

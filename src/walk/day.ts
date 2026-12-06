@@ -26,11 +26,16 @@ export const story = {
   noon: null as Noon | null,
   act: null as GateAct | null,
   /** Bhag Singh's choices: at the corner, at the order, over the statement (bhag.ts). */
-  bhag: { noon: null as BhagNoon | null, fire: null as BhagFire | null, sign: null as BhagSign | null },
+  bhag: { noon: null as BhagNoon | null, fire: null as BhagFire | null, sign: null as BhagSign | null,
+    /** at the corner, the cushion of the stopped rickshaw: lifted at a corner (wave), lifted (search), let fall again (down),
+     * or the bundle taken (taken). WalkPage sets it from the line on screen; Story steps you to the seat and shows it. */
+    lift: null as null | { kind: 'corner' | 'up' | 'down' | 'taken'; t: number } },
+  /** a line of Sergeant Rowe's is on screen (WalkPage): on Bhag's morning he gestures across the road while he says it */
+  roweSays: false,
   /** Edward Lyle's choices (lyle.ts), and where he is in the afternoon: met = the sergeant has stopped Mr. Chen; behind = behind the line. */
   lyle: { noon: null as LyleNoon | null, ask: null as LyleAsk | null, wrote: null as LyleWrote | null, met: false, behind: false,
     /** the sergeant walking you in through the gate: how far along ESCORT you are (Story moves you both; WalkPage starts it) */
-    escort: null as null | { s: number } },
+    escort: null as null | { s: number; out?: boolean; done?: boolean } }, // out: walked out again after the firing (done: arrived)
   /** Things the player can't walk through that aren't in the crowd: the constable at the crossing. */
   solids: [] as { x: number; z: number; r: number }[],
   /** The cart you pull (pull / checkpoint): hitch at you, body trailing. Chen rides at its seat. */
@@ -58,7 +63,7 @@ export const GATEPOST = { x: -12.9, z: -7.0 } // where he is after the firing: t
 
 export const resetStory = () => {
   story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
-  story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null // story.as stays: it comes from the URL
+  story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null; story.bhag.lift = null; story.roweSays = false // story.as stays: it comes from the URL
   story.lyle.noon = null; story.lyle.ask = null; story.lyle.wrote = null; story.lyle.met = false; story.lyle.behind = false; story.lyle.escort = null
   story.cart.on = false; story.escape = false
 }

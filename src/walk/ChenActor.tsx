@@ -25,6 +25,7 @@ function sitClip(sitter: { scene: Object3D; animations: AnimationClip[] }, own: 
   return [new AnimationClip('Sit', src.duration, tracks)]
 }
 
+const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
 const EYE_LIMIT = (25 * Math.PI) / 180
 const HEAD_LIMIT = (55 * Math.PI) / 180
 
@@ -91,7 +92,8 @@ export default function ChenActor() {
 
   const blink = useRef({ next: 1.5, t: -1 })
   const target = useRef(PACE.a)
-  const tmp = useMemo(() => ({ v: new Vector3(), p: new Vector3(), d: new Vector3(), q: new Quaternion(), q2: new Quaternion(), qw: new Quaternion(), fwd: new Vector3(), id: new Quaternion() }), [])
+  const tmp = useMemo(() => ({ v: new Vector3(), p: new Vector3(), d: new Vector3(), e: new Vector3(), q: new Quaternion(), q2: new Quaternion(), qw: new Quaternion(), fwd: new Vector3(), id: new Quaternion() }), [])
+  const board = useRef({ side: 0 as number, t: -1, from: new Vector3() }) // climbing into your rickshaw
   const look = useRef({ head: 0, eyes: 0 }) // eased weights, so attention never snaps on or off (review B3)
 
   useFrame(({ clock }, rawDt) => {
@@ -104,20 +106,45 @@ export default function ChenActor() {
     if (chen.state === 'pace' && dist < ATTEND_DIST) chen.state = 'attend'
     else if (chen.state === 'attend' && dist > RELEASE_DIST) chen.state = 'pace'
     let wantYaw = chen.yaw
+    if (chen.state !== 'board') { board.current.side = 0; board.current.t = -1 }
     rig.scene.visible = chen.state !== 'gone'
     if (chen.state === 'gone') { chen.pos.set(999, 0, 999); return }
     if (chen.state === 'ride') { // in your rickshaw's seat
       chen.pos.copy(story.cart.seat); chen.yaw = wantYaw = story.cart.seatYaw
       play('Sit', 0.2)
-    } else if (chen.state === 'board') { // hurrying to your rickshaw at the kerb, then into its seat
-      const side = tmp.d.set(story.cart.seat.x - chen.pos.x, 0, story.cart.seat.z + 0.55 - chen.pos.z) // beside the seat, kerb side
+    } else if (chen.state === 'board') { // hurrying to your rickshaw (you are between its shafts), up onto the footboard and into the seat
+      // in the cart's own frame: forward f, right r; the seat 1.65 m behind the hitch, the footboard ~1 m, the wheels at ±0.52
+      const sy = story.cart.seatYaw, S = story.cart.seat
+      const fx = Math.sin(sy), fz = Math.cos(sy), rx = Math.cos(sy), rz = -Math.sin(sy)
+      const B = board.current
+      if (B.side === 0) B.side = (chen.pos.x - S.x) * rx + (chen.pos.z - S.z) * rz >= 0 ? 1 : -1 // the side he is on
+      const side = tmp.p.set(S.x + fx * 0.8 + rx * 0.58 * B.side, groundY(S.z), S.z + fz * 0.8 + rz * 0.58 * B.side) // just ahead of the wheel
+      const foot = tmp.e.set(S.x + fx * 0.65, 0.45, S.z + fz * 0.65) // on the footboard
       const walk = rig.actions.Walk
-      if (side.length() > 0.2) {
-        wantYaw = Math.atan2(side.x, side.z); play('Walk', 0.2)
-        if (walk) walk.timeScale = 1.6
-        chen.pos.addScaledVector(side.normalize(), WALK_SPEED * 1.6 * dt)
-        chen.pos.y = groundY(chen.pos.z)
-      } else { if (walk) walk.timeScale = 1; chen.state = 'ride' }
+      if (B.t < 0) {
+        const to = tmp.d.set(side.x - chen.pos.x, 0, side.z - chen.pos.z)
+        if (to.length() > 0.12) {
+          wantYaw = Math.atan2(to.x, to.z); play('Walk', 0.2)
+          if (walk) walk.timeScale = 1.6
+          const len = to.length()
+          chen.pos.addScaledVector(to.normalize(), Math.min(len, WALK_SPEED * 1.6 * dt))
+          chen.pos.y = groundY(chen.pos.z)
+        } else { B.t = 0; if (walk) walk.timeScale = 1; B.from.copy(chen.pos) }
+      }
+      if (B.t >= 0) { // a step up onto the board (0.45 s), then he turns and sits back into the seat (0.8 s)
+        B.t += dt
+        if (B.t < 0.45) {
+          const u = ease(B.t / 0.45)
+          chen.pos.lerpVectors(B.from, foot, u); chen.pos.y = B.from.y + (foot.y - B.from.y) * Math.sin((u * Math.PI) / 2)
+          wantYaw = Math.atan2(-fx, -fz); play('Idle', 0.25)
+        } else {
+          const u = ease((B.t - 0.45) / 0.8)
+          chen.pos.lerpVectors(foot, S, u)
+          wantYaw = sy; chen.yaw += Math.atan2(Math.sin(sy - chen.yaw), Math.cos(sy - chen.yaw)) * Math.min(1, dt * 6)
+          play('Sit', 0.55)
+          if (u >= 1) chen.state = 'ride'
+        }
+      }
     } else if (chen.state === 'hand') { // Lyle's morning: handing out his leaflets across the road
       chen.pos.set(LEAFLETER.x, 0.12, LEAFLETER.z); wantYaw = LEAFLETER.yaw
       play('Talk')
@@ -130,7 +157,7 @@ export default function ChenActor() {
       else { wantYaw = Math.PI; play('Idle') }
     } else if (chen.state === 'down') { // on the plinth of the gatepost, facing the road
       wantYaw = chen.yaw = 0.7
-      chen.pos.y = 0.12 // on the pavement: the Sit clip itself puts the seat 0.42 m up, the plinth's top (adding 0.42 here floated him)
+      chen.pos.y = 0.37 // the Sit clip puts his hips 0.26 m above his root (measured); the plinth's top is at 0.54, so this sits him on it (at 0.12 he was sunk in it to the waist)
       play('Sit', 0.6)
     } else if (chen.state === 'pace') {
       const to = tmp.d.subVectors(target.current, chen.pos)
@@ -168,6 +195,22 @@ export default function ChenActor() {
         tmp.d.set(0, -1, 0)
         tmp.p.copy(tmp.d).multiplyScalar(Math.cos((deg * w * Math.PI) / 180)).addScaledVector(tmp.fwd, Math.sin((deg * w * Math.PI) / 180)).normalize()
         tmp.q.setFromUnitVectors(tmp.d, tmp.p) // world-space swing from hanging down toward his front
+        tmp.qw.premultiply(tmp.q)
+        b.parent!.getWorldQuaternion(tmp.q2).invert()
+        b.quaternion.copy(tmp.q2.multiply(tmp.qw))
+        b.updateMatrixWorld(true)
+      }
+    }
+    if (chen.state === 'down') { // "holding his shoulder": the right hand across to the left shoulder (world-space aims over the Sit clip)
+      const F = tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw)), sn = Math.sin(chen.yaw), cs = Math.cos(chen.yaw)
+      const aims: [string, number, number, number][] = [['upperarm_r', -0.75, 0.55, 0.35], ['lowerarm_r', 0.22, 0.1, 0.95]] // (up, forward, his left)
+      for (const [name, u, f2, l] of aims) {
+        const b = rig.arm[name]
+        if (!b) continue
+        tmp.p.set(F.x * f2 + cs * l, u, F.z * f2 - sn * l).normalize()
+        b.getWorldQuaternion(tmp.qw)
+        tmp.d.set(0, 1, 0).applyQuaternion(tmp.qw).normalize() // the bone runs along its +Y
+        tmp.q.setFromUnitVectors(tmp.d, tmp.p)
         tmp.qw.premultiply(tmp.q)
         b.parent!.getWorldQuaternion(tmp.q2).invert()
         b.quaternion.copy(tmp.q2.multiply(tmp.qw))

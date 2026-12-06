@@ -50,7 +50,7 @@ export const STROLL_CUES: Cue[] = [
 ]
 /** Lines that come as you walk west (when you pass x; spaced out so they don't tread on each other). */
 export const STROLL_PLACES: (Cue & { x: number })[] = [
-  { x: 23, at: 0, who: '', text: 'At the Chekiang Road corner a Sikh constable is stopping rickshaws and lifting their seat cushions. He does not stop you. Nobody on this pavement will.' },
+  { x: 23, at: 0, who: '', text: 'At the Chekiang Road corner a Sikh constable is stopping rickshaws and lifting their seat cushions. He glances at your hat and turns back to the next one.' },
   { x: 12, at: 0, who: '', text: 'A puller trots alongside with his empty rickshaw. “Ricsha, master? Ricsha?” You shake your head without looking, and he drops back.' },
   { x: 0, at: 0, who: '', text: 'Across the road a student is handing printed sheets to anyone who will take one: a shop boy, a carter, a woman with a basket. He does not offer you one.' },
   { x: -12, at: 0, who: '', text: 'Across the road is Louza Police Station, with two constables at the gate. Mr. Wu’s shop is just ahead.' },
@@ -110,7 +110,7 @@ export const LYLE_BEATS: Record<string, Beat> = {
   gate: {
     lines: [
       { who: 'Sergeant Rowe', text: 'Mr. Lyle! (to Mr. Chen, sharply) Not you. Back.', tag: 'fiction' },
-      { who: '', text: 'Mr. Chen stops where the sergeant’s hand tells him to. You walk on. Nobody puts out a hand to you.', tag: 'fiction' },
+      { who: '', text: 'Mr. Chen stops where the sergeant’s hand tells him to. You walk on, and the hand comes down to let you by.', tag: 'fiction' },
     ],
     choices: [
       { key: '1', label: 'Ask him to let you take the student who was speaking home: he is Mr. Chen’s brother', next: 'boy' },
@@ -121,9 +121,9 @@ export const LYLE_BEATS: Record<string, Beat> = {
   boy: {
     lines: [
       { who: 'Sergeant Rowe', text: 'Not now, sir. Stand back.', tag: 'fiction' },
-      { who: '', text: 'He does not ask which boy. He has heard you; that is what you are owed, and all you get.', tag: 'fiction' },
+      { who: '', text: 'He does not ask which boy.', tag: 'fiction' },
       { who: 'Sergeant Rowe', text: 'Behind the line, if you please, sir. It isn’t safe out here.', tag: 'fiction' },
-      { who: '', text: 'He walks you through the gate himself. Behind the rifles is the safest place on Nanking Road.', tag: 'interpretation' },
+      { who: '', text: 'He walks you through the gate himself, and finds you a place behind the rifles.', tag: 'fiction' },
     ],
     end: true,
   },
@@ -131,14 +131,14 @@ export const LYLE_BEATS: Record<string, Beat> = {
     lines: [
       { who: 'Sergeant Rowe', text: 'With respect, sir, you haven’t been here since two. Stand back.', tag: 'fiction' },
       { who: 'Sergeant Rowe', text: 'Behind the line, if you please. It isn’t safe out here.', tag: 'fiction' },
-      { who: '', text: 'He walks you through the gate himself. Behind the rifles is the safest place on Nanking Road.', tag: 'interpretation' },
+      { who: '', text: 'He walks you through the gate himself, and finds you a place behind the rifles.', tag: 'fiction' },
     ],
     end: true,
   },
   inside: {
     lines: [
       { who: 'Sergeant Rowe', text: 'Of course, sir. Behind the line. This way.', tag: 'fiction' },
-      { who: '', text: 'He walks you through the gate himself. Behind the rifles is the safest place on Nanking Road.', tag: 'interpretation' },
+      { who: '', text: 'He walks you through the gate himself, and finds you a place behind the rifles.', tag: 'fiction' },
     ],
     end: true,
   },
@@ -162,7 +162,7 @@ export const LYLE_AFTERNOON_CARD = {
 
 /** The afternoon, walking to the gate with Mr. Chen (his lines drop out once the sergeant has stopped him). */
 export const LYLE_CUES: Cue[] = [
-  { at: 2, who: '', text: 'The crowd fills the road outside the station. Where you walk, it makes room. It does not do that for Mr. Chen.' },
+  { at: 2, who: '', text: 'The crowd fills the road outside the station. People look round at you, and step aside. Mr. Chen keeps close behind you, in the gap you leave.' },
   { at: 4.5, who: 'Chen Liang', text: '(in Chinese, to the crowd. You do not understand a word of it.)', talk: true },
   { at: 8.5, who: 'Mr. Chen', text: '(beside you) That is my brother. He says: Gu Zhenghong was a worker, they shot him at the mill, and when we said his name they arrested us for it.' },
   { at: 16, who: 'Chen Liang', text: '(in Chinese, louder. The crowd answers him.)', talk: true },
@@ -179,9 +179,9 @@ export const LYLE_AFTER: Beat = {
   lines: [
     { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. Beyond the line of police officers, you can see people lying on the street.', tag: 'fiction' },
     { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
-    { who: '', text: 'By the east pier the student who was speaking is sitting against the stone, holding his shoulder. Mr. Chen is with him.', tag: 'fiction' },
-    { who: 'Sergeant Rowe', text: 'You had better go home, Mr. Lyle. Nobody will stop you.', tag: 'fiction' },
-    { who: '', text: 'Nobody does.', tag: 'fiction' },
+    { who: 'Sergeant Rowe', text: 'You had better go home, Mr. Lyle. I’ll see you out.', tag: 'fiction' },
+    { who: '', text: 'He takes you out through the line and along the front of the station, round the people on the ground.', tag: 'fiction' },
+    { who: '', text: 'By the east pier the student who was speaking is sitting against the stone, holding his shoulder. Mr. Chen is with him. He does not look up as you pass.', tag: 'fiction' },
   ],
   end: true,
 }
@@ -197,7 +197,7 @@ export const LYLE_LETTER = (noon: LyleNoon | null): Beat => ({
   lines: [
     { who: '', text: 'Evening, at your desk. The cable to Manchester is still not sent. Beside it, a sheet of the firm’s paper, and a letter you have started.', tag: 'fiction' },
     { who: 'Your letter', text: LETTER_TEXT(noon), tag: 'fiction' },
-    { who: '', text: 'Nobody asked you to write it. You can send it wherever you like, and it will be read.', tag: 'interpretation' },
+    { who: '', text: 'The Settlement Times takes letters for Monday until ten tonight. The Secretary to the Council answers every ratepayer who writes.', tag: 'fiction' },
   ],
   choices: [
     { key: '1', label: 'Send it to the Settlement Times', next: 'paper' },
@@ -210,7 +210,7 @@ export const LYLE_WROTE: Record<LyleWrote, Beat> = {
   paper: {
     lines: [
       { who: '', text: 'The Settlement Times prints it on Monday, under Correspondence, signed A Ratepayer. Underneath, the editor adds a line: the police, by every other account, acted with commendable restraint.', tag: 'fiction' },
-      { who: '', text: 'It is read over breakfast by the people who elect the Council. Of everyone who stood at the gate that afternoon, you are the one whose own words they read.', tag: 'interpretation' },
+      { who: '', text: 'It is read over breakfast by the people who elect the Council.', tag: 'fiction' },
       QUORUM,
     ],
     end: true,
@@ -226,7 +226,7 @@ export const LYLE_WROTE: Record<LyleWrote, Beat> = {
   cable: {
     lines: [
       { who: 'Your cable', text: CABLE_TEXT, tag: 'fiction' },
-      { who: '', text: 'You tear up the letter. Nobody asked you to write it, and nobody will ask why you didn’t.', tag: 'fiction' },
+      { who: '', text: 'You tear up the letter and drop the pieces in the basket. The cable goes at nine; Manchester will have it before breakfast.', tag: 'fiction' },
       QUORUM,
     ],
     end: true,
