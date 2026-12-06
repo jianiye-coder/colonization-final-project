@@ -20,7 +20,7 @@ const ROWE = { x: -17.0, z: -17.05, yaw: 0 } // behind the desk, facing you (sou
 const LIME = '#e2dccb', DADO = '#33463a', FLOOR = '#5b5146', WOOD = '#3f2c1d'
 
 function Rowe() {
-  const gltf = useGLTF(modelUrl('constable'))
+  const gltf = useGLTF(modelUrl('rowe')) // a European face (the street's Rowe wore the Chinese constable's)
   const { scene, mixer } = useMemo(() => {
     const s = cloneSkinned(gltf.scene) as Object3D
     s.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; if (/_lod1$/.test(m.name)) m.visible = false } })

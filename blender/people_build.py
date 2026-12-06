@@ -534,14 +534,14 @@ def sleeve_badge(P, garment, tile):
 CONSTABLE_A = [("head/head-square", 0.3), ("chin/chin-width-incr", 0.25), ("chin/chin-prominent-incr", 0.15), ("nose/nose-scale-horiz-incr", 0.15), ("eyebrows/eyebrows-angle-down", 0.2), ("mouth/mouth-scale-horiz-decr", 0.1)]
 
 
-def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weight=0.45, skin="young_asian", tone="#bf9474"):
+def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weight=0.45, skin="young_asian", tone="#bf9474", race=None, brow_tone=None):
     """Chinese constable of the SMP (composite): dark-blue serge tunic with a stand collar and brass buttons,
     belt, dark-blue trousers, black shoes, peaked cap with the Settlement badge. On watch.
     constable_b / constable_c: the same uniform on other men, so the line at the gate is not one face four times."""
     P = L.Person(name)
     P.meta["cap_color"] = "#1f2638"
-    L.build_human(P, dict(gender=1.0, age=age, muscle=0.58, weight=weight, proportions=0.6, height=height), ASIAN, ident,
-                  skin=dict(path=SKIN[skin], tone=tone, sat=0.84))
+    sk = dict(path=SKIN[skin], tone=tone, sat=0.84, **({"brow_tone": brow_tone} if brow_tone else {}))
+    L.build_human(P, dict(gender=1.0, age=age, muscle=0.58, weight=weight, proportions=0.6, height=height), race or ASIAN, ident, skin=sk)
     L.remember_feet(P)
     cloth(P, "serge", "#1f2638", 1, noise=0.05)
     cloth(P, "serget", "#1c2233", 2, noise=0.05)
@@ -572,7 +572,7 @@ def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weig
     cloth(P, "sole", "#1a1716", 0, noise=0.03, size=64)
     L.shoes(P, "shoe", "sole", None, boot=0.09, height=0.052)
     P.meta.update(kind="sentry", idles=[("Watch", "watch", 7), ("AtEase", "behind", 6)])
-    if name == "constable":  # also Sergeant Rowe (tinted), who walks Lyle in through the gate
+    if name in ("constable", "rowe"):  # the sergeant walks Lyle in through the gate
         P.meta["walks_too"] = True
     return P
 
@@ -681,6 +681,10 @@ CAST = {
                                                           ("mouth/mouth-angles-down", 0.3), ("eyebrows/eyebrows-angle-down", 0.25)],
                              "#34486b", "#2c3340", hat="wide_straw", drape_towel=True, tan="#8f6142", body="#2b211b", weight=0.3, stubble=0.85, coat_noise=0.14),
     "constable": v_constable,
+    # Sergeant Rowe, a British sergeant of the SMP (composite): until now he wore the Chinese constable's face, which
+    # showed close to in the charge room; the same uniform (tinted darker in the game) on a European
+    "rowe": lambda: v_constable("rowe", [("head/head-oval", 0.3), ("chin/chin-prominent-incr", 0.3), ("nose/nose-hump-incr", 0.3), ("nose/nose-scale-vert-incr", 0.25), ("eyebrows/eyebrows-trans-down", 0.25), ("mouth/mouth-scale-horiz-decr", 0.1)],
+                                age=0.6, height=0.64, weight=0.56, skin="middle_cauc", tone="#d2a88c", race=CAUC, brow_tone="#5a4030"),
     # older and rounder in the face, shorter and heavier
     "constable_b": lambda: v_constable("constable_b", [("head/head-round", 0.35), ("cheek/l-cheek-volume-incr", 0.3), ("cheek/r-cheek-volume-incr", 0.3), ("nose/nose-flaring-incr", 0.3), ("nose/nose-scale-vert-decr", 0.15), ("eyes/l-eye-bag-incr", 0.3), ("eyes/r-eye-bag-incr", 0.3), ("mouth/mouth-lowerlip-volume-incr", 0.2)],
                                        age=0.62, height=0.5, weight=0.56, skin="middle_asian", tone="#b38a6a"),
