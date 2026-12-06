@@ -30,9 +30,11 @@ VOICEBANK = os.path.expanduser("~/.cache/kokoro/voices-v1.0.bin")
 # speaker -> (Kokoro voice, phoneme language, speed)
 VOICES = {
     "Sergeant Rowe": ("bm_george", "en-gb", 1.0),   # British sergeant
-    "Mr. Chen": ("zm_yunxi", "en-us", 0.95),        # the comprador's clerk, English learned for the job
-    "Chen Liang": ("zm_yunjian", "en-us", 1.05),    # 19, a student
-    "Mr. Wu": ("zm_yunyang", "en-us", 0.92),        # the piece-goods dealer, older
+    # the Chinese speakers in plain English voices, told apart by timbre (Jenny: no Chinese-accented English);
+    # median pitch of each, measured: fenrir ~145 Hz, michael ~120 Hz, onyx ~89 Hz
+    "Mr. Chen": ("am_michael", "en-us", 0.97),      # the comprador's clerk
+    "Chen Liang": ("am_fenrir", "en-us", 1.05),     # 19, a student: the lightest of the three
+    "Mr. Wu": ("am_onyx", "en-us", 0.94),           # the piece-goods dealer, older: the deepest
     "": ("af_heart", "en-us", 1.0),                 # the narrator
 }
 
