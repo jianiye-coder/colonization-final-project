@@ -91,7 +91,6 @@ const NEXT = Object.fromEntries((['zhou', 'bhag', 'lyle'] as const).map((w) => {
   const c = playable.find((p) => p.id === SEAT[w])
   return [w, { name: c?.name ?? LIVES[w].label, role: c?.role ?? '', portrait: c?.portrait, hook: HOOK[w] }]
 })) as Record<'zhou' | 'bhag' | 'lyle', { name: string; role: string; portrait?: string; hook: string }>
-import Tag from '../ui/Tag'
 import { INVENTED } from '../walk/Aftermath'
 
 const MARK = /\[\[(\w+)\|(.+?)\]\]/g
@@ -313,7 +312,7 @@ export default function Record() {
       <div className="rec__docs">
         {RECORDS.map((r, i) => (
           <article key={r.id} className={`rec__doc rec__doc--${r.id}`}>
-            <div className="rec__head"><b>{r.kind}</b><Tag kind="fiction" /></div>
+            <div className="rec__head"><b>{r.kind}</b></div>
             <p className="rec__by">{r.author}</p>
             <Doc r={r} paras={bodies[i]} hl={hl} k={act + wrote + sign} />
           </article>
