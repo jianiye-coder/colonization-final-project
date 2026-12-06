@@ -49,10 +49,9 @@ const STREET_LIFE: Stage[] = ['morning', 'pull', 'checkpoint', 'post', 'stroll']
 const HUD_TIME: Record<Stage, string> = { post: 'Morning, Chekiang Road corner', stroll: 'Morning', office: 'Noon, Lyle, Gresham & Co.', morning: 'Morning', pull: 'Late morning', checkpoint: 'Noon', afternoon: 'Afternoon, 3.15 p.m.', gate: 'Afternoon, 3.35 p.m.', volley: 'Afternoon, 3.37 p.m.', after: 'Afternoon', photo: 'Afternoon' }
 
 /** First-visit coaching, one step at a time: look, walk; then only the objective stays. */
-type Guide = 'look' | 'walk' | 'done'
+type Guide = 'look' | 'done' // (no arrow-key / Shift tip in the middle of the screen: the Controls panel has the keys; Jenny)
 const COACH: Record<Exclude<Guide, 'done'>, string> = {
   look: 'Move the mouse to look around',
-  walk: 'Arrow keys to walk · hold Shift to hurry',
 }
 
 /**
@@ -135,8 +134,7 @@ export default function WalkPage() {
       g.yaw = fp.yaw; g.pitch = fp.pitch
       const s = guideRef.current
       let next: Guide = s
-      if (s === 'look' && g.look > 0.9) next = 'walk'
-      else if (s === 'walk' && fp.pos.distanceTo(g.from) > 2.5) next = 'done'
+      if (s === 'look' && g.look > 0.9) next = 'done'
       if (next !== s) { g.from.copy(fp.pos); g.since = 0; setGuide(next) }
     }, 250)
     return () => clearInterval(id)
