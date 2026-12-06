@@ -15,6 +15,9 @@ export type LyleWrote = 'paper' | 'council' | 'cable'
 
 /** Where things are on Lyle's day (game metres: x east, z south; the south pavement is z 5…8.6). */
 export const LYLE_START = { x: 27.5, z: 7.4 } // the door of Lyle, Gresham & Co., by the Chekiang Road corner (compressed)
+/** "Across the road a student is handing printed sheets to anyone who will take one": Chen Liang (Mr. Chen's
+ * brother, whose name Lyle never asks) on the north pavement by the kerb, turned to the passers-by. */
+export const LEAFLETER = { x: -0.6, z: -5.7, yaw: 0.5 }
 export const MR_CHEN_DOOR = { x: 26.4, z: 8.15 } // Mr. Chen sees you off at the door
 export const WU = { x: -26.6, z: 8.1 } // Mr. Wu's piece-goods shop, at the Louza end of the south pavement
 export const ROWE_GATE = { x: -13.3, z: -6.45 } // the sergeant by the east gate pier in the afternoon, on the street side of the line
@@ -37,8 +40,10 @@ export const LYLE_INTRO = {
 
 /** Morning at the door (timed; Mr. Chen, the comprador's clerk, sees you off). */
 export const STROLL_CUES: Cue[] = [
-  { at: 1.5, who: 'Mr. Chen', text: 'Mr. Lyle. The comprador says the Japanese mills are still shut and the dealers are holding back orders. Mr. Wu has not taken his cloth.' },
-  { at: 10, who: 'Mr. Chen', text: 'He asks if you would see Mr. Wu yourself, sir, at his shop by Louza. A partner calling in person: it would mean something.' },
+  { at: 1.5, who: 'Mr. Chen', text: 'Mr. Lyle. The comprador says the Japanese mills are still shut and the dealers are holding back their orders. Mr. Wu has not taken his cloth.' },
+  // who Mr. Wu is to you (Jenny: the player should know): the firm's biggest customer, and his order is stuck
+  { at: 10, who: 'Mr. Chen', text: 'Mr. Wu is our biggest dealer, sir. He buys our Manchester cotton by the bale and sells it on to the cloth shops. Forty bales of his order are still in our godown.' },
+  { at: 19, who: 'Mr. Chen', text: 'The comprador asks if you would see Mr. Wu yourself, sir, at his shop by Louza. A partner calling in person: it would mean something.' },
 ]
 /** Lines that come as you walk west (when you pass x; spaced out so they don't tread on each other). */
 export const STROLL_PLACES: (Cue & { x: number })[] = [
@@ -52,10 +57,11 @@ export const LYLE_BEATS: Record<string, Beat> = {
   wu: {
     lines: [
       { who: 'Mr. Wu', text: 'Mr. Lyle. You come yourself. Please, come in out of the street.', tag: 'fiction' },
+      { who: '', text: 'Mr. Wu has bought your firm’s cotton for nine years and sells it to half the cloth shops at this end of Nanking Road. When he holds back, your bales sit in the godown.', tag: 'fiction' },
       { who: '', text: 'He speaks a careful English that he learned clerking for a German house before the war.', tag: 'fiction' },
       { who: 'Mr. Wu', text: 'The Japanese mills are in trouble again. The workers have no wages, so the shops have no buyers, so I have no money for your cloth. When it is settled, I take it all.', tag: 'fiction' },
       { who: 'Mr. Wu', text: '(he nods at a printed sheet pasted on his shutter) And the students are saying a great deal these days.', tag: 'fiction' },
-      { who: '', text: 'The sheet is in Chinese. You have lived in Shanghai for thirteen years, and you cannot read a word of it.', tag: 'fiction' },
+      { who: '', text: 'The sheet is in Chinese. In thirteen years in Shanghai you have never had to learn to read it: the comprador and Mr. Chen read Chinese for you. Whatever the students are saying, you cannot tell whether it is about you.', tag: 'fiction' },
     ],
     end: true,
   },

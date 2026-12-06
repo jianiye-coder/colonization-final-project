@@ -98,7 +98,7 @@ export default function WalkPage() {
       chen.state = 'gone'; story.stage = 'post'; setStage('post')
     } else if (AS === 'lyle') { // at the door of the firm, by the Chekiang Road corner, facing west down the south pavement
       fp.pos.set(LYLE_START.x, 0.12, LYLE_START.z); fp.yaw = Math.PI / 2; fp.pitch = -0.03
-      chen.state = 'gone'; story.stage = 'stroll'; setStage('stroll')
+      chen.state = 'hand'; story.stage = 'stroll'; setStage('stroll') // handing out leaflets across the road (LEAFLETER)
     }
     fp.eye = AS === 'lyle' ? 1.70 : 1.62 // design v2 §2: Lyle 1.70 m (module state: set on every visit)
     metWu.current = false
@@ -210,7 +210,7 @@ export default function WalkPage() {
       fadeThen(900, () => { chen.state = 'gone'; setCard(true) })
     } else if (beatId === 'bhag.after') fadeThen(1400, () => { setBeatId('bhag.statement'); setLine(0) }, 'Evening.')
     else if (beatId.startsWith('signed.')) fadeThen(1200, toPhoto) // from the charge room straight to the photograph (no grey street in between)
-    else if (beatId === 'lyle.wu') fadeThen(1300, () => { go('office'); setBeatId('lyle.noon'); setLine(0) }, 'Noon.')
+    else if (beatId === 'lyle.wu') fadeThen(1300, () => { chen.state = 'gone'; go('office'); setBeatId('lyle.noon'); setLine(0) }, 'Noon.')
     else if (beatId === 'lyle.translate' || beatId === 'lyle.keep' || beatId === 'lyle.police') {
       story.lyle.noon = beatId.slice(5) as LyleNoon
       fadeThen(900, () => setCard(true))

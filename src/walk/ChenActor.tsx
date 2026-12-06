@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
-import { AnimationClip, AnimationMixer, Bone, LoopRepeat, Mesh, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three'
+import { AnimationClip, AnimationMixer, Bone, BoxGeometry, LoopRepeat, Mesh, MeshStandardMaterial, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three'
 import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp, groundY } from './scene'
 import { GATE, SPEAK, story } from './day'
+import { LEAFLETER } from './lyle'
 import { PEOPLE_V } from './PopulationCast'
 
 /**
@@ -45,6 +46,7 @@ export default function ChenActor() {
     const scene = gltf.scene
     const morphs: Mesh[] = []
     const eyes: { bone: Bone; rest: Quaternion; fwd: Vector3 }[] = []
+    const arm: Record<string, Bone> = {}
     let head: Bone | null = null
     scene.traverse((o) => {
       const m = o as Mesh
@@ -60,7 +62,12 @@ export default function ChenActor() {
       const b = o as Bone
       if (b.isBone && (b.name === 'eye_L' || b.name === 'eye_R')) eyes.push({ bone: b, rest: b.quaternion.clone(), fwd: new Vector3(0, 1, 0).applyQuaternion(b.quaternion).normalize() })
       if (b.isBone && b.name === 'head') head = b
+      if (b.isBone && (b.name === 'upperarm_r' || b.name === 'lowerarm_r' || b.name === 'hand_r')) arm[b.name] = b
     })
+    // a stack of printed sheets in his right hand, shown while he hands them out (Lyle's morning)
+    const sheets = new Mesh(new BoxGeometry(0.15, 0.014, 0.21), new MeshStandardMaterial({ color: '#ece5d2', roughness: 0.9 }))
+    sheets.position.set(0, 0.09, 0.03); sheets.rotation.set(0, 0, Math.PI / 2); sheets.visible = false; sheets.castShadow = true
+    arm.hand_r?.add(sheets)
     const mixer = new AnimationMixer(scene)
     const actions: Record<string, AnimationAction> = {}
     for (const clip of [...gltf.animations, ...sitClip(sitter, gltf)]) {
@@ -68,7 +75,7 @@ export default function ChenActor() {
       a.setLoop(LoopRepeat, Infinity)
       actions[clip.name] = a
     }
-    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions }
+    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, sheets }
   }, [gltf, sitter])
 
   const current = useRef<string>('')
@@ -111,6 +118,9 @@ export default function ChenActor() {
         chen.pos.addScaledVector(side.normalize(), WALK_SPEED * 1.6 * dt)
         chen.pos.y = groundY(chen.pos.z)
       } else { if (walk) walk.timeScale = 1; chen.state = 'ride' }
+    } else if (chen.state === 'hand') { // Lyle's morning: handing out his leaflets across the road
+      chen.pos.set(LEAFLETER.x, 0.12, LEAFLETER.z); wantYaw = LEAFLETER.yaw
+      play('Talk')
     } else if (chen.state === 'speak') { // on the pavement, to the crowd (south); on Bhag's day between the crowd and the line, turned toward it
       chen.pos.set(SPEAK.x, 0.12, SPEAK.z); wantYaw = story.as === 'bhag' ? -2.2 : 0.25
       play(chen.talking ? 'Talk' : 'Idle')
@@ -146,6 +156,24 @@ export default function ChenActor() {
     // --- animation, then the head and eyes on top of it
     rig.mixer.update(dt)
     rig.scene.updateMatrixWorld(true)
+    rig.sheets.visible = chen.state === 'hand'
+    if (chen.state === 'hand') { // every few seconds the arm comes up and forward, holding a sheet out
+      const ph = (t % 4.6) / 4.6
+      const w = Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.08) / 0.5))) ** 2
+      tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw))
+      for (const [name, deg] of [['upperarm_r', 58], ['lowerarm_r', 22]] as const) {
+        const b = rig.arm[name]
+        if (!b || w < 1e-3) continue
+        b.getWorldQuaternion(tmp.qw)
+        tmp.d.set(0, -1, 0)
+        tmp.p.copy(tmp.d).multiplyScalar(Math.cos((deg * w * Math.PI) / 180)).addScaledVector(tmp.fwd, Math.sin((deg * w * Math.PI) / 180)).normalize()
+        tmp.q.setFromUnitVectors(tmp.d, tmp.p) // world-space swing from hanging down toward his front
+        tmp.qw.premultiply(tmp.q)
+        b.parent!.getWorldQuaternion(tmp.q2).invert()
+        b.quaternion.copy(tmp.q2.multiply(tmp.qw))
+        b.updateMatrixWorld(true)
+      }
+    }
     // (on Bhag's day he also looks at you while he speaks: "He sees you in the line. He does not stop speaking.")
     const attentive = chen.state === 'attend' || chen.state === 'talk' || chen.state === 'ride' || (chen.state === 'speak' && story.as === 'bhag')
     const L = look.current
