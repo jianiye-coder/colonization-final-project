@@ -179,10 +179,12 @@ def v_gown(name, skin, age, ident, gown, hat=None, hair=CROP, vest=None, seed=0,
     L.trousers(P, "trousers", hem=0.04, puff=0.012, top_z=P.knee_z)  # only the shins show under the hem
     if vest:
         cloth(P, "vest", vest, 4, noise=0.05)
-        vo = L.jacket(P, "vest", slot=4, hem=-0.07, sleeve=-1.0, puff=0.038, flare=0.04, collar=False, name="Vest")
+        # short black sleeves a third of the way down the upper arm (Jenny: cut at the joint they looked too short)
+        cap = float(os.environ.get("VCAP", "0.3"))
+        vo = L.jacket(P, "vest", slot=4, hem=-0.07, sleeve=-1.0, puff=0.038, flare=0.04, collar=False, name="Vest", cap=cap)
         # the gown under the waistcoat showed through it in patches; its collar above the waistcoat's neckline and
         # its sleeves beyond the armholes stay whole (culled there, they were left ragged)
-        L.cull_under(P, g, vo, keep_fn=lambda p: p.z > P.neck_base or L.on_arm(P, p, t0=0.06, r=0.075))
+        L.cull_under(P, g, vo, keep_fn=lambda p: p.z > P.neck_base or L.on_arm(P, p, t0=cap + 0.06, r=0.075))
     hat_and_hair(P, hat, hair)
     L.cull_body(P)
     finish_shoes(P, "cloth")

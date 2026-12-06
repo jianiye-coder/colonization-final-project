@@ -590,9 +590,10 @@ def flatten_boundary(z_of, below=True, margin=0.03):
     return f
 
 
-def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, collar=True, name="Jacket", vneck=None, hem_curve=0.0, ring=False, decimate=None):
+def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, collar=True, name="Jacket", vneck=None, hem_curve=0.0, ring=False, decimate=None, cap=0.0):
     """Upper garment cut from the body. hem: metres relative to the pelvis joint; sleeve: fraction of the
-    forearm covered (1 = to the wrist); vneck: (depth below neck base, half width) opens a V at the front."""
+    forearm covered (1 = to the wrist); vneck: (depth below neck base, half width) opens a V at the front.
+    cap (sleeveless only): how far down the upper arm the shoulders run, as a fraction of the bone (0 = cut at the joint)."""
     pt, nb, ct = P.pelvis_top, P.neck_base, P.collar_top
 
     def hem_z(x):
@@ -607,8 +608,8 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
             return False  # a waistcoat: a level neckline whatever bone the skin follows (the chest's ran up the neck in tongues)
         if gname == "neck_01":
             return p.z < ct if collar else p.z < nb + 0.005
-        if sleeve < 0 and (gname in ("lowerarm_l", "lowerarm_r") or on_arm(P, p)):
-            return False  # sleeveless (waistcoat): cut round the arm at the shoulder joint (by shape, not by weight group)
+        if sleeve < 0 and (gname in ("lowerarm_l", "lowerarm_r") or on_arm(P, p, t0=cap)):
+            return False  # sleeveless (waistcoat): cut round the arm at the shoulder joint, or `cap` down it (by shape, not by weight group)
         if gname in ("lowerarm_l", "lowerarm_r") and arm_t(P, p, gname) > sleeve:
             return False
         if gname in ("pelvis", "spine_01", "spine_02") and p.z < hem_z(p.x):
