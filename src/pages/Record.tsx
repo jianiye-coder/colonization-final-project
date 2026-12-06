@@ -375,7 +375,7 @@ export default function Record() {
 
       {/* last (Jenny): the other lives, after the real records and the 1943 coda */}
       <section className="rec__next" ref={next}>
-        <h2>Now stand somewhere else at 3.37</h2>
+        <h2>Play the same afternoon as someone else</h2>
         <div className="rec__lives">
           {others.map((w) => {
             const c = NEXT[w]
