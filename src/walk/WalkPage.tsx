@@ -13,6 +13,7 @@ import Office, { OFFICE, OFFICE_SEAT } from './Office'
 import WuHandbill from './WuHandbill'
 import ChargeRoom, { CHARGE, CHARGE_STAND } from './ChargeRoom'
 import Atmosphere, { AtmosphereGrade } from './Atmosphere'
+import SpeakerFocus, { speaker } from './SpeakerFocus'
 import TramCar from './TramCar'
 import TramTracks from './TramTracks'
 import Intro from './Intro'
@@ -147,6 +148,8 @@ export default function WalkPage() {
   const bhagEvening = AS === 'bhag' && (beatId === 'bhag.statement' || !!beatId?.startsWith('signed.')) // the charge room
   const lyleEvening = AS === 'lyle' && (beatId === 'lyle.letter' || !!beatId?.startsWith('wrote.')) // the office by lamplight
   useEffect(() => { chen.talking = !!cur?.talk; shownAt.current = performance.now() }, [cur])
+  // who is speaking (SpeakerFocus lights them and darkens the street round them); a timed line counts too
+  useEffect(() => { speaker.who = cur?.who ?? cue?.who ?? '' }, [cur, cue])
   // Mr. Wu turns to the handbill on his shutter while he says so, and while you look at it
   useEffect(() => { story.wuNod = beatId === 'lyle.wu' && !!cur && (cur.text.includes('nods at a printed sheet') || cur.text.startsWith('The sheet is in Chinese')) }, [beatId, cur])
   // the hire: as the narration says, he hurries to your rickshaw at the kerb and sits in it
@@ -343,6 +346,7 @@ export default function WalkPage() {
     <div className={`walk${grey ? ' is-grey' : ''}`}>
       <Canvas shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 58, near: 0.05, far: 600, position: [fp.pos.x, fp.eye, fp.pos.z] }}>
         <Atmosphere />
+        <SpeakerFocus />
         <Suspense fallback={null}>
           <World exclude={LOUZA_RANGE} />
           <LouzaSection />

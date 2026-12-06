@@ -37,7 +37,7 @@ export const LYLE_INTRO = {
     { text: 'You are a junior partner in Lyle, Gresham & Co., a British house that sells Manchester cotton piece goods to Chinese dealers. You came out from Manchester in 1912. The firm is invented, and so are you.', tag: 'fiction' as const },
     { text: 'As a British subject you can be tried only by a British court, even here. As a foreign ratepayer you have a vote for the Shanghai Municipal Council, which governs the Settlement. Most of the Settlement’s people are Chinese, and they have no vote at all.', tag: 'fact' as const },
     { text: 'On Tuesday, 2 June, the foreign ratepayers are called to a special meeting to vote on new by-laws. Among them is a by-law on printed matter that the Chinese papers and the students have been campaigning against.', tag: 'fact' as const },
-    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' as const },
+    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
   ],
 }
 
@@ -218,7 +218,7 @@ export const LYLE_WROTE: Record<LyleWrote, Beat> = {
   council: {
     lines: [
       { who: '', text: 'The Secretary to the Council acknowledges your letter in two lines and sends a copy to the Commissioner of Police. It goes into the files.', tag: 'fiction' },
-      { who: '', text: 'The Council’s files survived. A century later, letters like yours are easier to find than anything the students printed.', tag: 'interpretation' },
+      { who: '', text: 'The Council’s files survived. A century later, a letter like yours can still be found in them.', tag: 'interpretation' },
       QUORUM,
     ],
     end: true,

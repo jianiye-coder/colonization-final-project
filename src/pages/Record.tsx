@@ -50,7 +50,7 @@ const CHOICES: Record<'zhou' | 'bhag' | 'lyle', Choice> = {
   },
   lyle: {
     verb: 'That evening, you',
-    note: 'Of the three lives, only yours can change what the papers say.',
+    note: 'You could put your own words in front of readers. What the others did was written up by someone else.',
     options: [
       { id: 'paper', label: 'wrote to the Settlement Times', had: 'written to the Settlement Times', result: 'So the foreign paper prints your letter, signed A Ratepayer, with the editor’s note underneath.' },
       { id: 'council', label: 'wrote to the Council', had: 'written to the Council', result: 'So a copy of your letter, asking for an inquiry, is attached to the police file, where it can still be found.' },
@@ -58,6 +58,25 @@ const CHOICES: Record<'zhou' | 'bhag' | 'lyle', Choice> = {
     ],
   },
 }
+/** "So the police file…" reads as a consequence of what you did; after "If you had …:" it is just "The police file…". */
+const unSo = (t: string) => t.replace(/^So (\w)/, (_, c: string) => c.toUpperCase())
+/** What the statement in the file says, for Bhag's rifle at the order (null: the day ended before it) and his signature. */
+const BHAG_RECORD = (fire: 'fire' | 'lower' | null, sign: 'sign' | 'refuse') => sign === 'refuse'
+  ? 'The statement goes into the file all the same, saying you fired when the order was given, with a note that P.C. 263 declined to sign it and is to be charged with disobedience.'
+  : fire === 'lower' ? 'The statement in the file still says you fired when the order was given.'
+    : fire === 'fire' ? 'The statement in the file says you fired when the order was given. That is so; the words are still not yours.'
+      : 'The statement in the file says you fired when the order was given.'
+/** The opening's second paragraph: Lyle's own letter is in one of the records if he printed or filed it. */
+const LEAD2: Record<'paper' | 'council' | 'cable' | 'none', string> = {
+  none: 'But none of them is yours. A police sergeant, a foreign reporter and a Chinese newspaper each wrote about the same afternoon from where they stood, for their own readers.',
+  cable: 'But none of them is yours. A police sergeant, a foreign reporter and a Chinese newspaper each wrote about the same afternoon from where they stood, for their own readers.',
+  paper: 'One of them prints your letter. But the editor decides where it appears, what it sits beside, and what he adds underneath. The other two were written by people who stood elsewhere, for their own readers.',
+  council: 'A copy of your letter is attached to one of them, the police file. But the Council’s Secretary filed it there, and who reads it, and when, is not up to you. The other two were written by people who stood elsewhere, for their own readers.',
+}
+/** "Who is missing from the records": whether the police file names Chen Liang depends on Bhag Singh's notebook at noon. */
+const CHEN_NOT_IN_FILE = 'Chen Liang is named in the Chinese paper but not in the police file.'
+const CHEN_NAMED = 'Chen Liang is named in the Chinese paper, and in the police file too, because you wrote his name down at noon: there he is a passenger stopped at a checkpoint. A name in the file does not change whose file it is.'
+const CHEN_UNNAMED = 'Chen Liang is named in the Chinese paper. The police file keeps only a kind of person, “a student”, “one wounded man”, not Chen Liang himself.'
 /** What the others are called from where Bhag Singh stood. */
 const BHAG_SEES: Partial<Record<Key, string>> = { zhou: 'The puller from the morning', chen: 'The student from the rickshaw', bhag: 'You', crowd: 'A wall of faces', fire: 'The inspector’s order, and the line', dead: 'Nobody will ever ask you' }
 /** …and from where Edward Lyle stood. */
@@ -67,9 +86,9 @@ const LIVES = { zhou: { href: location.pathname + '#/walk', label: 'Zhou Desheng
 /** The switch-life panel: who each of the other lives is, and what is different about where they stand. */
 const SEAT = { zhou: 'C2', bhag: 'C3', lyle: 'C1' } as const
 const HOOK = {
-  zhou: 'Pull a student and his bundle of handbills down Nanking Road. Whatever you do at the gate, no record will ever ask your name.',
+  zhou: 'Pull a student and his bundle of handbills down Nanking Road. Whatever you do at the gate, others will decide how to write it down.',
   bhag: 'Stand in the line at the Louza gate when the order comes. Your statement is written for you, in English.',
-  lyle: 'Walk through a crowd that makes room for you. Of the three lives, only yours can change what the papers say.',
+  lyle: 'Walk through a crowd that makes room for you. That evening, you can send the papers your own account.',
 } as const
 const NEXT = Object.fromEntries((['zhou', 'bhag', 'lyle'] as const).map((w) => {
   const c = playable.find((p) => p.id === SEAT[w])
@@ -236,6 +255,7 @@ export default function Record() {
   const chosenId = isLyle ? wrote : isBhag ? sign : act
   const chosen = choice.options.find((o) => o.id === chosenId) ?? choice.options[0]
   const ended = isLyle ? !mine.lyle?.wrote : isBhag ? !mine.bhag?.sign : !mine.act // left the day before choosing
+  const bhagFire = mine.bhag?.fire ?? null
   // on Bhag Singh's and Edward Lyle's days the puller stayed in the crowd: that is the version of him the records get
   const bodies = RECORDS.map((r) => r.body(isBhag || isLyle ? 'stay' : act, isBhag || isLyle ? null : mine.noon, bhagDay, lyleDay))
   const keys = KEYS.filter((x) => x.id !== 'lyle' || isLyle)
@@ -248,26 +268,47 @@ export default function Record() {
       <p className="eyebrow">After · 30 May 1925</p>
       <h1 className="rec__title">Three records of one afternoon</h1>
       <p className="lead rec__lead">What you did today changed what happened at the gate, so it changes what was written down. The three records below follow your choices.</p>
-      <p className="rec__lead2">But none of them is yours. A police sergeant, a foreign reporter and a Chinese newspaper each wrote about the same afternoon from where they stood, for their own readers. Each keeps what its writer saw and needed to say, and leaves the rest out. Read what each one calls the people at the gate, and who in each one does the shooting.</p>
+      <p className="rec__lead2">{LEAD2[isLyle && !ended ? wrote : 'none']} Each keeps what its writer saw and needed to say, and leaves the rest out. Read what each one calls the people at the gate, and who in each one does the shooting.</p>
       <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not.</p>
 
-      {/* what you did, and so what was written down; beside it, what the other choices would have left */}
-      <section className="rec__choice">
-        <div className="rec__chosen">
-          <p className="rec__kick">What you did</p>
-          <p className="rec__did">{choice.verb} <b>{chosen.label}</b>.{ended && <span className="rec__ended"> (You left the day before choosing; the records take this.)</span>}</p>
-          <p className="rec__result">{chosen.result}</p>
-          {choice.note && <p className="rec__note">{choice.note}</p>}
-        </div>
-        <aside className="rec__else">
-          <p className="rec__kick">Had you chosen otherwise</p>
-          {choice.options.filter((o) => o.id !== chosen.id).map((o) => (
-            <p key={o.id}><b>If you had {o.had ?? o.label}:</b> {o.result}</p>
-          ))}
-        </aside>
-      </section>
+      {/* what you did, and so what was written down; beside it, what the other choices would have left.
+          A day left before its last choice says so, and the records below are only an example */}
+      {ended ? (
+        <section className="rec__choice">
+          <div className="rec__chosen">
+            <p className="rec__kick">You left before the last choice</p>
+            <p className="rec__did">You left the day before your last choice.</p>
+            <p className="rec__result">The records below are an example. They do not mean you did any of these things.</p>
+          </div>
+          <aside className="rec__else">
+            <p className="rec__kick">What each choice would have left</p>
+            {choice.options.map((o) => <p key={o.id}><b>If you had {o.had ?? o.label}:</b> {unSo(o.result)}</p>)}
+          </aside>
+        </section>
+      ) : (
+        <section className="rec__choice">
+          <div className="rec__chosen">
+            <p className="rec__kick">What you did</p>
+            {isBhag ? <>
+              <p className="rec__did">{bhagFire === 'fire' ? <>At the order, you <b>fired</b>. </> : bhagFire === 'lower' ? <>At the order, you <b>lowered your rifle</b>. </> : null}That evening, you <b>{sign === 'refuse' ? 'refused to sign' : 'signed'}</b> the statement Sergeant Rowe had prepared.</p>
+              <p className="rec__kick">The record</p>
+              <p className="rec__result">{BHAG_RECORD(bhagFire, sign)}</p>
+            </> : <>
+              <p className="rec__did">{choice.verb} <b>{chosen.label}</b>.</p>
+              <p className="rec__result">{chosen.result}</p>
+            </>}
+            {choice.note && <p className="rec__note">{choice.note}</p>}
+          </div>
+          <aside className="rec__else">
+            <p className="rec__kick">Had you chosen otherwise</p>
+            {choice.options.filter((o) => o.id !== chosen.id).map((o) => (
+              <p key={o.id}><b>If you had {o.had ?? o.label}:</b> {isBhag ? BHAG_RECORD(bhagFire, o.id as 'sign' | 'refuse') : unSo(o.result)}</p>
+            ))}
+          </aside>
+        </section>
+      )}
       <p className="rec__own">{isLyle
-        ? <>Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have written anything, anywhere, and been read.</>}</>
+        ? <>Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have sent his letter to the paper or the Council instead.</>}</>
         : isBhag ? <>Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</>
           : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
 
@@ -318,7 +359,7 @@ export default function Record() {
           ))}
           <h3 className="rec__h">How to read them</h3>
           {REAL.filter((c) => c.tag !== 'fact').map((c) => (
-            <p key={c.title}><b>{c.title}.</b> {c.text}{c.source && <span className="rec__src"> {c.source}.</span>}</p>
+            <p key={c.title}><b>{c.title}.</b> {c.text.replace(CHEN_NOT_IN_FILE, isBhag && mine.bhag?.noon === 'name' ? CHEN_NAMED : CHEN_UNNAMED)}{c.source && <span className="rec__src"> {c.source}.</span>}</p>
           ))}
         </div>
       </section>

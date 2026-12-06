@@ -10,6 +10,9 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAST, LANES, MODELS, PAVE_BAND, PEOPLE_STYLE, RICKSHAW_LANE, RICKSHAW_SPAN, TURN, modelUrl, type CastMember, type Rickshaw, type Stander, type Tints, type Walker } from './PopulationCast'
 import { chen, crowd, fp, groundY, parked } from './scene'
 import { POLES } from './LouzaSection'
+import { CHECKPOINT, story } from './day'
+import { WU } from './lyle'
+import { speaker } from './SpeakerFocus'
 import { lockFeet, makeFeet, resetFeet, restoreFeet, type Feet } from './PopulationFeet'
 
 /**
@@ -333,7 +336,10 @@ export default function Population() {
     const px = fp.pos.x, pz = fp.pos.z
 
     // --- walkers: lanes, avoidance, turning at the ends
-    const talking = chen.state !== 'pace' // you and Chen Liang are in conversation: keep out from between you
+    // you and whoever you are talking to (Chen Liang, or Mr. Wu at his shop): keep out from between you
+    const wu = story.as === 'lyle' && story.stage === 'stroll' && Math.hypot(px - WU.x, pz - WU.z) < 4
+    talkAt.x = wu ? WU.x : chen.pos.x; talkAt.z = wu ? WU.z : chen.pos.z
+    const talking = chen.state !== 'pace' || !!speaker.who || wu
     for (const a of sim.walkers) stepWalker(a, dt, sim.walkers, sim.statics, px, pz, talking)
     // --- rickshaws
     for (const a of sim.ricks) stepRickshaw(a, dt, sim.ricks, px, pz)
@@ -420,6 +426,8 @@ function block(a: WalkerA, x0: number, x1: number, lo: number, hi: number) {
 }
 const inside = (z: number, skip: number) => { for (let i = 0; i < ivN; i++) if (i !== skip && z > IV[i].lo + 1e-3 && z < IV[i].hi - 1e-3) return true; return false }
 
+const talkAt = { x: 0, z: 0 } // who you are talking to (set each frame before the walkers step)
+
 function stepWalker(a: WalkerA, dt: number, all: WalkerA[], statics: Circle[], px: number, pz: number, talking: boolean) {
   const side = a.c.side
   const [zMin, zMax] = PAVE_BAND[side]
@@ -435,8 +443,11 @@ function stepWalker(a: WalkerA, dt: number, all: WalkerA[], statics: Circle[], p
   const circle = (x: number, z: number, r: number) => block(a, x - r, x + r, z - r, z + r)
   circle(px, pz, 0.34)
   circle(chen.pos.x, chen.pos.z, 0.36)
-  // you and Chen in conversation: the strip between you is taken, so nobody walks through the scene
-  if (talking && side === 's') block(a, Math.min(px, chen.pos.x) - 0.3, Math.max(px, chen.pos.x) + 0.3, Math.min(pz, chen.pos.z) - 0.35, Math.max(pz, chen.pos.z) + 0.35)
+  // the story's meeting places keep a little room round them, so the person you are to meet is not lost in the crowd
+  if (story.as === 'lyle' && story.stage === 'stroll') circle(WU.x, WU.z, 1.4)
+  if (story.as === 'zhou' && (story.stage === 'pull' || story.stage === 'checkpoint')) circle(CHECKPOINT.x, CHECKPOINT.z, 1.4)
+  // you in conversation: the strip between you and the speaker is taken, so nobody walks through the scene
+  if (talking && side === 's') block(a, Math.min(px, talkAt.x) - 0.3, Math.max(px, talkAt.x) + 0.3, Math.min(pz, talkAt.z) - 0.35, Math.max(pz, talkAt.z) + 0.35)
   for (const s of statics) if (Math.abs(s.x - a.x) < LOOK + 1) circle(s.x, s.z, s.r)
   // two walkers facing each other in a narrow gap would each wait for the other: after 2 s stuck,
   // squeeze past people (statics and the player still count)

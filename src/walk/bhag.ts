@@ -18,7 +18,7 @@ export const BHAG_INTRO = {
   body: [
     { text: 'You are a constable of the Shanghai Municipal Police, number 263. You came from a village near Amritsar four years ago, after the army. Most of your pay goes home to the Punjab.', tag: 'fiction' as const },
     { text: 'The Settlement police had employed Sikh constables since 1884, most of them recruited directly from the Punjab. They were paid more than Chinese constables and less than European ones, and no Indian, whatever his rank, gave orders to a European.', tag: 'fact' as const },
-    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. You cannot change what happens on 30 May. You can only change what it costs you, and what gets written down.', tag: 'interpretation' as const },
+    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
   ],
 }
 
@@ -102,7 +102,7 @@ export const BHAG_AFTER = (fire: BhagFire): Beat => ({
     { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. A few yards from your boots, people lying where they fell.', tag: 'fiction' },
     { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
     fire === 'fire'
-      ? { who: '', text: 'Your rifle is warm. You do not know where your shot went. Nobody will ever ask you.', tag: 'fiction' }
+      ? { who: '', text: 'Your rifle is warm. You do not know where your shot went. Nobody asks you.', tag: 'fiction' }
       : { who: '', text: 'Your rifle is cold. The constable beside you saw you lower it. He says nothing.', tag: 'fiction' },
     { who: '', text: 'By the east pier the student from the rickshaw is sitting against the stone, holding his shoulder. Two of his classmates come for him. Nobody stops them.', tag: 'fiction' },
   ],
@@ -129,7 +129,7 @@ export const BHAG_SIGNED: Record<BhagSign, Beat> = {
   sign: {
     lines: [
       { who: '', text: 'You sign ਭਾਗ ਸਿੰਘ in Gurmukhi, and under it, in the English letters the sergeant spells out for you, BHAG SINGH.', tag: 'fiction' },
-      { who: '', text: 'It goes into the file. It is the only account of the afternoon with your name on it, and none of the words are yours.', tag: 'fiction' },
+      { who: '', text: 'It goes into the file. It is the account of the afternoon that has your name on it, and none of the words are yours.', tag: 'fiction' },
     ],
     end: true,
   },
