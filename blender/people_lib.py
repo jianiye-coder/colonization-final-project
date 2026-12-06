@@ -2171,7 +2171,7 @@ def buttons(P, garment, n, z_hi, z_lo, tile, x=0.0, r=0.0065, bone="spine_03", n
         knob(P, (x, y - 0.003, z), r, tile, slot=0, name=f"{name}{i}", bone=bone if z > P.pelvis_top + 0.12 else "spine_01", scale=(1, 0.5, 1), segs=8)
 
 
-def puttees(P, tile, z0, z1, slot=2):
+def puttees(P, tile, z0, z1, slot=2, trousers=None):
     """Wrapped puttees from the boot top to below the knee: a tube per leg around the calf, rigid on the calf bone."""
     mw = P.human.matrix_world
     made = []
@@ -2197,12 +2197,27 @@ def puttees(P, tile, z0, z1, slot=2):
             dirs, sup = section_support(b, cx, cy, segs)
             sups.append(sup)
         sm = [[sum(sups[i][j] for i in range(max(0, k - 1), min(6, k + 2))) / (min(6, k + 2) - max(0, k - 1)) for j in range(segs)] for k in range(6)]
+        # wool wound in layers over the breeches' ends stands well off the skin and fills out round: hugging the bare
+        # calf (+1 cm) the shins read thin from the front under the full breeches. Each row is pushed towards a circle
+        # and kept to at least 70% of the knee row's girth, so the wrap narrows only a little to the ankle
+        top = sum(sm[5]) / segs
+        tr = bpy.data.objects.get(trousers) if isinstance(trousers, str) else trousers
+        cap = None
+        if tr:
+            tw = tr.matrix_world
+            hem = [tw @ v.co for v in tr.data.vertices if (tw @ v.co).x * sgn > 0.02 and z1 - 0.06 < (tw @ v.co).z < z1 + 0.02]
+            if len(hem) > 8:
+                cap = section_support(hem, cen[5][0], cen[5][1], segs)[1]
         bm = bmesh.new()
         rows = []
         for k, z in enumerate(zs):
             cx, cy = cen[k]
-            grow = 0.008 + 0.004 * (k / 5)
-            rows.append([bm.verts.new((cx + (sm[k][j] + grow) * d.x, cy + (sm[k][j] + grow) * d.y, z)) for j, d in enumerate(dirs)])
+            grow = 0.017 + 0.007 * (k / 5)
+            mean = max(sum(sm[k]) / segs, 0.7 * top)
+            rr = [0.55 * sm[k][j] + 0.45 * mean + grow for j in range(segs)]
+            if cap and k >= 4:  # the top tucks up under the breeches' gathered hem, not out past it in a cuff
+                rr = [min(r, cap[j] - 0.006) for j, r in enumerate(rr)] if k == 5 else [min(r, cap[j] + 0.004) for j, r in enumerate(rr)]
+            rows.append([bm.verts.new((cx + rr[j] * d.x, cy + rr[j] * d.y, z)) for j, d in enumerate(dirs)])
         for a, b in zip(rows, rows[1:]):
             for j in range(segs):
                 bm.faces.new((a[j], a[(j + 1) % segs], b[(j + 1) % segs], b[j]))

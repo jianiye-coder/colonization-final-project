@@ -441,8 +441,8 @@ def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=F
         L.surface_ribbon(P, j, front, 0.036, "strap", 4, lift=0.004, name="CrossBelt")
         L.surface_ribbon(P, j, back, 0.036, "strap", 4, lift=0.004, name="CrossBeltBack")
     tz = P.knee_z - 0.06
-    L.trousers(P, "khakit", hem=tz - 0.03 - P.ankle_z, puff=0.026, waist=-0.02)
-    L.puttees(P, "puttee", P.ankle_z + 0.05, tz)
+    tr = L.trousers(P, "khakit", hem=tz - 0.03 - P.ankle_z, puff=0.026, waist=-0.02)
+    L.puttees(P, "puttee", P.ankle_z + 0.05, tz, trousers=tr)
     cloth(P, "turban", turban, 3, noise=0.08, size=128, stripes=(10, 0.16), slant=-1.6)
     L.hat_turban(P, "turban", size=turban_size)
     L.beard(P, "#2b241f", "beard")
@@ -557,9 +557,9 @@ def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weig
     # constables, Sept 1924 and 1929: hpcbristol.net Hn06-086, Bi-s058): breeches into dark puttees and ankle boots,
     # pale metal numerals on both sides of the collar, a round badge on the upper left sleeve; the rifle he holds
     tz = P.knee_z - 0.06
-    L.trousers(P, "serget", hem=tz - 0.03 - P.ankle_z, puff=0.03, waist=-0.02)
+    tr = L.trousers(P, "serget", hem=tz - 0.03 - P.ankle_z, puff=0.03, waist=-0.02)
     cloth(P, "putteed", "#191d29", 2, noise=0.05, size=64)
-    L.puttees(P, "putteed", P.ankle_z + 0.05, tz)
+    L.puttees(P, "putteed", P.ankle_z + 0.05, tz, trousers=tr)
     cloth(P, "metal", "#c4c0b4", 0, noise=0.03, size=32)
     collar_numerals(P, j, "metal")
     sleeve_badge(P, j, "brass")
