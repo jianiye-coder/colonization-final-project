@@ -181,7 +181,7 @@ export const LYLE_AFTER: Beat = {
     { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
     { who: 'Sergeant Rowe', text: 'You had better go home, Mr. Lyle. I’ll see you out.', tag: 'fiction' },
     { who: '', text: 'He takes you out through the line and along the front of the station, round the people on the ground.', tag: 'fiction' },
-    { who: '', text: 'By the east pier the student who was speaking is sitting against the stone, holding his shoulder. Mr. Chen is with him. He does not look up as you pass.', tag: 'fiction' },
+    { who: '', text: 'By the east pier the student who was speaking, Mr. Chen’s brother, is sitting against the stone, holding his shoulder. Your clerk, Mr. Chen, is with him and does not look up as you pass.', tag: 'fiction' },
   ],
   end: true,
 }

@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { playable } from '../lib/content'
-import { ACTS, BHAG_MEMORY, KEYS, LYLE_ACTS, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
+import { ACTS, BHAG_MEMORY, LYLE_ACTS, LYLE_MEMORY, NOON_MEMORY, REAL, RECORDS, type Act, type BhagDay, type Key, type LyleDay, type Noon, type Para } from '../record/records'
 
 
 /** What you did in the street (#/walk saves it when the day ends). */
@@ -74,10 +74,6 @@ const LEAD2: Record<'paper' | 'council' | 'cable' | 'none', string> = {
 const CHEN_NOT_IN_FILE = 'Chen Liang is named in the Chinese paper but not in the police file.'
 const CHEN_NAMED = 'Chen Liang is named in the Chinese paper, and in the police file too, because you wrote his name down at noon: there he is a passenger stopped at a checkpoint. A name in the file does not change whose file it is.'
 const CHEN_UNNAMED = 'Chen Liang is named in the Chinese paper. The police file keeps only a kind of person, “a student”, “one wounded man”, not Chen Liang himself.'
-/** What the others are called from where Bhag Singh stood. */
-const BHAG_SEES: Partial<Record<Key, string>> = { zhou: 'The puller from the morning', chen: 'The student from the rickshaw', bhag: 'You', crowd: 'A wall of faces', fire: 'The inspector’s order, and the line', dead: 'Nobody will ever ask you' }
-/** …and from where Edward Lyle stood. */
-const LYLE_SEES: Partial<Record<Key, string>> = { zhou: 'A puller who ran alongside you in the morning', chen: 'Mr. Chen’s brother. You never asked his name', bhag: 'The rifles you stood behind', lyle: 'You', crowd: 'A crowd that made room for you', fire: 'The order, given a yard in front of you', dead: 'You read the number in the paper' }
 /** The other two lives, for the links at the bottom. */
 const LIVES = { zhou: { href: location.pathname + '#/walk', label: 'Zhou Desheng, the puller' }, bhag: { href: '?as=bhag#/walk', label: 'Bhag Singh, the constable' }, lyle: { href: '?as=lyle#/walk', label: 'Edward Lyle, the merchant' } } as const
 /** The switch-life panel: who each of the other lives is, and what is different about where they stand. */
@@ -108,10 +104,6 @@ function marked(text: string, on: Key | null): ReactNode[] {
   return out
 }
 
-/** Every span a record has for one key (the comparison strip). */
-function spans(paras: Para[], key: Key, field: 'text' | 'gloss') {
-  return paras.flatMap((p) => [...(p[field] ?? '').matchAll(MARK)].filter((m) => m[1] === key).map((m) => m[2]))
-}
 
 /** A torn edge for a cutting (deterministic): a polygon round the box, jittered along the sides given. */
 function ragged(seed: number, sides: { t?: number; r?: number; b?: number; l?: number }) {
@@ -241,8 +233,7 @@ export default function Record() {
   const wrote = mine.lyle?.wrote ?? 'paper'
   const act: Act = mine.act ?? 'carry'
   const sign = mine.bhag?.sign ?? 'sign'
-  const [on, setOn] = useState<Key | null>(null) // nothing marked until you pick someone to follow
-  const hl = on
+  const hl: Key | null = null // the names in the records stay unmarked (the "follow one person" strip is gone, Jenny)
   const next = useRef<HTMLElement>(null)
   const others = (['zhou', 'bhag', 'lyle'] as const).filter((w) => w !== mine.as)
   const bhagDay: BhagDay | null = isBhag ? { ...mine.bhag!, sign } : null
@@ -254,10 +245,6 @@ export default function Record() {
   const bhagFire = mine.bhag?.fire ?? null
   // on Bhag Singh's and Edward Lyle's days the puller stayed in the crowd: that is the version of him the records get
   const bodies = RECORDS.map((r) => r.body(isBhag || isLyle ? 'stay' : act, isBhag || isLyle ? null : mine.noon, bhagDay, lyleDay))
-  const keys = KEYS.filter((x) => x.id !== 'lyle' || isLyle)
-  const k0 = keys.find((x) => x.id === on)
-  const sees = isBhag ? BHAG_SEES : isLyle ? LYLE_SEES : null
-  const k = k0 && sees ? { ...k0, you: sees[k0.id] ?? k0.you } : k0
 
   return (
     <main className="page page--wide rec">
@@ -320,28 +307,6 @@ export default function Record() {
       </div>
       <p className="rec__disclaim">All three records are composites written for this project in the manner of their kind of document. Neither paper is real, and no real file or issue is quoted.</p>
 
-      <section className="rec__more">
-        <h2 className="rec__h">Follow one person through all three records</h2>
-        <div className="rec__follow">
-          {keys.map((x) => (
-            <button key={x.id} className={`rec__chip rec__chip--${x.id}${on === x.id ? ' is-on' : ''}`} aria-pressed={on === x.id} onClick={() => setOn(on === x.id ? null : x.id)}>{x.label}</button>
-          ))}
-        </div>
-        {k && (
-          <div className="rec__strip" aria-live="polite">
-            <div><p className="rec__who">Your memory</p><p>{k.you}</p></div>
-            {RECORDS.map((r, i) => {
-              const s = spans(bodies[i], k.id, 'text'), g = r.id === 'chinese' ? spans(bodies[i], k.id, 'gloss') : []
-              return (
-                <div key={r.id}>
-                  <p className="rec__who">{r.kind}</p>
-                  {s.length ? s.map((x, j) => <p key={j} className={r.id === 'chinese' ? 'rec__zh' : ''}>{x}{g[j] && <span className="rec__gl">{g[j]}</span>}</p>) : <p className="rec__absent">Not mentioned.</p>}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
 
 
       <section className="rec__real">
