@@ -226,6 +226,9 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .rec__lead2 { margin: -0.6rem 0 1.4rem; color: var(--ink-2); font-size: 1.05rem; line-height: 1.6; }
 .rec__m { background: none; color: inherit; transition: background 0.2s; } /* plain until you follow someone below */
 .rec__m.is-on { background: #ecc96f; border-bottom-color: var(--ink); box-shadow: 0 0 0 2px #ecc96f; }
+.rec__ch > span, .rec__chkey { background: rgba(238, 196, 84, 0.52); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0.05em 0.18em; border-radius: 2px; mix-blend-mode: multiply; } /* the lines your choices wrote, as with a marker pen */
+.rec__chnote { margin: 0 0 1.4rem; font-size: 1rem; line-height: 1.6; color: var(--ink-2); }
+.rec__chkey { color: var(--ink); font-weight: 600; }
 .rec__disclaim { font: italic 0.82rem var(--body); color: var(--ink-3); margin: 1rem 0 0; }
 .rec__own { margin: 0 0 2rem; padding-left: 1rem; border-left: 3px solid var(--rust); color: var(--ink-2); font-size: 1.05rem; }
 .rec__real { margin-top: 4rem; }

@@ -104,6 +104,15 @@ function marked(text: string, on: Key | null): ReactNode[] {
 }
 
 
+/** Every other way the played life could have gone (its choices only; the life itself fixed): the arguments of a record's body. */
+function alternatives(as: Played['as']): Parameters<(typeof RECORDS)[number]['body']>[] {
+  const out: Parameters<(typeof RECORDS)[number]['body']>[] = []
+  if (as === 'zhou') for (const act of ['carry', 'stay', 'flee'] as const) for (const noon of ['hide', 'hand', 'lane'] as const) out.push([act, noon, null, null])
+  if (as === 'bhag') for (const noon of ['search', 'wave', 'name'] as const) for (const fire of ['fire', 'lower'] as const) for (const sign of ['sign', 'refuse'] as const) out.push(['stay', null, { noon, fire, sign }, null])
+  if (as === 'lyle') for (const noon of ['translate', 'keep', 'police'] as const) for (const ask of ['boy', 'speak', 'inside'] as const) for (const wrote of ['paper', 'council', 'cable'] as const) out.push(['stay', null, null, { noon, ask, wrote }])
+  return out
+}
+
 /** A torn edge for a cutting (deterministic): a polygon round the box, jittered along the sides given. */
 function ragged(seed: number, sides: { t?: number; r?: number; b?: number; l?: number }) {
   let x = seed
@@ -147,8 +156,10 @@ function PaperFilters() {
 }
 
 /** One record, set as its kind of document (all three are composites; the look only). */
-function Doc({ r, paras, hl, k }: { r: (typeof RECORDS)[number]; paras: Para[]; hl: Key | null; k: string }) {
-  const body = paras.map((p, j) => <p key={k + j}>{marked(p.text, hl)}</p>)
+function Doc({ r, paras, hl, k, ch }: { r: (typeof RECORDS)[number]; paras: Para[]; hl: Key | null; k: string; ch: boolean[] }) {
+  // a paragraph your choices wrote (or worded) is highlighted, as with a marker pen (rec__ch)
+  const line = (text: string, j: number) => <p key={k + j} className={ch[j] ? 'rec__ch' : undefined}>{ch[j] ? <span>{marked(text, hl)}</span> : marked(text, hl)}</p>
+  const body = paras.map((p, j) => line(p.text, j))
   if (r.id === 'police') {
     const [org, title, date] = r.masthead
     return (
@@ -210,12 +221,12 @@ function Doc({ r, paras, hl, k }: { r: (typeof RECORDS)[number]; paras: Para[]; 
           <header className="rec__zhmast"><b>{name}</b><span>{date}　星期五</span></header>
           <h4 className="rec__zhh1">{h1}</h4>
           <p className="rec__zhh2">{h2}</p>
-          <div className="rec__zhbody">{paras.map((p, j) => <p key={k + j}>{marked(p.text, hl)}</p>)}</div>
+          <div className="rec__zhbody">{body}</div>
         </div>
       </div>
       <div className="rec__zhtr">
         <p className="rec__trk">In English</p>
-        {paras.filter((p) => p.gloss).map((p, j) => <p key={k + j}>{marked(p.gloss!, hl)}</p>)}
+        {paras.map((p, j) => (p.gloss ? line(p.gloss, j) : null))}
       </div>
     </div>
   )
@@ -244,6 +255,12 @@ export default function Record() {
   const bhagFire = mine.bhag?.fire ?? null
   // on Bhag Singh's and Edward Lyle's days the puller stayed in the crowd: that is the version of him the records get
   const bodies = RECORDS.map((r) => r.body(isBhag || isLyle ? 'stay' : act, isBhag || isLyle ? null : mine.noon, bhagDay, lyleDay))
+  // a paragraph is yours if some other choice in this life would have left it out or worded it otherwise
+  const alts = alternatives(mine.as)
+  const changed = RECORDS.map((r, i) => {
+    const others = alts.map((a) => new Set(r.body(...a).map((p) => p.text)))
+    return bodies[i].map((p) => others.some((o) => !o.has(p.text)))
+  })
 
   return (
     <main className="page page--wide rec">
@@ -295,12 +312,13 @@ export default function Record() {
           : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
 
       <PaperFilters />
+      <p className="rec__chnote"><span className="rec__chkey">Highlighted</span> lines are there because of what you chose. Had you chosen differently, they would read otherwise, or not be in the record at all. Everything else would have been written the same.</p>
       <div className="rec__docs">
         {RECORDS.map((r, i) => (
           <article key={r.id} className={`rec__doc rec__doc--${r.id}`}>
             <div className="rec__head"><b>{r.kind}</b></div>
             <p className="rec__by">{r.author}</p>
-            <Doc r={r} paras={bodies[i]} hl={hl} k={act + wrote + sign} />
+            <Doc r={r} paras={bodies[i]} hl={hl} k={act + wrote + sign} ch={changed[i]} />
           </article>
         ))}
       </div>
