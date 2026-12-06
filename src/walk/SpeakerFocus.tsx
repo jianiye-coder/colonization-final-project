@@ -9,8 +9,7 @@ import { ROWE_GATE, WU } from './lyle'
  * Who is speaking to you, made visible without a bigger caption box:
  *  - a soft fill light on the face of the nearest key character (Chen Liang, Mr. Wu, the constable at the
  *    checkpoint, Sergeant Rowe at the gate) once you are within a few metres, from your side of them;
- *  - while that person is speaking, the fill comes up, a rim light from behind separates them from the street, and
- *    the edges of the picture darken round them (a vignette centred on their face).
+ *  - (off, SPEAKING_FX) while that person is speaking, a rim light from behind and a vignette centred on their face.
  * WalkPage sets `speaker.who` to the speaker of the line on screen ('' when none); Chen's timed lines set
  * chen.talking, which counts too.
  */
@@ -18,6 +17,7 @@ export const speaker = { who: '' }
 
 type Key = { name: string[]; at: Vector3; face: number }
 const NEAR = 8 // m: the fill starts to come up inside this
+const SPEAKING_FX = false // the rim light and vignette while someone speaks: off (Jenny: "人说话的时候 不用高亮")
 const tmp = { a: new Vector3(), b: new Vector3(), c: new Vector3(), s: new Vector3() }
 const AT = { chen: new Vector3(), wu: new Vector3(), rowe: new Vector3(), cop: new Vector3() } // each key character's own (tmp is for the frame's sums)
 
@@ -74,14 +74,14 @@ export default function SpeakerFocus() {
       // fill: from your side, a little to the left and above, 1.6 m out
       f.position.set(face.x + toCam.x * 1.6 + side.x * 0.5, face.y + 0.35, face.z + toCam.z * 1.6 + side.z * 0.5)
       targets.fill.position.copy(face)
-      f.intensity = 4 * st.fill + 5 * st.talk // enough to find the face; more washes a black tunic grey
+      f.intensity = 4 * st.fill // enough to find the face; more washes a black tunic grey. Not brighter while they speak (Jenny: no highlight on the speaker)
       // rim: from behind them, above, only while they speak
       r.position.set(face.x - toCam.x * 1.4 - side.x * 0.4, face.y + 0.6, face.z - toCam.z * 1.4 - side.z * 0.4)
       targets.rim.position.set(face.x, face.y - 0.25, face.z)
-      r.intensity = 10 * st.talk
+      r.intensity = SPEAKING_FX ? 10 * st.talk : 0
       // the vignette round their face, on screen
       const p = tmp.s.copy(face).project(camera)
-      if (p.z < 1 && st.talk > 0.01) {
+      if (SPEAKING_FX && p.z < 1 && st.talk > 0.01) {
         const x = (p.x * 0.5 + 0.5) * 100, y = (-p.y * 0.5 + 0.5) * 100
         vignette.style.background = `radial-gradient(ellipse 55% 65% at ${x.toFixed(1)}% ${y.toFixed(1)}%, rgba(10,8,6,0) 35%, rgba(10,8,6,0.55) 100%)`
         vignette.style.opacity = (0.85 * st.talk).toFixed(3)
