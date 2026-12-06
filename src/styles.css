@@ -424,3 +424,19 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .rec__trk { font: 500 0.62rem/1.3 var(--mono) !important; font-style: normal !important; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rust) !important; }
 @media (max-width: 1100px) { .rec__docs { grid-template-columns: 1fr; max-width: 34rem; } .rec__sheet { transform: none !important; } }
 .walk__after > .walk__dead { align-self: start; } /* taller than the screen: start at the top (centred, the top was cut off) */
+
+/* when the street can't be drawn (no WebGL 2, a crash, the GPU dropping the page): a notice, never a blank page */
+.glnote { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 6vh 5vw; overflow-y: auto; background: #1b1611; color: #efe6d2; }
+.glnote__card { max-width: 38rem; }
+.glnote__kicker { margin: 0 0 0.8rem; font: 0.72rem var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: #d9a48c; }
+.glnote h1 { font: clamp(1.8rem, 3vw, 2.6rem)/1.15 var(--display); margin: 0 0 1.2rem; color: #f6eed8; }
+.glnote p, .glnote li { font: 1.02rem/1.6 var(--body); }
+.glnote ul { padding-left: 1.2rem; margin: 0 0 1rem; }
+.glnote li { margin-bottom: 0.5rem; }
+.glnote a { color: #e9c9a4; }
+.glnote__small { font-size: 0.92rem !important; opacity: 0.85; }
+.glnote__nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; margin-top: 1.6rem; }
+.glnote .btn { color: #f6eed8; border-color: #efe6d2; text-decoration: none; cursor: pointer; font: inherit; }
+.glnote .btn:hover { background: rgba(239, 230, 210, 0.1); }
+.glnote__home { font: 0.9rem var(--mono); }
+.glnote__err { margin-top: 1.6rem; font: 0.75rem/1.4 var(--mono) !important; opacity: 0.5; word-break: break-word; }

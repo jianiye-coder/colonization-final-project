@@ -27,6 +27,8 @@ import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BH
 import { CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote } from './lyle'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
+import { glSupport } from '../lib/webgl'
+import { GLBoundary, GLNotice } from '../ui/GLNotice'
 
 const params = new URLSearchParams(location.search)
 /** Whose day (?as=bhag: Bhag Singh, the constable; ?as=lyle: Edward Lyle, the merchant; otherwise Zhou Desheng, the puller). Set before anything renders. */
@@ -75,6 +77,9 @@ export default function WalkPage() {
   const [photo, setPhoto] = useState(false)
   const [escape, setEscape] = useState(false) // Zhou carrying Chen Liang away: you run east on your own (FirstPerson run)
   const [gateLeft, setGateLeft] = useState(0)
+  const [gl] = useState(glSupport) // 'none': a notice instead of the street; 'lite': no shadows, post effects or retina pixels
+  const lite = gl === 'lite'
+  const [glLost, setGlLost] = useState(false) // the GPU dropped the page (out of memory): say so, don't leave a frozen street
   const beat: Beat | null = beatId ? beatOf(beatId) ?? null : null
   const inDialogue = !!beat
   const held = inDialogue || intro || card || !!black || photo || grey
@@ -354,7 +359,13 @@ export default function WalkPage() {
 
   return (
     <div className={`walk${grey ? ' is-grey' : ''}`}>
-      <Canvas shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 58, near: 0.05, far: 600, position: [fp.pos.x, fp.eye, fp.pos.z] }}>
+      {gl !== 'none' && <GLBoundary>
+      <Canvas shadows={lite ? false : 'percentage'} dpr={lite ? 1 : [1, 1.75]} gl={{ antialias: !lite, powerPreference: 'high-performance' }}
+        camera={{ fov: 58, near: 0.05, far: 600, position: [fp.pos.x, fp.eye, fp.pos.z] }}
+        onCreated={({ gl: r }) => {
+          r.domElement.addEventListener('webglcontextlost', () => setGlLost(true))
+          r.domElement.addEventListener('webglcontextrestored', () => setGlLost(false))
+        }}>
         <Atmosphere />
         <SpeakerFocus />
         <Suspense fallback={null}>
@@ -371,7 +382,7 @@ export default function WalkPage() {
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
         <Suspense fallback={null}><Story onEvent={onStory} /></Suspense>
         <FirstPerson paused={held} lockMove={(AS === 'bhag' && ['afternoon', 'gate', 'volley', 'after'].includes(stage)) || (AS === 'lyle' && (stage === 'office' || story.lyle.behind || !!story.lyle.escort))} tether={AS === 'bhag' && stage === 'post' ? BHAG_POST : undefined} run={escape && !photo ? ESCAPE_RUN : undefined} />
-        {params.get('debug') !== 'nofx' && (
+        {params.get('debug') !== 'nofx' && !lite && (
           <EffectComposer multisampling={4} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.9} distanceFalloff={0.8} intensity={2.0} color="#2b1c12" quality="medium" />
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
@@ -382,6 +393,9 @@ export default function WalkPage() {
         )}
         {import.meta.env.DEV && <WalkHarness onStart={start} />}
       </Canvas>
+      </GLBoundary>}
+      {gl === 'none' && <GLNotice kind="none" />}
+      {glLost && <GLNotice kind="lost" />}
 
       <div className="walk__reticle" />
       <header className="walk__hud">
