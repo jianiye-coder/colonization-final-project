@@ -84,7 +84,7 @@ export const LINE_CUES: Cue[] = [
   { at: 2, who: '', text: 'From the gateway the street is a wall of faces. The students are at the front.' },
   { at: 8, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
   { at: 15, who: '', text: 'It is the student from the rickshaw. He sees you in the line. He does not stop speaking.' },
-  { at: 21, who: '', text: 'Someone near the front shouts at you: “Red-head Ah San,” red for the turban. It is what Shanghai calls the Indian constables, and not kindly. It is not the first time today.' },
+  { at: 21, who: '', text: 'Someone near the front shouts at you, using the name Shanghai has for the Indian constables. It is not a kind one, and it is not the first time today.' }, // the slur itself not spoken (Jenny)
   { at: 27, who: '', text: 'The crowd presses toward the gate.' },
 ]
 export const LINE_GATE_CUES: Cue[] = [
