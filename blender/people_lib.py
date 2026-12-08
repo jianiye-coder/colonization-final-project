@@ -2026,6 +2026,7 @@ def add_jaw_key(P, o):
     activate(o)
     o.shape_key_add(name="Basis", from_mix=False)
     k = o.shape_key_add(name="jaw", from_mix=False)
+    k.value = 0.0  # closed by default (exported as the mesh's default weight: at 1 every walker went about open-mouthed)
     idx = [0] * len(o.data.vertices)
     o.data.attributes["origidx"].data.foreach_get("value", idx)
     for v, oi in zip(o.data.vertices, idx):

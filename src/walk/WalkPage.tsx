@@ -5,6 +5,7 @@ import { ToneMappingMode } from 'postprocessing'
 import World from '../game/World'
 import FirstPerson from './FirstPerson'
 import ChenActor from './ChenActor'
+import TalkMarker from './TalkMarker'
 import Population from './Population'
 import { InkEdges } from './PopulationInk'
 import { PEOPLE_STYLE } from './PopulationCast'
@@ -122,8 +123,9 @@ export default function WalkPage() {
       const dx = (target?.x ?? 1e9) - fp.pos.x, dz = (target?.z ?? 1e9) - fp.pos.z
       const d = Math.hypot(dx, dz)
       const ang = Math.atan2(-dx, -dz) - fp.yaw
-      const facing = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 0.6
-      setNear(!!target && d < TALK_DIST && facing)
+      // (player feedback: hard to find and hard to catch) a little further off, and roughly facing them, not dead on
+      const facing = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 1.0
+      setNear(!!target && d < TALK_DIST + 0.7 && facing)
       setLocked(fp.locked)
       setStage(story.stage) // Story.tsx moves the stage on by itself at the corner and at the gate
       // Esc in the crowd: the afternoon waits for you (the timed lines, the gate)
@@ -377,6 +379,7 @@ export default function WalkPage() {
           <TramTracks />
           <TramCar />
           <ChenActor />
+          <TalkMarker near={near} who={intro || held ? null : AS === 'lyle' ? (stage === 'stroll' && !metWu.current ? 'wu' : null) : AS === 'zhou' && stage === 'morning' && (chen.state === 'pace' || chen.state === 'attend') ? 'chen' : null} />
         </Suspense>
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}

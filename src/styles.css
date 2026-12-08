@@ -143,6 +143,11 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 
 .walk__prompt { position: absolute; left: 50%; top: calc(50% + 36px); transform: translateX(-50%); padding: 0.4rem 0.8rem; background: rgba(35, 27, 19, 0.78); color: var(--paper); font-size: 0.92rem; pointer-events: none; }
 .walk__prompt kbd { margin-right: 0.4rem; }
+/* the floating E over whoever you are meant to speak to (TalkMarker); fades out once the prompt above takes over */
+.walk__mark { display: grid; justify-items: center; transition: opacity .3s ease; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); }
+.walk__mark kbd { display: block; min-width: 1.7rem; padding: 0.15rem 0.45rem 0.2rem; font: 600 1.05rem/1.2 var(--mono); text-align: center; color: var(--ink); background: rgba(246, 238, 216, 0.95); border: 1.5px solid var(--ink); border-radius: 4px; box-shadow: 0 2px 0 var(--ink); }
+.walk__mark::after { content: ''; width: 0; height: 0; margin-top: 3px; border: 6px solid transparent; border-top-color: rgba(246, 238, 216, 0.95); }
+.walk__mark.is-near { opacity: 0; }
 .walk__sub { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: min(820px, 92vw); padding: 0.9rem 1.3rem 0.8rem; background: linear-gradient(rgba(20, 15, 10, 0.55), rgba(20, 15, 10, 0.72)); color: #f3ecdd; cursor: pointer; }
 .walk__who { margin: 0 0 0.2rem; font: 0.7rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #e8b9a5; }
 .walk__line { margin: 0; font: 1.25rem/1.45 var(--body); }
