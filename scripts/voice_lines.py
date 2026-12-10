@@ -35,12 +35,14 @@ VOICES = {
     "Mr. Chen": ("am_michael", "en-us", 0.97),      # the comprador's clerk
     "Chen Liang": ("am_fenrir", "en-us", 1.05),     # 19, a student: the lightest of the three
     "Mr. Wu": ("am_onyx", "en-us", 0.94),           # the piece-goods dealer, older: the deepest
+    "A puller": ("am_puck", "en-us", 1.08),         # touting for a fare on Lyle's morning
     "": ("af_heart", "en-us", 1.0),                 # the narrator
 }
 
 # how a word is said, where the text spells it as read (the subtitle keeps the spelling)
 SAY = {
     "Two-six-three": "Two, six, three",  # a constable's number, called digit by digit (Kokoro reads "two sixty-three")
+    "Ricsha": "Rickshaw",
     "ricsha": "rickshaw",                 # the period spelling, said the ordinary way
     "Mr. ": "Mister ",                    # Kokoro took the full stop in "Mr." for a sentence end and paused before the name (Jenny)
     "Mrs. ": "Missus ",

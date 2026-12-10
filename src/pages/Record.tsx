@@ -244,12 +244,13 @@ function Doc({ r, paras, hl, k, ch }: { r: (typeof RECORDS)[number]; paras: Para
  */
 export default function Record() {
   const [mine] = useState(played)
-  const [dead, setDead] = useState(false) // the names of the dead, reopened from here
   const isBhag = mine.as === 'bhag', isLyle = mine.as === 'lyle'
   // the records follow what you did; a day ended early takes the first option
   const wrote = mine.lyle?.wrote ?? 'paper'
   const act: Act = mine.act ?? 'carry'
   const sign = mine.bhag?.sign ?? 'sign'
+  const [docI, setDocI] = useState(0) // which record is open
+  const [dead, setDead] = useState(false) // the names of the dead, reopened from here
   const hl: Key | null = null // the names in the records stay unmarked (the "follow one person" strip is gone, Jenny)
   const next = useRef<HTMLElement>(null)
   const others = (['zhou', 'bhag', 'lyle'] as const).filter((w) => w !== mine.as)
@@ -323,16 +324,29 @@ export default function Record() {
           : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
 
       <PaperFilters />
-      <p className="rec__chnote"><span className="rec__chkey">Highlighted</span> lines are there because of what you chose. Had you chosen differently, they would read otherwise, or not be in the record at all. Everything else would have been written the same.</p>
-      <div className="rec__docs">
+      <p className="rec__chnote"><span className="rec__chkey">Highlighted</span>: what your choices put into the record. Choose differently, and these lines change or disappear.</p>
+      {/* one record at a time, large enough to read (Jenny: three side by side were too small and too much at once) */}
+      <div className="rec__tabs" role="tablist">
         {RECORDS.map((r, i) => (
-          <article key={r.id} className={`rec__doc rec__doc--${r.id}`}>
-            <div className="rec__head"><b>{r.kind}</b></div>
-            <p className="rec__by">{r.author}</p>
-            <Doc r={r} paras={bodies[i]} hl={hl} k={act + wrote + sign} ch={changed[i]} />
-          </article>
+          <button key={r.id} role="tab" aria-selected={docI === i} className={`rec__tab${docI === i ? ' is-on' : ''}`} onClick={() => setDocI(i)}>
+            {r.kind}{changed[i].some(Boolean) && <i className="rec__tabdot" title="Your choices are in this one" />}
+          </button>
         ))}
       </div>
+      {(() => {
+        const i = docI, r = RECORDS[i], mineHere = changed[i].some(Boolean), nx = RECORDS[(i + 1) % RECORDS.length]
+        return (
+          <div className={`rec__one rec__doc rec__doc--${r.id}`} role="tabpanel">
+            <Doc r={r} paras={bodies[i]} hl={hl} k={act + wrote + sign + r.id} ch={changed[i]} />
+            <aside className="rec__side">
+              <p className="rec__sidek">{r.kind}</p>
+              <p className="rec__sideby">{r.author}</p>
+              <p className="rec__sideyou">{mineHere ? <><span className="rec__chkey">Highlighted</span> here: what you did, as this record tells it.</> : 'Nothing you chose changes this record.'}</p>
+              <button className="rec__sidenext" onClick={() => setDocI((i + 1) % RECORDS.length)}>{i < RECORDS.length - 1 ? `Next: ${nx.kind} →` : `Back to the ${nx.kind.toLowerCase()} →`}</button>
+            </aside>
+          </div>
+        )
+      })()}
       <p className="rec__disclaim">All three records are composites written for this project in the manner of their kind of document. Neither paper is real, and no real file or issue is quoted. “Coolie”, in the police file and the foreign paper, was the foreigners’ word for a Chinese labourer, contemptuous then and now.</p>
 
 
