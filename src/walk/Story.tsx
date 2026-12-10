@@ -345,9 +345,11 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
     const lineArms = line.map(arms), roweArms = arms(rowe)
     const agentArms = agents.map(arms)
+    // whoever is speaking opens his mouth (Jenny, on Mr. Chen: "让mr chen在这里张嘴说话"); every people GLB has the 'jaw' morph
+    const jawsOf = (r: Rig) => { const out: { m: SkinnedMesh; i: number }[] = []; r.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out }
     // the crowd models' 'jaw' morph (the mouth open: people_lib capture_jaw), for the shout
     const agentJaws = agents.map((a) => { const out: { m: SkinnedMesh; i: number }[] = []; a.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out })
-    return { point: pointingHand(rowe.model), lift, agentArms, agentJaws, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    return { point: pointingHand(rowe.model), lift, agentArms, agentJaws, talkers: [] as { rig: Rig; who: string; jaws: { m: SkinnedMesh; i: number }[]; v: number }[], jawsOf, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
@@ -900,6 +902,15 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     if (flashes.current) { flashes.current.visible = afternoon; flashes.current.instanceMatrix.needsUpdate = true }
 
     // ---------- crowd motion
+    // ---------- talking: the jaw moves while a line of his is on screen (as Chen Liang's does in ChenActor)
+    if (!sim.talkers.length) for (const [rig, who] of [[sim.mrChen, 'Mr. Chen'], [sim.wu, 'Mr. Wu'], [sim.rowe, 'Sergeant Rowe']] as const) sim.talkers.push({ rig, who, jaws: sim.jawsOf(rig), v: 0 })
+    for (const tk of sim.talkers) {
+      const now = performance.now() / 1000
+      const want = speaker.who === tk.who && tk.rig.root.visible ? Math.max(0, Math.sin(now * 13) * 0.5 + Math.sin(now * 7.3) * 0.3 + 0.1) * 0.5 : 0
+      tk.v += (want - tk.v) * Math.min(1, dt * 18)
+      for (const j of tk.jaws) if (j.m.morphTargetInfluences) j.m.morphTargetInfluences[j.i] = tk.v
+    }
+
     for (const a of sim.agents) {
       a.root.visible = afternoon && a.mode !== 'gone'
       if (!a.root.visible) continue
