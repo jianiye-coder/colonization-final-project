@@ -18,6 +18,7 @@ sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 import people_lib as L  # noqa: E402
+from garment_finish import extend_jacket, fit_waistband
 import people_anim as A  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -126,14 +127,14 @@ def v_jacket(name, skin, age, ident, coat, trousers_c, hair=CROP, hat=None, seed
     cloth(P, "trousers", trousers_c, 2)
     cloth(P, "binding", shade(coat, 0.55), 1, noise=0.03, size=32)
     j = L.jacket(P, "coat", hem=-0.04, sleeve=sleeve, puff=0.017, flare=0.035, collar=False)
-    L.skirt(P, "coat", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.21, flare_front=0.022, flare_side=0.01, thigh_follow=0.6, name="JacketHem", rows=5, measure=False)
     L.dajin(P, j, "binding", 1)
     if drape_towel:  # over the left shoulder (+x), hanging down the front and the back, as in Zhou Desheng's portrait
         cloth(P, "towel", "#c9bea6", 0, noise=0.12, size=64, stripes=(5, 0.15))
         nb = P.neck_base
         L.surface_ribbon(P, j, [(0.10, -0.02, nb + 0.01), (0.11, -0.10, nb - 0.05), (0.115, -0.145, nb - 0.2), (0.115, -0.15, nb - 0.42)], 0.12, "towel", 0, lift=0.012, name="TowelFront")
         L.surface_ribbon(P, j, [(0.10, -0.02, nb + 0.01), (0.105, 0.06, nb - 0.02), (0.11, 0.125, nb - 0.16), (0.11, 0.13, nb - 0.36)], 0.12, "towel", 0, lift=0.012, name="TowelBack")
-    L.trousers(P, "trousers", hem=roll, puff=0.03, waist=-0.02)
+    tr = L.trousers(P, "trousers", hem=roll, puff=0.03, waist=-0.02)
+    extend_jacket(j, tr, P.pelvis_top - 0.04, P.pelvis_top - 0.21)
     hat_and_hair(P, hat, hair)
     keep_skin = set()
     if bare_feet:
@@ -174,8 +175,9 @@ def v_gown(name, skin, age, ident, gown, hat=None, hair=CROP, vest=None, seed=0,
     if not vest:  # under a waistcoat the 大襟 is hidden, and where it ran out to the armpit it read as a tear
         L.dajin(P, g, "binding", 1)
     # the panels swing the cloth clear of the legs, so the gown no longer needs the old wide rest flare (0.13 / 0.08)
-    L.skirt(P, "gown", slot=1, top=-0.035, hem_z=hem, flare_front=float(os.environ.get("GFF", "0.07")), flare_side=float(os.environ.get("GFS", "0.05")),
+    lower = L.skirt(P, "gown", slot=1, top=-0.035, hem_z=hem, flare_front=float(os.environ.get("GFF", "0.07")), flare_side=float(os.environ.get("GFS", "0.05")),
             thigh_follow=float(os.environ.get("GF", "0.55")), panels=8, leg_pad=float(os.environ.get("GLP", "0.02")))
+    fit_waistband(lower, g, P.pelvis_top - 0.06)
     L.trousers(P, "trousers", hem=0.04, puff=0.012, top_z=P.knee_z)  # only the shins show under the hem
     if vest:
         cloth(P, "vest", vest, 4, noise=0.05)
@@ -204,8 +206,10 @@ def v_western(name, skin, age, ident, suit, hat="boater", hair=PARTED, height=0.
     cloth(P, "lapel", shade(suit, 0.82), 1, noise=0.03, size=32)
     shirt = L.jacket(P, "shirt", slot=0, hem=0.05, sleeve=1.0, puff=0.009, flare=0.0, collar=True, name="Shirt")
     jk = L.jacket(P, "suit", hem=-0.04, sleeve=1.0, puff=0.02, flare=0.03, collar=False, vneck=(0.2, 0.085))
-    L.skirt(P, "suit", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.25, flare_front=0.02, flare_side=0.012, thigh_follow=0.6, name="SuitHem", rows=5, measure=False)
-    L.trousers(P, "suit", hem=0.03, puff=0.024, ankle_tight=0.004, waist=-0.02)
+    pants = L.trousers(P, "suit", hem=0.03, puff=0.024, ankle_tight=0.004, waist=-0.02)
+    extend_jacket(jk, pants, P.pelvis_top - 0.04, P.pelvis_top - 0.25)
+    # The upper trouser seat is entirely beneath the jacket, including during a stride.
+    L.delete_verts(pants, lambda v: (pants.matrix_world @ v.co).z < P.pelvis_top - 0.17)
     # tie down the shirt front, lapel edges along the V
     nb = P.neck_base
     tie_path = [(0, None, nb - 0.0), (0, None, nb - 0.06), (0, None, nb - 0.17)]
@@ -258,14 +262,15 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
         # (Jenny: "这个人的裤子不对", the hem read as a leotard). So, as the men's jackets: the body part stops at the
         # hips and a lofted hem hangs straight across both legs to the upper thigh
         j = L.jacket(P, "top", hem=-0.04, sleeve=sleeve, puff=0.02, flare=0.03)
-        L.skirt(P, "top", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.2, flare_front=0.03, flare_side=0.02, thigh_follow=0.55, name="JacketHem", rows=5, measure=False)
     L.dajin(P, j, "binding", 1)
     if skirt_hem:
-        L.skirt(P, "bottom", slot=2, top=0.0, hem_z=skirt_hem, flare_front=0.06, flare_side=0.04, thigh_follow=0.5, panels=8, leg_pad=0.022)
+        lower = L.skirt(P, "bottom", slot=2, top=0.0, hem_z=skirt_hem, flare_front=0.06, flare_side=0.04, thigh_follow=0.5, panels=8, leg_pad=0.022)
+        fit_waistband(lower, j, P.pelvis_top - 0.1)
         cloth(P, "stocking", "#3a3634", 0, noise=0.04, size=64)
         L.trousers(P, "stocking", slot=0, hem=0.02, puff=0.003, ankle_tight=0.0, name="Stockings", top_z=P.knee_z + 0.06)
     else:
-        L.trousers(P, "bottom", hem=0.05, puff=0.034, ankle_tight=0.0, waist=-0.02)  # looser straight legs, not leggings (0.05 went lumpy at the knee)
+        tr = L.trousers(P, "bottom", hem=0.05, puff=0.034, ankle_tight=0.0, waist=-0.02)  # looser straight legs, not leggings (0.05 went lumpy at the knee)
+        extend_jacket(j, tr, P.pelvis_top - 0.04, P.pelvis_top - 0.2)
     if hair == "bob":  # solid shells now: MakeHuman's bob02 cards read as strips with gaps in the street
         L.hair_bob(P, "#141110", "hair")
     else:
@@ -374,9 +379,9 @@ def v_xu():
     cloth(P, "trousers", "#3b3128", 2)
     cloth(P, "binding", "#3a2f25", 1, noise=0.03, size=32)
     j = L.jacket(P, "coat", hem=-0.04, sleeve=0.92, puff=0.018, flare=0.035, collar=False)
-    L.skirt(P, "coat", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.24, flare_front=0.025, flare_side=0.012, thigh_follow=0.6, name="CoatHem", rows=5, measure=False)
     L.dajin(P, j, "binding", 1)
-    L.trousers(P, "trousers", hem=0.06, puff=0.03, waist=-0.02)
+    tr = L.trousers(P, "trousers", hem=0.06, puff=0.03, waist=-0.02)
+    extend_jacket(j, tr, P.pelvis_top - 0.04, P.pelvis_top - 0.24)
     hat_and_hair(P, "cap", SHAVED, hair_color="#6c655e")
     L.cull_body(P)
     finish_shoes(P, "cloth", upper="#1b1816", sock="#cfc6b4")
@@ -437,7 +442,6 @@ def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=F
     # the tunic runs down over the hips and its skirt starts under it, hardly flared: before, the skirt began below
     # the tunic's hem and wider than it, and read as a separate piece with a step at the join
     j = L.jacket(P, "khaki", hem=-0.075, sleeve=1.0, puff=0.024, flare=0.035, collar=True, ring=True, name="Tunic")
-    L.skirt(P, "khaki", slot=1, top=-0.055, hem_z=P.pelvis_top - 0.22, flare_front=0.008, flare_side=0.005, thigh_follow=0.6, name="TunicHem", rows=5, measure=False)
     bz = P.pelvis_top + 0.055
     b, fy = L.belt(P, j, bz, "leather")
     L.knob(P, (0, fy - 0.004, bz), 0.014, "brass", slot=0, name="Buckle", bone="spine_01", scale=(1.2, 0.4, 0.9), segs=8)
@@ -451,6 +455,7 @@ def v_sikh(name="sikh", age=0.6, turban="#9b2b26", turban_size=1.0, cross_belt=F
         L.surface_ribbon(P, j, back, 0.036, "strap", 4, lift=0.004, name="CrossBeltBack")
     tz = P.knee_z - 0.06
     tr = L.trousers(P, "khakit", hem=tz - 0.03 - P.ankle_z, puff=0.026, waist=-0.02)
+    extend_jacket(j, tr, P.pelvis_top - 0.075, P.pelvis_top - 0.22)
     L.puttees(P, "puttee", P.ankle_z + 0.05, tz, trousers=tr)
     cloth(P, "turban", turban, 3, noise=0.08, size=128, stripes=(10, 0.16), slant=-1.6)
     L.hat_turban(P, "turban", size=turban_size)
@@ -557,7 +562,6 @@ def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weig
     cloth(P, "leather", "#17120f", 4, noise=0.04, size=32)
     cloth(P, "brass", "#a8884e", 0, noise=0.04, size=32)
     j = L.jacket(P, "serge", hem=-0.04, sleeve=1.0, puff=0.017, flare=0.03, collar=True, ring=True, name="Tunic")
-    L.skirt(P, "serge", slot=1, top=-0.015, hem_z=P.pelvis_top - 0.22, flare_front=0.02, flare_side=0.01, thigh_follow=0.6, name="TunicHem", rows=5, measure=False)
     bz = P.pelvis_top + 0.055
     b, fy = L.belt(P, j, bz, "leather")
     L.knob(P, (0, fy - 0.004, bz), 0.013, "brass", slot=0, name="Buckle", bone="spine_01", scale=(1.2, 0.4, 0.9), segs=8)
@@ -567,6 +571,7 @@ def v_constable(name="constable", ident=CONSTABLE_A, age=0.52, height=0.55, weig
     # pale metal numerals on both sides of the collar, a round badge on the upper left sleeve; the rifle he holds
     tz = P.knee_z - 0.06
     tr = L.trousers(P, "serget", hem=tz - 0.03 - P.ankle_z, puff=0.03, waist=-0.02)
+    extend_jacket(j, tr, P.pelvis_top - 0.04, P.pelvis_top - 0.22)
     cloth(P, "putteed", "#191d29", 2, noise=0.05, size=64)
     L.puttees(P, "putteed", P.ankle_z + 0.05, tz, trousers=tr)
     cloth(P, "metal", "#c4c0b4", 0, noise=0.03, size=32)
@@ -909,7 +914,7 @@ def stage():
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.72, 0.68, 0.6, 1)
     w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
-    for nm, kind, energy, rot, loc in (("Sun", "SUN", 2.6, (55, 0, 35), (0, 0, 0)), ("Fill", "AREA", 80, (70, 0, -40), (-1.5, -1.8, 1.7))):
+    for nm, kind, energy, rot, loc in (("Sun", "SUN", 2.6, (55, 0, 35), (0, 0, 0)), ("Fill", "AREA", 80, (70, 0, -40), (-1.5, -1.8, 1.7)), ("Rim", "AREA", 145, (50, 0, 145), (1.2, 1.4, 2.7))):
         Lt = bpy.data.objects.new(nm, bpy.data.lights.new(nm, kind))
         Lt.data.energy = energy
         Lt.rotation_euler = tuple(math.radians(a) for a in rot)
@@ -935,6 +940,9 @@ def shot(cam, target, dist, lens, yaw, name, res=(600, 800), height=None):
     t = Vector(target)
     cam.location = t + Vector((math.sin(math.radians(yaw)) * dist, -math.cos(math.radians(yaw)) * dist, 0.03 if height is None else height))
     cam.rotation_euler = (t - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.dof.use_dof = dist <= 1.5
+    cam.data.dof.focus_distance = (t - cam.location).length
+    cam.data.dof.aperture_fstop = 5.6
     cam.data.lens = lens
     scn.render.filepath = os.path.join(PREV, name)
     bpy.ops.render.render(write_still=True)
@@ -952,6 +960,9 @@ def render_previews(P, name, clips, idle="Idle"):
     set_clip(P, idle, 0)
     shot(cam, (0, 0, eye - 0.06), 1.5, 50, 20, f"{name}-1p5m.png")
     shot(cam, (0, 0, eye - 0.75), 6.0, 50, 25, f"{name}-6m.png", height=-0.05)
+    if name.startswith("western_"):
+        set_clip(P, "Walk", 6)
+        shot(cam, (0, 0, eye - 0.48), 2.25, 58, 170, f"{name}-back-walk.png")
     if SHEETS:
         for clip, n in [(a.name, n) for a, n in clips]:
             if clip in ("Walk", "Pull", "PullWalk"):

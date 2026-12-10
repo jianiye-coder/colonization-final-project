@@ -40,6 +40,7 @@ from bl_ext.user_default.mpfb.services.targetservice import TargetService as TS 
 
 TROOT = os.path.join(os.path.dirname(os.path.dirname(sys.modules[HS.__module__].__file__)), "data", "targets")
 sys.path.insert(0, HERE)
+from garment_finish import sleeve_ease, woven_tile
 import people_face as PF  # noqa: E402
 FPS = 30
 FEET = {"foot_l", "foot_r", "ball_l", "ball_r"}
@@ -677,7 +678,8 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
             return 0.006 + 0.008 * max(0.0, (nb - p.z) / 0.03) + (0.006 if sleeve < 0 else 0.0)
         if sleeve < 0 and gname in ("upperarm_l", "upperarm_r", "clavicle_l", "clavicle_r"):
             return min(puff, 0.022) + 0.004  # a waistcoat's shoulders: just over the gown, not standing off like a cape
-        return puff + 0.004 + fl
+        fold = sleeve_ease(arm_t(P, p, gname)) if sleeve > 0 and gname in ("lowerarm_l", "lowerarm_r") else 0.0
+        return puff + 0.004 + fl + fold
 
     ct2 = ct if collar else nb + 0.005
     fl0 = flatten_boundary(lambda co: ct2 if co.z > ct2 - 0.03 and abs(co.y) < 0.2 else None, below=False)
@@ -850,17 +852,22 @@ def fitted_collar(P, garment, tile, slot, piping=None, name="GownCollar"):
     return c
 
 
-def surface_ribbon(P, garment, path_pts, width, tile, slot, lift=0.003, name="Ribbon", bone=None):
+def surface_ribbon(P, garment, path_pts, width, tile, slot, lift=0.003, name="Ribbon", bone=None, surface_vertices=None):
     """A narrow strip laid on a garment's surface along a polyline (the 大襟 overlap edge, lapels, a tie).
     Weights are copied from the nearest garment vertex so it moves with the cloth."""
     me = garment.data
     mw = garment.matrix_world
-    bvh = BVHTree.FromObject(garment, bpy.context.evaluated_depsgraph_get())
-    kd_pts = [(mw @ v.co) for v in me.vertices]
+    kd_pts = [mw @ v.co for v in me.vertices]
+    allowed = surface_vertices if surface_vertices is not None else range(len(kd_pts))
+    if surface_vertices is None:
+        bvh = BVHTree.FromObject(garment, bpy.context.evaluated_depsgraph_get())
+    else:
+        polys = [tuple(p.vertices) for p in me.polygons if all(i in allowed for i in p.vertices)]
+        bvh = BVHTree.FromPolygons(kd_pts, polys)
     from mathutils.kdtree import KDTree
-    kd = KDTree(len(kd_pts))
-    for i, p in enumerate(kd_pts):
-        kd.insert(p, i)
+    kd = KDTree(len(allowed))
+    for i in allowed:
+        kd.insert(kd_pts[i], i)
     kd.balance()
     # resample the path densely
     pts = []
@@ -905,7 +912,10 @@ def dajin(P, garment, tile, slot):
     """The side-fastening 大襟 edge: from the collar's centre front across the chest to the right armpit,
     then down the right side seam to the hem. (+X is his left, so his right is -X.)"""
     tw = garment.matrix_world
-    vs = [tw @ v.co for v in garment.data.vertices]
+    # The outstretched rest-pose sleeves used to attract the side seam and its weights.
+    dom = dominant_groups(garment, P.bones)
+    torso = {v.index for v in garment.data.vertices if not (dom[v.index] or "").startswith(ARMS)}
+    vs = [tw @ garment.data.vertices[i].co for i in torso]
     nb = P.neck_base
     front_y = lambda z, x: min((p.y for p in vs if abs(p.z - z) < 0.015 and abs(p.x - x) < 0.02), default=-0.1)
     hem = min(p.z for p in vs if abs(p.x + 0.12) < 0.04)
@@ -924,7 +934,7 @@ def dajin(P, garment, tile, slot):
             continue
         p = min(row, key=lambda q: q.x)
         path.append((p.x + 0.01, p.y - 0.01, z))
-    surface_ribbon(P, garment, path, 0.012, tile, slot, name=garment.name + "Dajin")
+    surface_ribbon(P, garment, path, 0.012, tile, slot, name=garment.name + "Dajin", surface_vertices=torso)
 
 
 def trousers(P, tile, slot=2, hem=0.04, puff=0.026, ankle_tight=0.008, name="Trousers", waist=0.06, top_z=None):
@@ -1723,7 +1733,7 @@ def _tone_skin(a, tone, sat):
     return a
 
 
-ROUGH = {"brass": (0.35, 0.9), "leather": (0.45, 0.0), "visor": (0.35, 0.0), "shoe": (0.5, 0.0), "toecap": (0.45, 0.0), "pot": (0.5, 0.2),
+ROUGH = {"metal": (0.39, 0.86), "strap": (0.54, 0.0), "brass": (0.35, 0.9), "leather": (0.45, 0.0), "visor": (0.35, 0.0), "shoe": (0.5, 0.0), "toecap": (0.45, 0.0), "pot": (0.5, 0.2),
          "tie": (0.6, 0.0), "iron": (0.45, 0.6), "lacquer": (0.45, 0.0), "tire": (0.8, 0.0)}
 
 
@@ -1775,6 +1785,7 @@ def tile_maps(P, key, spec, seed):
         height = (lum - PF.blur(lum, 2)) * 1.5
     elif spec["kind"] == "raster" or spec.get("brows"):
         height = (a[..., :3].mean(-1) - 0.2) * 0.3
+    woven_tile(key, a, rough, height)
     return a, rough, metal, height
 
 

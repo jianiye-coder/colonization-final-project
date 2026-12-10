@@ -6,7 +6,7 @@
  * Game axes: x east, z south (north pavement z −5…−8.6, south pavement z 5…8.6, kerb at |z| = 5).
  * Tints recolour a model's garment slots (1 upper, 2 lower, 3 hat, 4 accent / cart body).
  */
-export const PEOPLE_V = 2 // bump when GLB clips or structure change (cache-busting)
+export const PEOPLE_V = 3 // bump when GLB clips or structure change (cache-busting)
 
 export type Tints = Partial<Record<1 | 2 | 3 | 4, string>>
 /** walk: which captured walk clip (default 'Walk'; 'WalkB' = a second actor, given to look-alike twins). */

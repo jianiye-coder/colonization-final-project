@@ -1,3 +1,4 @@
+import { pointingHand } from './pointingHand'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -344,7 +345,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const agentArms = agents.map(arms)
     // the crowd models' 'jaw' morph (the mouth open: people_lib capture_jaw), for the shout
     const agentJaws = agents.map((a) => { const out: { m: SkinnedMesh; i: number }[] = []; a.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out })
-    return { lift, agentArms, agentJaws, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    return { point: pointingHand(rowe.model), lift, agentArms, agentJaws, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
@@ -389,6 +390,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   const mcBend = useRef({ w: 0, arms: null as null | Record<string, Object3D | undefined> }) // Mr. Chen stooping over his brother (Lyle's afternoon)
 
   useFrame((_, rawDt) => {
+    sim.point.restore()
     const dt = Math.min(rawDt, 0.05)
     const f = fired.current
     if (f.stage !== story.stage) { f.stage = story.stage; f.cues = 0; f.choice = false; f.after = false; f.volley = false; story.t = 0 }
@@ -558,7 +560,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       sim.rowe.mixer.update(dt)
       // "(from across the road) Two-six-three! Every ricsha that comes past...": while a line of his is up he calls to you, arm up
       // and pointing at you, then sweeps it down the road to the west where the rickshaws come from, and lowers it
-      if (story.roweSays) f.roweSay += dt; else f.roweSay = 0
+      if (story.roweSays) f.roweSay += dt
+      else if (f.roweArm <= 0.01) f.roweSay = 0
       const sayW = story.roweSays ? ease(f.roweSay / 0.35) * (1 - ease((f.roweSay - 4.6) / 0.6)) : 0
       f.roweArm += (sayW - f.roweArm) * Math.min(1, dt * 6)
       if (f.roweArm > 0.01) {
@@ -570,6 +573,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         const dir = tmp.d.copy(toYou).lerp(west, u).normalize()
         aimBone(sim.roweArms.upperarm_r, tmp.e.copy(dir).multiplyScalar(0.9).add(_up.set(0, 0.32 - 0.25 * u, 0)).normalize(), f.roweArm)
         aimBone(sim.roweArms.lowerarm_r, tmp.e.copy(dir).add(_up.set(0, 0.18 - 0.12 * u, 0)).normalize(), f.roweArm)
+        sim.point.apply(dir, f.roweArm)
       }
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     }

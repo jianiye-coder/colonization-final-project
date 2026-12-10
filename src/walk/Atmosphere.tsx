@@ -68,7 +68,7 @@ export default function Atmosphere() {
       <color attach="background" args={[SKY]} />
       <SkyDome sun={cfg.dir} />
       <fogExp2 attach="fog" args={[HAZE, 0.0105]} />
-      <hemisphereLight args={['#e9e2cf', '#5a4c3d', 0.85]} />
+      <hemisphereLight args={['#e5e7ec', '#776654', 0.94]} />
       <directionalLight ref={sun} castShadow intensity={cfg.intensity} color={cfg.color}
         shadow-mapSize={[SHADOW.size, SHADOW.size]} shadow-bias={-0.00025} shadow-normalBias={0.03}
         shadow-camera-left={-SHADOW.half} shadow-camera-right={SHADOW.half} shadow-camera-top={SHADOW.halfY} shadow-camera-bottom={-SHADOW.halfY}
@@ -77,6 +77,7 @@ export default function Atmosphere() {
           pale road, and darker built-up horizons along the street so façades in shade keep their depth */}
       <Environment key={key} resolution={256} frames={1} environmentIntensity={0.75}>
         <Lightformer form="rect" intensity={1.3} color="#ece4d2" position={[0, 14, 0]} rotation-x={Math.PI / 2} scale={[50, 50, 1]} />
+        <Lightformer form="rect" intensity={0.8} color="#cedde8" position={[-18, 8, 5]} scale={[16, 8, 1]} target={[0, 0, 0]} />
         <Lightformer form="circle" intensity={2.2} color="#f6dcae" position={glow as [number, number, number]} scale={14} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={0.5} color="#c9b391" position={[0, -2, 0]} rotation-x={-Math.PI / 2} scale={[50, 50, 1]} />
         <Lightformer form="rect" intensity={0.22} color="#8f8170" position={[0, 4, 14]} scale={[70, 8, 1]} />

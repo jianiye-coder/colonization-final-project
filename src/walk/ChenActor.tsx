@@ -39,7 +39,7 @@ const HEAD_LIMIT = (55 * Math.PI) / 180
  * leaves at noon, speaks to the crowd outside Louza, goes to the gate, and is found by the gatepost.
  */
 export default function ChenActor() {
-  const gltf = useGLTF('/models/chen.glb')
+  const gltf = useGLTF(`/models/chen.glb?v=${PEOPLE_V}`)
   // for its Sit clip: always the MPFB walker, whose rest pose is Chen's (the native models have their own bind pose)
   const sitter = useGLTF(`/models/people/jacket_a.glb?v=${PEOPLE_V}`)
   const { camera } = useThree()
@@ -287,4 +287,4 @@ export default function ChenActor() {
   return <group ref={root} userData={{ part: 'chen' }}><primitive object={rig.scene} /></group>
 }
 
-useGLTF.preload('/models/chen.glb')
+useGLTF.preload(`/models/chen.glb?v=${PEOPLE_V}`)

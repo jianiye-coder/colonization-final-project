@@ -27,6 +27,9 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = os.path.abspath(argv[0] if argv else "public/models")
 PREV = os.path.abspath(argv[1] if len(argv) > 1 else "docs/screens/v2")
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from garment_finish import project_missing_uv
+
 MH = os.path.join(os.path.dirname(HERE), "assets-src", "mh")
 PROC = os.path.join(os.path.dirname(HERE), "assets-src", "mh_proc")
 os.makedirs(OUT, exist_ok=True)
@@ -412,7 +415,9 @@ def cap(human, eye_z, rig):
     back_top = max(max(crown_z), top) + 0.008
     bm = bmesh.new()
     rows = []
-    for h, grow in ((0.0, 0.0), (band_h, 0.006), (band_h + 0.014, 0.014)):
+    for h, grow in ((0.0, 0.0), (0.002, 0.0015), (0.004, 0.001),
+                    (band_h - 0.003, 0.005), (band_h - 0.001, 0.007),
+                    (band_h, 0.006), (band_h + 0.014, 0.014)):
         row = []
         for k in range(segs):
             a = 2 * math.pi * k / segs
@@ -474,6 +479,7 @@ def cap(human, eye_z, rig):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.0075, location=(fp.x, fp.y - 0.003, fp.z + 0.022))
     badge = bpy.context.object
     badge.scale = (1, 0.45, 1)
+    project_missing_uv(crown.data)
     assign(crown, pbr("CapCloth", color=COL["cap"], rough=0.85, normal=os.path.join(PROC, "cloth_wool_n.png"), nscale=10, nstrength=0.6))
     assign(visor, pbr("Visor", color="#121112", rough=0.38))
     assign(badge, pbr("Brass", color=COL["brass"], rough=0.35, metal=0.9))
@@ -618,7 +624,7 @@ def hair_shell(human, eye_z, cap_obj):
 
 def materials(human, eyes, brows, lashes, hair):
     assign(human, pbr("Skin", os.path.join(PROC, "skin_chen.png"), rough=0.5, normal=os.path.join(PROC, "skin_pores_n.png"), nscale=14, nstrength=0.35))
-    assign(eyes, pbr("Eyes", os.path.join(PROC, "eye_darkbrown.png"), rough=0.04, alpha="blend"))
+    assign(eyes, pbr("Eyes", os.path.join(PROC, "eye_darkbrown.png"), rough=0.17, alpha="blend"))
     assign(brows, pbr("Brows", os.path.join(PROC, "brows_dark.png"), rough=0.8, alpha="blend"))
     assign(lashes, pbr("Lashes", os.path.join(MH, "eyelashes/eyelashes02/eyelashes02.png"), rough=0.8, alpha="blend"))
 
@@ -999,7 +1005,7 @@ def stage():
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.72, 0.68, 0.6, 1)
     w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
-    for name, kind, energy, rot, loc in (("Sun", "SUN", 2.6, (55, 0, 35), (0, 0, 0)), ("Fill", "AREA", 80, (70, 0, -40), (-1.5, -1.8, 1.7))):
+    for name, kind, energy, rot, loc in (("Sun", "SUN", 2.6, (55, 0, 35), (0, 0, 0)), ("Fill", "AREA", 80, (70, 0, -40), (-1.5, -1.8, 1.7)), ("Rim", "AREA", 145, (50, 0, 145), (1.2, 1.4, 2.7))):
         L = bpy.data.objects.new(name, bpy.data.lights.new(name, kind))
         L.data.energy = energy
         L.rotation_euler = tuple(math.radians(a) for a in rot)
@@ -1017,6 +1023,9 @@ def shot(cam, target, dist, lens, yaw, name):
     t = Vector(target)
     cam.location = t + Vector((math.sin(math.radians(yaw)) * dist, -math.cos(math.radians(yaw)) * dist, 0.03))
     cam.rotation_euler = (t - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.dof.use_dof = dist <= 1.5
+    cam.data.dof.focus_distance = (t - cam.location).length
+    cam.data.dof.aperture_fstop = 5.6
     cam.data.lens = lens
     bpy.context.scene.render.filepath = os.path.join(PREV, name)
     bpy.ops.render.render(write_still=True)
@@ -1071,6 +1080,8 @@ def main():
     for o in (t, btn, tr, sh):
         bind(o, rig)
     meshes = [human, eyes, brows, lashes, hair, t, btn, tr, sh, *build_human.mouth] + ([] if NOCAP else [c])
+    for part in meshes:
+        project_missing_uv(part.data)
     bake_animations(rig)
 
     cam = stage()

@@ -68,6 +68,7 @@ export default function ChargeRoom({ on }: { on: boolean }) {
     <group userData={{ part: 'chargeroom' }}>
       {/* a lamp hung over the desk, and what dusk still comes in at the window */}
       <pointLight position={[cx, y + h - 0.6, -16.3]} intensity={22} distance={9} decay={1.4} color="#ffd9a0" />
+      <pointLight position={[-15.45, y + 2.15, z0 + 0.25]} intensity={3} distance={4.5} color="#b2c5db" />
       <hemisphereLight args={['#6a7080', '#1f1a14', 0.3]} />
       <mesh position={[cx, y + h - 0.55, -16.3]}><cylinderGeometry args={[0.02, 0.25, 0.16, 16, 1, true]} /><meshStandardMaterial color="#2a3a30" side={2} roughness={0.5} /></mesh>
       <mesh position={[cx, y + h - 0.6, -16.3]}><sphereGeometry args={[0.05, 10, 8]} /><meshBasicMaterial color="#ffe6b0" /></mesh>
