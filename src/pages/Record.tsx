@@ -62,13 +62,6 @@ const BHAG_RECORD = (fire: 'fire' | 'lower' | null, sign: 'sign' | 'refuse') => 
   : fire === 'lower' ? 'The statement in the file still says you fired when the order was given.'
     : fire === 'fire' ? 'The statement in the file says you fired when the order was given. That is so; the words are still not yours.'
       : 'The statement in the file says you fired when the order was given.'
-/** The opening's second paragraph: Lyle's own letter is in one of the records if he printed or filed it. */
-const LEAD2: Record<'paper' | 'council' | 'cable' | 'none', string> = {
-  none: 'But none of them is yours. A police sergeant, a foreign reporter and a Chinese newspaper each wrote about the same afternoon from where they stood, for their own readers.',
-  cable: 'But none of them is yours. A police sergeant, a foreign reporter and a Chinese newspaper each wrote about the same afternoon from where they stood, for their own readers.',
-  paper: 'One of them prints your letter. But the editor decides where it appears, what it sits beside, and what he adds underneath. The other two were written by people who stood elsewhere, for their own readers.',
-  council: 'A copy of your letter is attached to one of them, the police file. But the Council’s Secretary filed it there, and who reads it, and when, is not up to you. The other two were written by people who stood elsewhere, for their own readers.',
-}
 /** "Who is missing from the records": whether the police file names Chen Liang depends on Bhag Singh's notebook at noon. */
 const CHEN_NOT_IN_FILE = 'Chen Liang is named in the Chinese paper but not in the police file.'
 const CHEN_NAMED = 'Chen Liang is named in the Chinese paper, and in the police file too, because you wrote his name down at noon: there he is a passenger stopped at a checkpoint. A name in the file does not change whose file it is.'
@@ -86,7 +79,7 @@ const NEXT = Object.fromEntries((['zhou', 'bhag', 'lyle'] as const).map((w) => {
   const c = playable.find((p) => p.id === SEAT[w])
   return [w, { name: c?.name ?? LIVES[w].label, role: c?.role ?? '', portrait: c?.portrait, hook: HOOK[w] }]
 })) as Record<'zhou' | 'bhag' | 'lyle', { name: string; role: string; portrait?: string; hook: string }>
-import Aftermath, { INVENTED } from '../walk/Aftermath'
+import { INVENTED } from '../walk/Aftermath'
 /** Who the other two lives were, seen from this one (the records use names the player was never given otherwise). */
 const OTHERS = {
   zhou: 'The constable who searched rickshaws at the Chekiang Road corner was Bhag Singh, P.C. 263. That afternoon he stood in the line at the gate.',
@@ -250,7 +243,6 @@ export default function Record() {
   const act: Act = mine.act ?? 'carry'
   const sign = mine.bhag?.sign ?? 'sign'
   const [docI, setDocI] = useState(0) // which record is open
-  const [dead, setDead] = useState(false) // the names of the dead, reopened from here
   const hl: Key | null = null // the names in the records stay unmarked (the "follow one person" strip is gone, Jenny)
   const next = useRef<HTMLElement>(null)
   const others = (['zhou', 'bhag', 'lyle'] as const).filter((w) => w !== mine.as)
@@ -274,13 +266,8 @@ export default function Record() {
     <main className="page page--wide rec">
       <p className="eyebrow">After · 30 May 1925</p>
       <h1 className="rec__title">Three records of one afternoon</h1>
-      {/* (clarity review: "changed what happened at the gate" contradicted the opening, and the records looked real) */}
-      <p className="lead rec__lead">What you did today changed your part in the afternoon, and so what was written about it. The three records below are invented for this game, in the style of a real police file and two kinds of newspaper. The real ones are described further down.</p>
-      <p className="rec__lead2">{LEAD2[isLyle && !ended ? wrote : 'none']} Each keeps what its writer saw and needed to say, and leaves the rest out. Read what each one calls the people at the gate, and who in each one does the shooting.</p>
-      <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not. <button className="rec__deadlink" onClick={() => setDead(true)}>The dead of 30 May 1925</button></p>
-      {/* the three days are one story from three sides: name the others, so the records' names land on people you met */}
-      <p className="rec__others">{OTHERS[mine.as]}</p>
-      {dead && <Aftermath onClose={() => setDead(false)} />}
+      {/* one intro paragraph (Jenny: too many fonts and layouts; order it so it reads) */}
+      <p className="rec__intro">A police sergeant, a foreign reporter and a Chinese newspaper each wrote about this afternoon, from where they stood and for their own readers. Their records below are invented for this game, in the style of the real ones, which are described further down. What you did today changed what they wrote.</p>
 
       {/* what you did, and so what was written down; beside it, what the other choices would have left.
           A day left before its last choice says so, and the records below are only an example */}
@@ -309,6 +296,10 @@ export default function Record() {
               <p className="rec__result">{chosen.result}</p>
             </>}
             {choice.note && <p className="rec__note">{choice.note}</p>}
+            <p className="rec__result">{isLyle
+                    ? <>Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have sent his letter to the paper or the Council instead.</>}</>
+                    : isBhag ? <>Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</>
+                      : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
           </div>
           <aside className="rec__else">
             <p className="rec__kick">Had you chosen otherwise</p>
@@ -318,13 +309,15 @@ export default function Record() {
           </aside>
         </section>
       )}
-      <p className="rec__own">{isLyle
-        ? <>Edward Lyle’s own account: {wrote === 'paper' ? <><b>a letter in his own words, printed</b> for the people who elect the Council.</> : wrote === 'council' ? <><b>a letter in his own words, filed</b> with the Council, where it can still be found.</> : <><b>a cable about cotton</b>. He could have sent his letter to the paper or the Council instead.</>}</>
-        : isBhag ? <>Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</>
-          : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
+
+      {/* the three days are one story from three sides: who the others were, and who is invented */}
+      <section className="rec__whowho">
+        <p className="rec__kick">Who was who</p>
+        <p>{OTHERS[mine.as]} {INVENTED[mine.as]} The people killed that day were not.</p>
+      </section>
 
       <PaperFilters />
-      <p className="rec__chnote"><span className="rec__chkey">Highlighted</span>: what your choices put into the record. Choose differently, and these lines change or disappear.</p>
+      <p className="rec__chnote">Read what each record calls the people at the gate, and who in it does the shooting. <span className="rec__chkey">Highlighted</span>: what your choices put into it.</p>
       {/* one record at a time, large enough to read (Jenny: three side by side were too small and too much at once) */}
       <div className="rec__tabs" role="tablist">
         {RECORDS.map((r, i) => (

@@ -460,3 +460,12 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .glnote .btn:hover { background: rgba(239, 230, 210, 0.1); }
 .glnote__home { font: 0.9rem var(--mono); }
 .glnote__err { margin-top: 1.6rem; font: 0.75rem/1.4 var(--mono) !important; opacity: 0.5; word-break: break-word; }
+
+/* the top of the ending (Jenny: one style, a clear order): the intro, what you did, who was who, then the records */
+.rec__intro { max-width: none; margin: 1rem 0 2rem; font-size: 1.08rem; line-height: 1.6; color: var(--ink); }
+.rec__did { font: 1.08rem/1.6 var(--body) !important; margin: 0 0 0.4rem !important; }
+.rec__chosen .rec__result, .rec__else p, .rec__whowho p { font-size: 1.08rem !important; line-height: 1.6; color: var(--ink) !important; }
+.rec__note { font-style: normal !important; color: var(--ink-2) !important; font-size: 0.95rem !important; }
+.rec__whowho { margin: 0 0 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.rec__whowho p { margin: 0; }
+.rec__chosen .rec__kick, .rec__else .rec__kick, .rec__whowho .rec__kick { font: 500 0.72rem/1.3 var(--mono) !important; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rust) !important; margin: 0 0 0.6rem !important; } /* one label style for the three sections */
