@@ -27,9 +27,9 @@ const SCREENS: Screen[] = [
       { text: 'The characters and their choices are fictional. The setting and the police shooting at Louza Police Station are real.', tag: 'interpretation' },
     ],
     steps: [
-      'Explore the street and speak to the people you meet.',
+      'Walk the street. When there is someone to speak to, an E appears over them.',
       'Make choices when your work, safety or loyalties are at stake.',
-      'Compare your memories with a police file and two newspaper accounts, all reconstructed for this project.',
+      'Read how a police file and two newspapers, invented for this game in the style of real ones, wrote up what you did.',
     ],
   },
   {
@@ -39,7 +39,7 @@ const SCREENS: Screen[] = [
     credit: 'Nanking Road looking west, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
     body: [
       { text: 'After the First Opium War, the Treaty of Nanking (1842) opened Shanghai to foreign trade. In 1863 the British and American settlements merged into the International Settlement, where Nanking Road ran. It was still Chinese territory, but foreigners governed it.', tag: 'fact' },
-      { text: 'A Municipal Council elected by foreign ratepayers made its rules and ran its police. Chinese residents were the majority and had no vote. A British subject accused of a crime faced a British court; a Chinese resident faced the Mixed Court, then under foreign consular control.', tag: 'fact' },
+      { text: 'A Municipal Council elected by foreign ratepayers (foreign residents who paid the Settlement’s local taxes, its “rates”, above a set amount) made its rules and ran its police. Chinese residents were the majority and had no vote. A British subject accused of a crime faced a British court; a Chinese resident faced the Mixed Court, then under foreign consular control.', tag: 'fact' },
       { text: 'The police were ranked too: Sikh and Chinese constables served under European officers. In this story, your position decides who can give you orders, who will listen to you and where you can go.', tag: 'interpretation' },
     ],
   },
@@ -50,7 +50,7 @@ const SCREENS: Screen[] = [
     credit: 'Nanking Road, from Shanghai of Today (Kelly & Walsh, 1927). Public domain.',
     body: [
       { text: 'Workers at Japanese-owned cotton mills were on strike. On 15 May, a worker named Gu Zhenghong was shot during a dispute at a mill and died of his wounds. His death helped bring workers and students into protest.', tag: 'fact' },
-      { text: 'On 30 May, students spoke on Nanking Road against the killing, against the arrest of other students the week before, and against new Settlement by-laws due for a vote that week. From about two o’clock the police arrested the speakers and took them to Louza Police Station. A crowd followed them to the gate, most accounts say to demand their release. At about 3.40 p.m. the police fired into it. The police said the crowd was about to rush the station. That claim was disputed at the time, and still is.', tag: 'fact' },
+      { text: 'On 30 May, students spoke on Nanking Road against the killing, against the arrest of other students the week before, and against new Settlement by-laws, among them one on printed matter, that the foreign ratepayers were to vote on at a special meeting on Tuesday, 2 June. From about two o’clock the police arrested the speakers and took them to Louza Police Station. A crowd followed them to the gate, most accounts say to demand their release. At about 3.40 p.m. the police fired into it. The police said the crowd was about to rush the station. That claim was disputed at the time, and still is.', tag: 'fact' },
       { text: 'This experience begins earlier that morning. Your choices cannot prevent the historical shooting. They shape what your character does and what appears in this game’s fictional records of the afternoon.', tag: 'interpretation' },
     ],
   },
@@ -61,7 +61,7 @@ const SCREENS: Screen[] = [
     credit: 'Portrait of Zhou Desheng (illustration). He is invented.',
     body: [
       // (only what the selection card does not already say: Jenny)
-      { text: 'You came to Shanghai from northern Jiangsu six years ago, like many of the city’s pullers. Tonight’s rent comes first; whatever is left of the fares is yours.', tag: 'fiction' },
+      { text: 'You came to Shanghai from northern Jiangsu six years ago, like many of the city’s pullers. Tonight’s rent comes first; whatever is left of the fares is yours. You cannot read the handbills the students give out.', tag: 'fiction' },
       { text: 'Chinese residents paid a large share of the Settlement’s rates, but the Municipal Council that licenses your rickshaw had no Chinese members until 1928.', tag: 'fact' },
       { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' },
     ],

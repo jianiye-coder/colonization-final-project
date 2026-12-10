@@ -94,7 +94,7 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .pcard__ident { position: absolute; z-index: 1; left: 1.2rem; right: 1.2rem; bottom: 1.1rem; color: #f6eed8; }
 .pcard__role { margin: 0 0 0.25rem; font: 600 0.66rem var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: #e2b49c; }
 .pcard__ident h2 { font-size: clamp(1.7rem, 2.4vw, 2.3rem); line-height: 1.02; color: #fbf5e4; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); }
-.pcard__meta { margin: 0.35rem 0 0; font: 0.86rem/1.35 var(--body); color: rgba(246, 238, 216, 0.82); }
+.pcard__meta { margin: 0 0 0.35rem; font: 0.88rem/1.35 var(--body); color: var(--ink-2); } /* under the portrait now, in the card's own column (Jenny) */
 
 .pcard__body { display: flex; flex: 1; flex-direction: column; padding: 1.1rem 0 1.3rem; border-top: 3px solid var(--accent, var(--ink)); }
 .pcard__brief { margin: 0 0 0.7rem; font: italic 1.08rem/1.4 var(--body); color: var(--ink); }
@@ -295,7 +295,9 @@ kbd { font: 600 0.72rem var(--mono); border: 1px solid currentColor; border-bott
 .walk__photo figcaption span { font: 0.68rem var(--mono); color: #8d8472; font-style: normal; }
 .walk__torecord { text-decoration: none; display: inline-block; }
 .walk__after--page { position: fixed; z-index: 50; }
-.rec__invented { margin: -0.6rem 0 1.8rem; font-style: italic; color: var(--ink-2); }
+.rec__invented { margin: -0.6rem 0 0.6rem; font-style: italic; color: var(--ink-2); }
+.rec__deadlink { margin-left: 0.4rem; font: inherit; font-style: normal; color: var(--rust); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.rec__others { margin: 0 0 1.8rem; color: var(--ink); font-size: 1.05rem; }
 .rec__deadlink { font: 0.78rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rust); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; margin-left: 0.4rem; cursor: pointer; font-style: normal; }
 @media (prefers-reduced-motion: reduce) { .walk canvas { transition: none; } .walk__deadp, .walk__after, .walk__card { animation: none; } }
 .walk__coda { font-style: italic; color: #f3ead6; }

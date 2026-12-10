@@ -42,6 +42,8 @@ VOICES = {
 SAY = {
     "Two-six-three": "Two, six, three",  # a constable's number, called digit by digit (Kokoro reads "two sixty-three")
     "ricsha": "rickshaw",                 # the period spelling, said the ordinary way
+    "Mr. ": "Mister ",                    # Kokoro took the full stop in "Mr." for a sentence end and paused before the name (Jenny)
+    "Mrs. ": "Missus ",
     "the shout, “ ”, which means": "the shout:",  # the slogan's Chinese is shown and skipped; the narrator says only its meaning
 }
 

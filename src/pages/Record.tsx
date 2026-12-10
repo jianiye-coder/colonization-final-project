@@ -86,7 +86,13 @@ const NEXT = Object.fromEntries((['zhou', 'bhag', 'lyle'] as const).map((w) => {
   const c = playable.find((p) => p.id === SEAT[w])
   return [w, { name: c?.name ?? LIVES[w].label, role: c?.role ?? '', portrait: c?.portrait, hook: HOOK[w] }]
 })) as Record<'zhou' | 'bhag' | 'lyle', { name: string; role: string; portrait?: string; hook: string }>
-import { INVENTED } from '../walk/Aftermath'
+import Aftermath, { INVENTED } from '../walk/Aftermath'
+/** Who the other two lives were, seen from this one (the records use names the player was never given otherwise). */
+const OTHERS = {
+  zhou: 'The constable who searched rickshaws at the Chekiang Road corner was Bhag Singh, P.C. 263. That afternoon he stood in the line at the gate.',
+  bhag: 'The puller was Zhou Desheng, licence No. 4127. The student in his rickshaw was Chen Liang.',
+  lyle: 'Mr. Chen’s brother was Chen Liang. That morning a puller, Zhou Desheng, took him down Nanking Road past the constable at the corner, Bhag Singh, P.C. 263.',
+} as const
 
 const MARK = /\[\[(\w+)\|(.+?)\]\]/g
 
@@ -238,6 +244,7 @@ function Doc({ r, paras, hl, k, ch }: { r: (typeof RECORDS)[number]; paras: Para
  */
 export default function Record() {
   const [mine] = useState(played)
+  const [dead, setDead] = useState(false) // the names of the dead, reopened from here
   const isBhag = mine.as === 'bhag', isLyle = mine.as === 'lyle'
   // the records follow what you did; a day ended early takes the first option
   const wrote = mine.lyle?.wrote ?? 'paper'
@@ -266,9 +273,13 @@ export default function Record() {
     <main className="page page--wide rec">
       <p className="eyebrow">After · 30 May 1925</p>
       <h1 className="rec__title">Three records of one afternoon</h1>
-      <p className="lead rec__lead">What you did today changed what happened at the gate, so it changes what was written down. The three records below follow your choices.</p>
+      {/* (clarity review: "changed what happened at the gate" contradicted the opening, and the records looked real) */}
+      <p className="lead rec__lead">What you did today changed your part in the afternoon, and so what was written about it. The three records below are invented for this game, in the style of a real police file and two kinds of newspaper. The real ones are described further down.</p>
       <p className="rec__lead2">{LEAD2[isLyle && !ended ? wrote : 'none']} Each keeps what its writer saw and needed to say, and leaves the rest out. Read what each one calls the people at the gate, and who in each one does the shooting.</p>
-      <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not.</p>
+      <p className="rec__invented">{INVENTED[mine.as]} The people killed that day were not. <button className="rec__deadlink" onClick={() => setDead(true)}>The dead of 30 May 1925</button></p>
+      {/* the three days are one story from three sides: name the others, so the records' names land on people you met */}
+      <p className="rec__others">{OTHERS[mine.as]}</p>
+      {dead && <Aftermath onClose={() => setDead(false)} />}
 
       {/* what you did, and so what was written down; beside it, what the other choices would have left.
           A day left before its last choice says so, and the records below are only an example */}
@@ -322,7 +333,7 @@ export default function Record() {
           </article>
         ))}
       </div>
-      <p className="rec__disclaim">All three records are composites written for this project in the manner of their kind of document. Neither paper is real, and no real file or issue is quoted.</p>
+      <p className="rec__disclaim">All three records are composites written for this project in the manner of their kind of document. Neither paper is real, and no real file or issue is quoted. “Coolie”, in the police file and the foreign paper, was the foreigners’ word for a Chinese labourer, contemptuous then and now.</p>
 
 
 

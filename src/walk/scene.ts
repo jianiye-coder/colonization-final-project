@@ -47,7 +47,7 @@ export const SCRIPT: Record<string, Beat> = {
   hire: {
     lines: [
       { who: 'Chen Liang', text: 'You — are you free? Chekiang Road corner. Quickly, please.', tag: 'fiction', talk: true },
-      { who: '', text: 'He hurries to your rickshaw with a cloth bundle, sets it on the seat and sits on it. Printed sheets show at the edge. For days now the police have been arresting students for handing out leaflets.', tag: 'fiction' },
+      { who: '', text: 'A student, by his cap and jacket. He hurries to your rickshaw with a cloth bundle, sets it on the seat and sits on it. Printed sheets show at the edge. For days now the police have been arresting students for handing out leaflets.', tag: 'fiction' },
       { who: 'Chen Liang', text: 'If a constable stops us, tell him these are my schoolbooks.', tag: 'fiction', talk: true },
     ],
     choices: [

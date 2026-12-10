@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
-import { AnimationClip, AnimationMixer, Bone, BoxGeometry, LoopRepeat, Mesh, MeshStandardMaterial, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three'
+import { AnimationClip, AnimationMixer, Bone, BoxGeometry, SphereGeometry, LoopRepeat, Mesh, MeshStandardMaterial, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three'
 import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp, groundY } from './scene'
 import { GATE, GATEPOST, SPEAK, story } from './day'
 
@@ -65,12 +65,19 @@ export default function ChenActor() {
       const b = o as Bone
       if (b.isBone && (b.name === 'eye_L' || b.name === 'eye_R')) eyes.push({ bone: b, rest: b.quaternion.clone(), fwd: new Vector3(0, 1, 0).applyQuaternion(b.quaternion).normalize() })
       if (b.isBone && b.name === 'head') head = b
-      if (b.isBone && (b.name === 'upperarm_r' || b.name === 'lowerarm_r' || b.name === 'hand_r')) arm[b.name] = b
+      if (b.isBone && ['upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'spine_02', 'spine_03'].includes(b.name)) arm[b.name] = b
     })
     // a stack of printed sheets in his right hand, shown while he hands them out (Lyle's morning)
     const sheets = new Mesh(new BoxGeometry(0.15, 0.014, 0.21), new MeshStandardMaterial({ color: '#ece5d2', roughness: 0.9 }))
     sheets.position.set(0, 0.09, 0.03); sheets.rotation.set(0, 0, Math.PI / 2); sheets.visible = false; sheets.castShadow = true
     arm.hand_r?.add(sheets)
+    // wounded (by the gate pier): a white handkerchief pressed to the left shoulder, a dark stain on it. No blood on him:
+    // the cloth says what the pose alone did not (Jenny: "看不懂这两个人在干啥")
+    const rag = new Mesh(new SphereGeometry(0.05, 12, 8), new MeshStandardMaterial({ color: '#e9e3d6', roughness: 0.95 }))
+    rag.scale.set(1.15, 0.45, 1.25); rag.position.set(0, 0.07, 0.02); rag.visible = false; rag.castShadow = true
+    const blot = new Mesh(new SphereGeometry(0.03, 10, 6), new MeshStandardMaterial({ color: '#5a1410', roughness: 0.6 }))
+    blot.scale.set(1, 0.6, 1); blot.position.set(0.004, 0.018, 0.012); rag.add(blot)
+    arm.hand_r?.add(rag)
     const mixer = new AnimationMixer(scene)
     const actions: Record<string, AnimationAction> = {}
     for (const clip of [...gltf.animations, ...sitClip(sitter, gltf)]) {
@@ -78,7 +85,7 @@ export default function ChenActor() {
       a.setLoop(LoopRepeat, Infinity)
       actions[clip.name] = a
     }
-    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, sheets, pelvis: scene.getObjectByName('pelvis') ?? null }
+    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, sheets, rag, pelvis: scene.getObjectByName('pelvis') ?? null }
   }, [gltf, sitter])
 
   const current = useRef<string>('')
@@ -219,21 +226,40 @@ export default function ChenActor() {
         b.updateMatrixWorld(true)
       }
     }
-    if (chen.state === 'down') { // "holding his shoulder": the right hand across to the left shoulder (world-space aims over the Sit clip)
-      const F = tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw)), sn = Math.sin(chen.yaw), cs = Math.cos(chen.yaw)
-      const aims: [string, number, number, number][] = [['upperarm_r', -0.75, 0.55, 0.35], ['lowerarm_r', 0.22, 0.1, 0.95]] // (up, forward, his left)
-      for (const [name, u, f2, l] of aims) {
-        const b = rig.arm[name]
-        if (!b) continue
-        tmp.p.set(F.x * f2 + cs * l, u, F.z * f2 - sn * l).normalize()
+    rig.rag.visible = chen.state === 'down'
+    if (chen.state === 'down') { // shot in the shoulder: hunched over it, head down, the right hand pressed to the left shoulder
+      const F = tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw))
+      const aim = (b: Bone | undefined, dir: Vector3) => {
+        if (!b) return
         b.getWorldQuaternion(tmp.qw)
-        tmp.d.set(0, 1, 0).applyQuaternion(tmp.qw).normalize() // the bone runs along its +Y
-        tmp.q.setFromUnitVectors(tmp.d, tmp.p)
+        tmp.d.set(0, 1, 0).applyQuaternion(tmp.qw).normalize() // MPFB bones run along their +Y
+        tmp.q.setFromUnitVectors(tmp.d, dir)
         tmp.qw.premultiply(tmp.q)
         b.parent!.getWorldQuaternion(tmp.q2).invert()
         b.quaternion.copy(tmp.q2.multiply(tmp.qw))
         b.updateMatrixWorld(true)
       }
+      aim(rig.arm.spine_03, tmp.p.set(0, 1, 0).addScaledVector(F, 0.36).normalize()) // hunched forward over the wound
+      // two-bone reach: the hand onto the front of the left shoulder, the elbow down and in front
+      const S = rig.arm.upperarm_r.getWorldPosition(new Vector3()), E0 = rig.arm.lowerarm_r.getWorldPosition(new Vector3()), H0 = rig.arm.hand_r.getWorldPosition(new Vector3())
+      const lu = S.distanceTo(E0), lf = E0.distanceTo(H0)
+      const T = rig.arm.upperarm_l.getWorldPosition(new Vector3()).addScaledVector(F, 0.07).add(new Vector3(0, -0.03, 0))
+      const st = T.clone().sub(S), dd = Math.min(st.length(), lu + lf - 1e-3), u = st.clone().normalize()
+      const a = (lu * lu - lf * lf + dd * dd) / (2 * dd), hgt = Math.sqrt(Math.max(0, lu * lu - a * a))
+      const pole = new Vector3(0, -1, 0).addScaledVector(F, 0.8).addScaledVector(u, -new Vector3(0, -1, 0).addScaledVector(F, 0.8).dot(u)).normalize()
+      const E = S.clone().addScaledVector(u, a).addScaledVector(pole, hgt)
+      aim(rig.arm.upperarm_r, E.clone().sub(S).normalize())
+      aim(rig.arm.lowerarm_r, T.clone().sub(E).normalize())
+    }
+    if (chen.state === 'down' && rig.head) { // head bowed, eyes on the ground in front
+      rig.head.getWorldQuaternion(tmp.qw)
+      tmp.d.set(0, 1, 0).applyQuaternion(tmp.qw).normalize()
+      tmp.p.set(0, 1, 0).addScaledVector(tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw)), 0.55).normalize()
+      tmp.q.setFromUnitVectors(tmp.d, tmp.p)
+      tmp.qw.premultiply(tmp.q)
+      rig.head.parent!.getWorldQuaternion(tmp.q2).invert()
+      rig.head.quaternion.copy(tmp.q2.multiply(tmp.qw))
+      rig.head.updateMatrixWorld(true)
     }
     // (on Bhag's day he also looks at you while he speaks: "He sees you in the line. He does not stop speaking.")
     const attentive = chen.state === 'attend' || chen.state === 'talk' || chen.state === 'ride' || (chen.state === 'speak' && story.as === 'bhag')

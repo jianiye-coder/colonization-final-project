@@ -41,8 +41,8 @@ export const CAST: CastMember[] = [
   // --- standing: shop doorways, two men talking
   { kind: 'stand', id: 's1', model: 'gown_a', x: -5.2, z: 8.15, yaw: 180 * deg, clip: 'IdleB', who: 'A shop assistant in a grey gown and black waistcoat (马甲), at his door.' },
   { kind: 'stand', id: 's2', model: 'gown_a', x: 17.6, z: -8.15, yaw: 0, clip: 'Idle', tint: { 1: '#e6e1d4', 4: '#22201f' }, who: 'A shop assistant in a white summer gown.' },
-  { kind: 'stand', id: 's3', model: 'jacket_b', x: -24.3, z: 8.0, yaw: 100 * deg, clip: 'Idle', tint: { 1: '#4b4a44' }, who: 'Two men talking outside a shop.' },
-  { kind: 'stand', id: 's4', model: 'gown_b', x: -23.5, z: 7.95, yaw: -80 * deg, clip: 'IdleB', tint: { 1: '#5f6f7c' }, who: 'Two men talking outside a shop.' },
+  { kind: 'stand', id: 's3', model: 'jacket_b', x: -24.3, z: 7.0, yaw: 100 * deg, clip: 'Idle', tint: { 1: '#4b4a44' }, who: 'Two men talking outside a shop.' }, // a metre out from the shop fronts: by the façade a hanging sign came between them (Jenny)
+  { kind: 'stand', id: 's4', model: 'gown_b', x: -23.5, z: 6.95, yaw: -80 * deg, clip: 'IdleB', tint: { 1: '#5f6f7c' }, who: 'Two men talking outside a shop.' },
   // --- Old Xu (N1) behind his shoulder-pole load; the sentries at the Louza gate
   { kind: 'stand', id: 'xu', model: 'xu', x: 7, z: -7.75, yaw: 0, clip: 'Idle', look: 5, who: 'Old Xu, who sells tea eggs and roasted sweet potatoes (npcs.json N1).' },
   { kind: 'stand', id: 'sikh', model: 'sikh', x: -19.2, z: -8.05, yaw: 0, clip: 'AtEase', look: 9, who: 'A Sikh constable of the Shanghai Municipal Police on gate duty.' },

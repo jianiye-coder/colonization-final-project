@@ -31,6 +31,7 @@ export default function Select() {
             <div className="pcard__body">
               {/* one line on the work, then three rows to compare across the three lives (Jenny: less text, clearer);
                   the legal and civic detail is on each life's own "You are…" page */}
+              <p className="pcard__meta">Age {c.age} · From {c.home} · In Shanghai since {c.since}</p>
               <p className="pcard__brief">{c.brief}</p>
               <dl className="pcard__facts">
                 <div><dt>Tried by</dt><dd>{c.court}</dd></div>
@@ -60,7 +61,6 @@ function Portrait({ c }: { c: Playable }) {
       <figcaption className="pcard__ident">
         <p className="pcard__role">{c.role}</p>
         <h2>{c.name}</h2>
-        <p className="pcard__meta">Age {c.age} · From {c.home} · In Shanghai since {c.since}</p>
       </figcaption>
     </figure>
   )

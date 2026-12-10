@@ -74,6 +74,7 @@ export const NOON: Record<string, Beat> = {
     lines: [
       { who: '', text: 'At the Chekiang Road corner a Sikh constable has stopped the rickshaw in front of yours. He lifts its seat cushion and looks underneath.', tag: 'fiction' },
       { who: 'Chen Liang', text: '(quietly) He is searching them. What do we do?', tag: 'fiction', talk: true },
+      { who: '', text: 'If he finds them under your seat, the number he writes down is yours.', tag: 'fiction' }, // what is at stake, before the choice (clarity review)
     ],
     choices: [
       { key: '1', label: 'Push the bundle under the cushion and keep going', next: 'hide' },
@@ -117,7 +118,7 @@ export const AFTERNOON_CARD = {
   title: 'A little after three',
   text: [
     'Since two o’clock the police have been arresting student speakers on Nanking Road and taking them into Louza Police Station. By evening they will be holding about fifty.',
-    'A crowd has followed the arrested students to the station. You leave your rickshaw at the kerb and go to see.',
+    'Word comes along the street that students have been taken to Louza. You leave your rickshaw at the kerb and go to see whether this morning’s student is one of them.',
   ],
 }
 
@@ -159,18 +160,21 @@ export const AFTER: Record<string, Beat> = {
     lines: [
       { who: '', text: 'He gets up, holding his shoulder, and climbs into the seat where his bundle was this morning. You pull.', tag: 'fiction' },
       { who: '', text: 'Someone shouts at you in English. You do not stop.', tag: 'fiction' },
+      { who: '', text: 'At the Shantung Road Hospital a nurse takes him from you. No one asks your name.', tag: 'fiction' },
     ],
     end: true,
   },
   stay: {
     lines: [
       { who: '', text: 'Constables come out through the gate. Someone pulls you back by the arm. When you look again, two students are carrying him away.', tag: 'fiction' },
+      { who: '', text: 'When you get back to the kerb, your rickshaw is on its side and a shaft is split. The company will want its rent tonight all the same.', tag: 'fiction' },
     ],
     end: true,
   },
   flee: {
     lines: [
       { who: '', text: 'You push back through the crowd to the kerb, turn the shafts, and pull for Chekiang Road.', tag: 'fiction' },
+      { who: '', text: 'You still have the rickshaw. You do not have the rent.', tag: 'fiction' },
     ],
     end: true,
   },
