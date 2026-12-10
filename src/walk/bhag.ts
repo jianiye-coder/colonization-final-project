@@ -19,7 +19,7 @@ export const BHAG_INTRO = {
   body: [
     { text: 'You are a constable of the Shanghai Municipal Police, number 263. You came from a village near Amritsar four years ago, after the army. Most of your pay goes home to the Punjab.', tag: 'fiction' as const },
     { text: 'The Settlement police had employed Sikh constables since 1884, most of them recruited directly from the Punjab. They were paid more than Chinese constables and less than European ones, and no Indian, whatever his rank, gave orders to a European.', tag: 'fact' as const },
-    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
+    { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
   ],
 }
 
@@ -82,7 +82,7 @@ export const BHAG_AFTERNOON_CARD = {
 /** In the line (you can look, not walk): the crowd in front, the student from the rickshaw speaking. */
 export const LINE_CUES: Cue[] = [
   { at: 2, who: '', text: 'From the gateway the street is a wall of faces. The students are at the front.' },
-  { at: 8, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
+  { at: 8, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. They shot him at the mill, and when we spoke his name in the street, they arrested us for it!', talk: true },
   { at: 15, who: '', text: 'It is the student from the rickshaw. He sees you in the line. He does not stop speaking.' },
   { at: 21, who: '', text: 'Someone near the front shouts at you, using the name Shanghai has for the Indian constables. It is not a kind one, and it is not the first time today.' }, // the slur itself not spoken (Jenny)
   { at: 27, who: '', text: 'The crowd presses toward the gate.' },
@@ -100,8 +100,8 @@ export const ORDER: Beat = {
 
 export const BHAG_AFTER = (fire: BhagFire): Beat => ({
   lines: [
-    { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. A few yards from your boots, people lying where they fell.', tag: 'fiction' },
-    { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
+    { who: '', text: 'When it stops, the crowd has gone from the gate. Hats, a shoe, the students’ leaflets. A few yards from your boots, people lying where they fell.', tag: 'fiction' },
+    { who: '', text: 'Four people were killed here on the spot, and many more were wounded.', tag: 'fact' },
     fire === 'fire'
       ? { who: '', text: 'Your rifle is warm. You do not know where your shot went. Nobody asks you.', tag: 'fiction' }
       : { who: '', text: 'Your rifle is cold. The constable beside you saw you lower it. He says nothing.', tag: 'fiction' },

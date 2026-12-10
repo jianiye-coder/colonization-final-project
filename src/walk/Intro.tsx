@@ -62,7 +62,7 @@ const SCREENS: Screen[] = [
     body: [
       { text: 'You pull a rickshaw on Nanking Road. You came from northern Jiangsu six years ago. The rickshaw isn’t yours: you rent it by the day, and the rent is due tonight whether the fares come or not.', tag: 'fiction' },
       { text: 'Your licence plate was issued by the Municipal Council. You cannot vote for it. If a constable charges you, you will stand before the Mixed Court.', tag: 'fact' },
-      { text: 'After this day, you can return to experience the same afternoon from two other perspectives. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' },
+      { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' },
     ],
   },
 ]

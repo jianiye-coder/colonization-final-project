@@ -38,16 +38,18 @@ export const LYLE_INTRO = {
     { text: 'You are a junior partner in Lyle, Gresham & Co., a British house that sells Manchester cotton piece goods to Chinese dealers. You came out from Manchester in 1912. The firm is invented, and so are you.', tag: 'fiction' as const },
     { text: 'As a British subject you can be tried only by a British court, even here. As a foreign ratepayer you have a vote for the Shanghai Municipal Council, which governs the Settlement. Most of the Settlement’s people are Chinese, and they have no vote at all.', tag: 'fact' as const },
     { text: 'On Tuesday, 2 June, the foreign ratepayers are called to a special meeting to vote on new by-laws. Among them is a by-law on printed matter that the Chinese papers and the students have been campaigning against.', tag: 'fact' as const },
-    { text: 'After this day, you can return to experience the same afternoon from two other perspectives. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
+    { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
   ],
 }
 
 /** Morning at the door (timed; Mr. Chen, the comprador's clerk, sees you off). */
 export const STROLL_CUES: Cue[] = [
-  { at: 1.5, who: 'Mr. Chen', text: 'Mr. Lyle. The comprador says the Japanese mills are still shut and the dealers are holding back their orders. Mr. Wu has not taken his cloth.' },
+  // where you are and who is talking to you (Jenny: Mr. Chen spoke first and nobody knew who he was, or where)
+  { at: 0.5, who: '', text: 'Saturday morning, on the steps of your firm on Nanking Road. Mr. Chen, your clerk, has come down after you with word from the comprador, the Chinese agent who handles the firm’s dealers.' },
+  { at: 1.5, who: 'Mr. Chen', text: 'Mr. Lyle, sir. The comprador says the Japanese mills are still shut, and the dealers are holding back their orders. Mr. Wu has not taken his cloth.' },
   // who Mr. Wu is to you (Jenny: the player should know): the firm's biggest customer, and his order is stuck
-  { at: 10, who: 'Mr. Chen', text: 'Mr. Wu is our biggest dealer, sir. He buys our Manchester cotton by the bale and sells it on to the cloth shops. Forty bales of his order are still in our godown.' },
-  { at: 19, who: 'Mr. Chen', text: 'The comprador asks if you would see Mr. Wu yourself, sir, at his shop by Louza. A partner calling in person: it would mean something.' },
+  { at: 10, who: 'Mr. Chen', text: 'Forty bales of Mr. Wu’s order are still in the godown, sir. He is our biggest dealer. If he will not take his cloth, the smaller ones will wait too.' },
+  { at: 19, who: 'Mr. Chen', text: 'The comprador wonders if you would call on Mr. Wu yourself, sir. His shop is down by Louza. A visit from a partner would mean a great deal to him.' },
 ]
 /** Lines that come as you walk west (when you pass x; spaced out so they don't tread on each other). */
 export const STROLL_PLACES: (Cue & { x: number })[] = [
@@ -60,10 +62,10 @@ export const STROLL_PLACES: (Cue & { x: number })[] = [
 export const LYLE_BEATS: Record<string, Beat> = {
   wu: {
     lines: [
-      { who: 'Mr. Wu', text: 'Mr. Lyle. You come yourself. Please, come in out of the street.', tag: 'fiction' },
+      { who: 'Mr. Wu', text: 'Mr. Lyle. You came yourself. Please, come in out of the street.', tag: 'fiction' },
       { who: '', text: 'Mr. Wu has bought your firm’s cotton for nine years and sells it to half the cloth shops at this end of Nanking Road. When he holds back, your bales sit in the godown.', tag: 'fiction' },
       { who: '', text: 'He speaks a careful English that he learned clerking for a German house before the war.', tag: 'fiction' },
-      { who: 'Mr. Wu', text: 'The Japanese mills are in trouble again. The workers have no wages, so the shops have no buyers, so I have no money for your cloth. When it is settled, I take it all.', tag: 'fiction' },
+      { who: 'Mr. Wu', text: 'The Japanese mills are in trouble again. The workers have no wages, so the shops have no buyers, so I have no money for your cloth. When it is settled, I will take it all.', tag: 'fiction' },
       { who: 'Mr. Wu', text: '(he nods at a printed sheet pasted on his shutter) And the students are saying a great deal these days.', tag: 'fiction' },
       { who: '', text: 'The sheet is in Chinese. In thirteen years in Shanghai you have never had to learn to read it: the comprador and Mr. Chen read Chinese for you. Whatever the students are saying, you cannot tell whether it is about you.', tag: 'fiction' },
     ],
@@ -87,7 +89,7 @@ export const LYLE_BEATS: Record<string, Beat> = {
       { who: 'Mr. Chen', text: '(reading slowly, putting it into English as he goes) “On the second of June the foreign ratepayers will vote on new by-laws. Under the printing by-law, no paper or book of ours may be printed without the Council’s licence.”', tag: 'fiction' },
       { who: 'Mr. Chen', text: '“We pay the rates and have no vote. They vote, and we obey. The blood of Gu Zhenghong is not yet dry. Compatriots, rise.”', tag: 'fiction' },
       { who: 'Mr. Chen', text: '(he stops) That is all, sir. The rest is the printer’s name.', tag: 'fiction' },
-      { who: '', text: 'He has just read a politically dangerous leaflet aloud to you, his British employer. You both understand the risk he has taken. You give him the afternoon off.', tag: 'fiction' },
+      { who: '', text: 'He has just read a seditious handbill aloud to his British employer, and you both know what that could cost him. You give him the afternoon.', tag: 'fiction' },
     ],
     end: true,
   },
@@ -114,7 +116,7 @@ export const LYLE_BEATS: Record<string, Beat> = {
       { who: '', text: 'Mr. Chen stops where the sergeant’s hand tells him to. You walk on, and the hand comes down to let you by.', tag: 'fiction' },
     ],
     choices: [
-      { key: '1', label: 'Ask him to let you take the student who was speaking home: he is Mr. Chen’s brother', next: 'boy' },
+      { key: '1', label: 'Ask him to let you take the speaker home: he is Mr. Chen’s brother', next: 'boy' },
       { key: '2', label: 'Tell him the students are only speaking', next: 'speak' },
       { key: '3', label: 'Ask to be let through, out of the crowd', next: 'inside' },
     ],
@@ -178,8 +180,8 @@ export const LYLE_ORDER: Cue = { at: 0, who: '', text: 'Seconds later, he gives 
 
 export const LYLE_AFTER: Beat = {
   lines: [
-    { who: '', text: 'When it stops, the crowd is gone from in front of the gate. Hats, a shoe, the students’ leaflets. Beyond the line of police officers, you can see people lying on the street.', tag: 'fiction' },
-    { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
+    { who: '', text: 'When it stops, the crowd has gone from the gate. Hats, a shoe, the students’ leaflets. Beyond the line of police officers, you can see people lying on the street.', tag: 'fiction' },
+    { who: '', text: 'Four people were killed here on the spot, and many more were wounded.', tag: 'fact' },
     { who: 'Sergeant Rowe', text: 'You had better go home, Mr. Lyle. I’ll see you out.', tag: 'fiction' },
     { who: '', text: 'He takes you out through the line and along the front of the station, round the people on the ground.', tag: 'fiction' },
     { who: '', text: 'By the east pier the student who was speaking, Mr. Chen’s brother, is sitting against the stone, holding his shoulder. Your clerk, Mr. Chen, is with him and does not look up as you pass.', tag: 'fiction' },
@@ -206,7 +208,7 @@ export const LYLE_LETTER = (noon: LyleNoon | null): Beat => ({
     { key: '3', label: 'Tear it up and send the cable', next: 'cable' },
   ],
 })
-const QUORUM = { who: '', text: 'On Tuesday, 2 June, too few ratepayers came to the special meeting to make a quorum, so no vote was taken. The printing by-law, the one the handbill was against and you were to vote on, was never passed that day.', tag: 'fact' as const }
+const QUORUM = { who: '', text: 'On Tuesday, 2 June, too few ratepayers came to the special meeting to make a quorum. No vote was taken, and the printing by-law the handbill had protested was not passed.', tag: 'fact' as const }
 export const LYLE_WROTE: Record<LyleWrote, Beat> = {
   paper: {
     lines: [

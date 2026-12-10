@@ -125,13 +125,13 @@ export const AFTERNOON_CARD = {
 export type Cue = { at: number; who: string; text: string; talk?: boolean; stage?: Stage; sfx?: 'chant' } // sfx: a sound with the line (the crowd's slogan)
 export const AFTERNOON_CUES: Cue[] = [
   { at: 2, who: '', text: 'The pavement outside the station is packed. Somewhere ahead, a voice you know.' },
-  { at: 7, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. He was shot at the mill, and when we said his name, they arrested us for it.', talk: true },
-  { at: 14, who: 'Chen Liang', text: 'They have taken our classmates into that station. We are here to ask for them back.', talk: true },
-  { at: 21, who: '', text: 'The crowd takes up the shout, “打倒帝國主義！收回租界！”, which means “Down with imperialism! Take back the Settlement!”', sfx: 'chant' },
+  { at: 7, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. They shot him at the mill, and when we spoke his name in the street, they arrested us for it!', talk: true },
+  { at: 14, who: 'Chen Liang', text: 'They have our classmates in that station, and we have come to ask for them back.', talk: true },
+  { at: 21, who: '', text: 'The crowd takes up the shout: “打倒帝國主義！收回租界！” (Down with imperialism! Take back the Settlement!)', sfx: 'chant' },
   { at: 27, who: '', text: 'Chen Liang steps down and pushes toward the gate. The crowd moves with him, and you with it.' },
 ]
 export const GATE_CUES: Cue[] = [
-  { at: 1, who: '', text: 'At the gate stands a line of about two dozen constables, Sikh and Chinese, with rifles. British officers are with them.' },
+  { at: 1, who: '', text: 'Across the gate stands a line of about two dozen constables, Sikh and Chinese, with rifles, and British officers among them.' },
 ]
 export const GATE_CHOICE_AT = 10.5 // seconds into the gate stage (after the narrated opening line has been said)
 export const GATE_CHOICE: Beat = {
@@ -147,7 +147,7 @@ export const AFTER: Record<string, Beat> = {
   ask: {
     lines: [
       { who: '', text: 'Then it is quiet. The crowd has run. On the road in front of the gate: hats, a shoe, the students’ leaflets, and people lying where they fell. They do not get up.', tag: 'fiction' },
-      { who: '', text: 'About four people were killed here, on the spot, and many more were wounded.', tag: 'fact' },
+      { who: '', text: 'Four people were killed here on the spot, and many more were wounded.', tag: 'fact' },
       { who: '', text: 'Chen Liang is sitting against the gate pier, holding his shoulder.', tag: 'fiction' },
     ],
     choices: [
