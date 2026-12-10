@@ -19,6 +19,7 @@ export const THE_DEAD: {
     'At about 3.40 p.m. on 30 May 1925 (3.37 by the police’s own time), on Inspector Edward Everson’s order, Sikh and Chinese constables of the Shanghai Municipal Police fired into the crowd outside Louza Police Station. Everson later testified that he had shouted a warning about ten seconds before; most witnesses heard nothing, or only “stop”. The police counted 44 shots.',
     'Four people were killed on the spot. The counts of the dead differ: the police gave nine, the student union’s list that June eleven, the later standard list thirteen. Most of the wounded were taken to the Shantung Road Hospital.',
     'The standard list names thirteen dead. The three students are remembered with their ages, their schools and memorials. The others, workers and shop assistants, are mostly remembered by a name and a trade, and their names are spelled differently from one list to the next.',
+    'In the weeks that followed, strikes, boycotts and protests spread from Shanghai to other cities. They became known as the May Thirtieth Movement.',
   ],
   names: [
     { zh: '何秉彝', en: 'He Bingyi', who: 'student, Shanghai University; died the next day' },

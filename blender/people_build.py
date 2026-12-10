@@ -113,7 +113,15 @@ def finish_shoes(P, kind="cloth", upper="#141416", sole="#d9d3c4", sock="#e4ddcc
     return L.shoes(P, "shoe", "sole", "sock")
 
 
-def v_jacket(name, skin, age, ident, coat, trousers_c, hair=CROP, hat=None, seed=0, height=0.5, weight=0.45, muscle=0.55, sleeve=1.0, roll=0.04,
+def jacket_hem(P, j, tr, hem_z, walker=True):
+    """A short jacket's skirt below the waist: the jacket runs on over the trousers (extend_jacket). Walkers: each
+    side of it follows its own thigh more closely and stands further off, so a striding leg carries the hem with it
+    instead of coming out through it (Jenny, jacket_b walking; panel bones were tried and the mocap walks don't
+    swing them). walker=False (the pullers, whose Pull clips lean and stride differently): the built weighting."""
+    extend_jacket(j, tr, P.pelvis_top - 0.04, hem_z, follow=0.75 if walker else 0.58)
+
+
+def v_jacket(name, skin, age, ident, coat, trousers_c, hair=CROP, hat=None, seed=0, height=0.5, weight=0.45, muscle=0.55, sleeve=1.0, roll=0.04, hem_panels=1,
              shoes="cloth", bare_feet=False, tan=None, towel=False, stubble=None, coat_noise=0.07, drape_towel=False, under_eye=None, face_exclude=()):
     """Working man / shop hand in a short side-fastening jacket (短打) and loose trousers."""
     P = L.Person(name)
@@ -134,7 +142,7 @@ def v_jacket(name, skin, age, ident, coat, trousers_c, hair=CROP, hat=None, seed
         L.surface_ribbon(P, j, [(0.10, -0.02, nb + 0.01), (0.11, -0.10, nb - 0.05), (0.115, -0.145, nb - 0.2), (0.115, -0.15, nb - 0.42)], 0.12, "towel", 0, lift=0.012, name="TowelFront")
         L.surface_ribbon(P, j, [(0.10, -0.02, nb + 0.01), (0.105, 0.06, nb - 0.02), (0.11, 0.125, nb - 0.16), (0.11, 0.13, nb - 0.36)], 0.12, "towel", 0, lift=0.012, name="TowelBack")
     tr = L.trousers(P, "trousers", hem=roll, puff=0.03, waist=-0.02)
-    extend_jacket(j, tr, P.pelvis_top - 0.04, P.pelvis_top - 0.21)
+    jacket_hem(P, j, tr, P.pelvis_top - 0.21, walker=hem_panels > 0)
     hat_and_hair(P, hat, hair)
     keep_skin = set()
     if bare_feet:
@@ -270,7 +278,7 @@ def v_woman(name, skin, age, ident, top, bottom, skirt_hem=None, hair="bob", hei
         L.trousers(P, "stocking", slot=0, hem=0.02, puff=0.003, ankle_tight=0.0, name="Stockings", top_z=P.knee_z + 0.06)
     else:
         tr = L.trousers(P, "bottom", hem=0.05, puff=0.034, ankle_tight=0.0, waist=-0.02)  # looser straight legs, not leggings (0.05 went lumpy at the knee)
-        extend_jacket(j, tr, P.pelvis_top - 0.04, P.pelvis_top - 0.2)
+        jacket_hem(P, j, tr, P.pelvis_top - 0.2)
     if hair == "bob":  # solid shells now: MakeHuman's bob02 cards read as strips with gaps in the street
         L.hair_bob(P, "#141110", "hair")
     else:
@@ -297,7 +305,7 @@ PULL_WALK = dict(v=1.5, T=0.84, stance=0.6, lift=0.07, heel=8.0, toe=-28.0, y_ce
 def v_puller(name, skin, age, ident, coat, trousers_c, hat=None, towel=False, tan="#a87a58", body="#2b211b", weight=0.38, stubble=None, coat_noise=0.07, drape_towel=False):
     """Rickshaw puller (and his cart, one mesh): short jacket with rolled sleeves, trousers rolled to the
     calf, straw sandals, towel round the neck; the cart's shafts end in his hands."""
-    P = v_jacket(name, skin, age, ident, coat, trousers_c, hair=SHAVED, hat=hat, sleeve=0.55, roll=0.24, bare_feet=True, tan=tan, towel=towel,
+    P = v_jacket(name, skin, age, ident, coat, trousers_c, hair=SHAVED, hat=hat, sleeve=0.55, roll=0.24, bare_feet=True, tan=tan, towel=towel, hem_panels=0,
                  muscle=0.65, weight=weight, height=0.5, stubble=stubble, coat_noise=coat_noise, drape_towel=drape_towel)
     P.meta["kind"] = "puller"
     P.meta["cart_body"] = body

@@ -35,7 +35,7 @@ const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i)
 const PARK = { x: 1.0, z: -4.25, yaw: Math.PI / 2 } // your rickshaw at the kerb in the afternoon, facing east
 const TRAIL = 1.7 // hitch (you) to axle, m
 const LEAFLETS = 46
-const LOD_NEAR = 7 // a packed crowd: full meshes only for the people right around you
+const LOD_NEAR = 4.5 // a packed crowd: full meshes only for the people right around you (at 7 m the gate view drew 1.2M triangles)
 
 type Rig = { root: Group; model: Object3D; lod0: SkinnedMesh[]; lod1: SkinnedMesh[]; mixer: AnimationMixer; actions: Record<string, AnimationAction>; cur: string; data: Record<string, unknown> }
 
@@ -129,7 +129,7 @@ function lod(r: Rig, d: number) {
   if (!r.lod1.length) return
   const near = d < LOD_NEAR
   for (const m of r.lod0) m.visible = near
-  for (const m of r.lod1) { m.visible = !near; m.castShadow = d < 18 }
+  for (const m of r.lod1) { m.visible = !near; m.castShadow = d < 12 } // (shadows from the far crowd are lost in the street's own)
 }
 
 const PALETTE = [

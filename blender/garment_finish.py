@@ -42,7 +42,7 @@ def woven_tile(key, albedo, roughness, height):
     height += 0.018 * yarn
 
 
-def extend_jacket(jacket, trousers, waist_z, bottom_z):
+def extend_jacket(jacket, trousers, waist_z, bottom_z, follow=0.58):
     """Continue the jacket's actual waist boundary down over the trouser seat."""
     import bmesh
     from mathutils import Vector
@@ -72,9 +72,14 @@ def extend_jacket(jacket, trousers, waist_z, bottom_z):
     for t in (0.18, 0.42, 0.7, 1.0):
         z = waist_z + (bottom_z - waist_z) * t
         band = [p for p in pants if abs(p.z - z) < 0.035]
-        rx = max((abs(q.x - cx) for q in band), default=0) + 0.018
-        front = max((cy - q.y for q in band), default=0) + 0.018
-        back = max((q.y - cy for q in band), default=0) + 0.018
+        # room for a striding leg: at 1.8 cm all round the forward thigh punched out through the front of the hem
+        # (Jenny, on jacket_b walking); the ease grows towards the hem, most in front, where the leg swings out
+        # quickly near the top, where the lifted thigh pushes forward at the hip; full ease for walkers (follow > 0.6),
+        # a third of it elsewhere so a suit or a tunic does not stand off the trousers like a skirt
+        e = t ** 0.6 * (1.0 if follow > 0.6 else 0.35)
+        rx = max((abs(q.x - cx) for q in band), default=0) + 0.018 + 0.02 * e
+        front = max((cy - q.y for q in band), default=0) + 0.018 + 0.062 * e
+        back = max((q.y - cy for q in band), default=0) + 0.018 + 0.035 * e
         row = {}
         for v, p in origin.items():
             dx, dy = p.x - cx, p.y - cy
@@ -87,8 +92,11 @@ def extend_jacket(jacket, trousers, waist_z, bottom_z):
             # Blend inherited waist weights into the moving leg weights towards the hem.
             for group, weight in v[weights].items():
                 nv[weights][group] = weight * (1 - t)
-            side = max(0, min(1, 0.5 + (p.x - cx) / 0.14))
-            for group, weight in ((pelvis, 0.42), (left, 0.58 * side), (right, 0.58 * (1 - side))):
+            # follow: how much of the hem rides on its own thigh (0.58 as built; walkers 0.75, with a narrower split
+            # at the centre, so the cloth in front of a striding leg goes with it)
+            width = 0.14 if follow <= 0.6 else 0.07
+            side = max(0, min(1, 0.5 + (p.x - cx) / width))
+            for group, weight in ((pelvis, 1 - follow), (left, follow * side), (right, follow * (1 - side))):
                 nv[weights][group] = nv[weights].get(group, 0.0) + t * weight
             row[v] = nv
         for a, b in pairs:
@@ -103,6 +111,23 @@ def extend_jacket(jacket, trousers, waist_z, bottom_z):
     bm.normal_update()
     bm.to_mesh(mesh)
     bm.free()
+    # The trousers' top, inside the extension, can never be seen, but its edge (puffed off the hips and riding
+    # the thighs) came out through the jacket at the hip line as the legs moved: cut it off along a level plane,
+    # at least 6 cm above the hem so the trousers always run up under it (a face-by-face trim left bare gaps
+    # at the outer hips, 11 cm on the Sikh tunic, whose waist and hem differ from the short jacket's)
+    cut = max(waist_z - 0.12, bottom_z + 0.06)
+    tb = bmesh.new()
+    tb.from_mesh(trousers.data)
+    tinv = trousers.matrix_world.inverted()
+    co = tinv @ Vector((0, 0, cut))
+    no = (tinv.to_3x3() @ Vector((0, 0, 1))).normalized()
+    geom = tb.verts[:] + tb.edges[:] + tb.faces[:]
+    bmesh.ops.bisect_plane(tb, geom=geom, plane_co=co, plane_no=no, clear_outer=True)
+    tb.to_mesh(trousers.data)
+    tb.free()
+    low = min(((trousers.matrix_world @ v.co).z for v in trousers.data.vertices if (trousers.matrix_world @ v.co).z > cut - 0.3), default=cut)
+    top = max((trousers.matrix_world @ v.co).z for v in trousers.data.vertices)
+    print(f"TRIM trousers top {top:.3f} (cut {cut:.3f}, hem {bottom_z:.3f}, overlap {top - bottom_z:.3f})")
     mesh.update()
 
 

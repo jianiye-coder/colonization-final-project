@@ -709,6 +709,8 @@ def jacket(P, tile, slot=1, hem=-0.14, sleeve=1.0, puff=0.016, flare=0.04, colla
     g = cut(P, name, keep, off, tile, slot, flatten=fl, smooth=P.meta.get("cloth_smooth", 8), drape=(nb - 0.08, pt - 0.1) if P.meta.get("drape") else None, decimate=dec,
             chest=P.meta.get("chest", 1.0) * float(os.environ.get("PEOPLE_CHEST", "1")))  # PEOPLE_CHEST=0: as cut (trials)
     snap_hem(g, P, hem_z)  # again: decimation can lift a few hem verts back off the line
+    if sleeve > 0:
+        snap_cuffs(g, P, sleeve)
     if ring:
         stand_collar(P, g, tile, slot)
     return g
@@ -746,6 +748,35 @@ def snap_hem(g, P, hem_z, margin=0.07):
                 new[v] = (v.co + nb[0].co + nb[1].co) / 3
         for v, c in new.items():
             v.co.x, v.co.y = c.x, c.y
+    bm.to_mesh(g.data)
+    bm.free()
+
+
+def snap_cuffs(g, P, sleeve):
+    """The sleeve's open end, cut along mesh edges, came out ragged (small torn tags at the wrist: Jenny, "不完整"):
+    move each cuff vertex along the forearm onto one plane across it, at the fraction `sleeve` of the bone."""
+    if not 0 < sleeve < 1.05:
+        return
+    mw = g.matrix_world
+    inv = mw.inverted()
+    gdom = dominant_groups(g, P.bones)
+    bm = bmesh.new()
+    bm.from_mesh(g.data)
+    bm.verts.ensure_lookup_table()
+    for e in bm.edges:
+        if not e.is_boundary:
+            continue
+        for v in e.verts:
+            bone = gdom[v.index]
+            if bone not in ("lowerarm_l", "lowerarm_r", "hand_l", "hand_r"):
+                continue
+            arm = "lowerarm_" + bone[-1]
+            b = P.rig.data.bones[arm]
+            h, t = P.rig.matrix_world @ b.head_local, P.rig.matrix_world @ b.tail_local
+            p = mw @ v.co
+            u = arm_t(P, p, arm)
+            if sleeve - 0.08 < u < sleeve + 0.12:  # only the ring at the cuff (a wider window stretched thin faces back up the arm)
+                v.co = inv @ (p + (t - h) * (min(sleeve, 1.0) - u))
     bm.to_mesh(g.data)
     bm.free()
 

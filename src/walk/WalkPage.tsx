@@ -25,7 +25,7 @@ import { chant, murmur, stopAll, unlockAudio, volley } from './sound'
 import { onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
 import Aftermath, { deadSeen, markDeadSeen } from './Aftermath'
 import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BHAG_STATEMENT, ORDER, STATEMENT_TEXT, type BhagFire, type BhagNoon, type BhagSign } from './bhag'
-import { CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote } from './lyle'
+import { CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote, ROWE_HEARS_AT } from './lyle'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
 import { glSupport } from '../lib/webgl'
@@ -36,6 +36,10 @@ const params = new URLSearchParams(location.search)
 const AS = params.get('as') === 'bhag' ? 'bhag' : params.get('as') === 'lyle' ? 'lyle' : 'zhou'
 story.as = AS
 const WHO = AS === 'bhag' ? { name: 'Bhag Singh', role: 'constable 263, Shanghai Municipal Police' } : AS === 'lyle' ? { name: 'Edward Lyle', role: 'merchant, Lyle, Gresham & Co.' } : { name: 'Zhou Desheng', role: 'rickshaw puller' }
+/** Who a subtitle names (display only; voice keys keep the script's name): Chen Liang is "Mr. Chen's brother" to
+ * Lyle, who never asks his name, and "the student" to Bhag unless he wrote the name down (clarity review: the label
+ * gave a name nobody had said, and beside "Mr. Chen" read as one man). */
+const shownWho = (w: string) => w !== 'Chen Liang' ? w : AS === 'lyle' ? 'Mr. Chen’s brother' : AS === 'bhag' && story.bhag.noon !== 'name' ? 'The student' : w
 const CARD = AS === 'bhag' ? BHAG_AFTERNOON_CARD : AS === 'lyle' ? LYLE_AFTERNOON_CARD : AFTERNOON_CARD
 export const STORY_KEY = 'ws-story' // what you did, for the record page: { as, noon, act, bhag, lyle }
 
@@ -49,7 +53,7 @@ const AFTERNOON_STAGES: Stage[] = ['afternoon', 'gate', 'volley', 'after', 'phot
 const ESCAPE_RUN = { x: 1, z: 0.1, speed: 3.6 } // east, away from the gate, drifting toward the middle of the road; a puller's run
 const BHAG_POST = { x: 24, z: -1.6, r: 3 }
 const STREET_LIFE: Stage[] = ['morning', 'pull', 'checkpoint', 'post', 'stroll'] // the ordinary street; in the afternoon the crowd replaces it
-const HUD_TIME: Record<Stage, string> = { post: 'Morning, Chekiang Road corner', stroll: 'Morning', office: 'Noon, Lyle, Gresham & Co.', morning: 'Morning', pull: 'Late morning', checkpoint: 'Noon', afternoon: 'Afternoon, 3.15 p.m.', gate: 'Afternoon, 3.35 p.m.', volley: 'Afternoon, 3.37 p.m.', after: 'Afternoon', photo: 'Afternoon' }
+const HUD_TIME: Record<Stage, string> = { post: 'Late morning, Chekiang Road corner', stroll: 'Morning', office: 'Noon, Lyle, Gresham & Co.', morning: 'Morning', pull: 'Late morning', checkpoint: 'Noon', afternoon: 'Afternoon, 3.15 p.m.', gate: 'Afternoon, 3.35 p.m.', volley: 'Afternoon, 3.37 p.m.', after: 'Afternoon', photo: 'Afternoon' }
 
 /** First-visit coaching, one step at a time: look, walk; then only the objective stays. */
 type Guide = 'look' | 'done' // (no arrow-key / Shift tip in the middle of the screen: the Controls panel has the keys; Jenny)
@@ -65,6 +69,7 @@ export default function WalkPage() {
   const [beatId, setBeatId] = useState<string | null>(null)
   const [line, setLine] = useState(0)
   const [near, setNear] = useState(false)
+  const [roweReady, setRoweReady] = useState(false) // Lyle's afternoon: the sergeant is free to hear you (the marker shows then, not before)
   const [locked, setLocked] = useState(false)
   const [intro, setIntro] = useState(params.get('intro') !== '0')
   const [entered, setEntered] = useState(false) // has the pointer been locked at least once
@@ -126,6 +131,7 @@ export default function WalkPage() {
       // (player feedback: hard to find and hard to catch) a little further off, and roughly facing them, not dead on
       const facing = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 1.0
       setNear(!!target && d < TALK_DIST + 0.7 && facing)
+      setRoweReady(AS === 'lyle' && story.stage === 'afternoon' && story.t > ROWE_HEARS_AT - 3)
       setLocked(fp.locked)
       setStage(story.stage) // Story.tsx moves the stage on by itself at the corner and at the gate
       // Esc in the crowd: the afternoon waits for you (the timed lines, the gate)
@@ -379,7 +385,7 @@ export default function WalkPage() {
           <TramTracks />
           <TramCar />
           <ChenActor />
-          <TalkMarker near={near} who={intro || held ? null : AS === 'lyle' ? (stage === 'stroll' && !metWu.current ? 'wu' : null) : AS === 'zhou' && stage === 'morning' && (chen.state === 'pace' || chen.state === 'attend') ? 'chen' : null} />
+          <TalkMarker near={near} who={intro || held ? null : AS === 'lyle' ? (stage === 'stroll' && !metWu.current ? 'wu' : stage === 'afternoon' && roweReady && !story.lyle.met && !story.lyle.behind ? 'rowe' : null) : AS === 'zhou' && stage === 'morning' && (chen.state === 'pace' || chen.state === 'attend') ? 'chen' : null} />
         </Suspense>
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
@@ -431,18 +437,18 @@ export default function WalkPage() {
           </>}
           {stage === 'stroll' && <>
             <b>See Mr. Wu yourself</b>
-            <p>The comprador’s biggest dealer is holding back his order. His piece-goods shop is at the Louza end of Nanking Road, on this side. Walk there and press <kbd>E</kbd>.</p>
+            <p>Your firm’s biggest dealer, Mr. Wu, has not taken his order. His cloth shop is at the Louza end of Nanking Road, on this side. Walk there and press <kbd>E</kbd>.</p>
           </>}
           {AS === 'lyle' && (stage === 'afternoon' || stage === 'gate') && (story.lyle.behind ? <>
             <b>Behind the line</b>
             <p>You stay where the sergeant put you.</p>
           </> : <>
             <b>Outside Louza Police Station</b>
-            <p>Mr. Chen’s brother is the one speaking. The sergeant at the gate knows you: walk up to him.</p>
+            <p>Mr. Chen’s brother is the one speaking. The sergeant by the gate knows you: walk up to him (follow the marker).</p>
           </>)}
           {AS === 'zhou' && (stage === 'afternoon' || stage === 'gate') && <>
             <b>Outside Louza Police Station</b>
-            <p>Find Chen Liang in the crowd, and stay close to him.</p>
+            <p>Find the student from this morning in the crowd, and stay close to him.</p>
           </>}
         </aside>
       )}
@@ -451,7 +457,7 @@ export default function WalkPage() {
         <div className={`walk__intro${entered ? ' is-paused' : ''}`}>
           <b>{entered ? 'Paused' : `You see Nanking Road through ${WHO.name}’s eyes`}</b>
           <span className="walk__click">{entered ? 'Click to go back into the street' : 'Click anywhere to step into the street'}</span>
-          {entered && <button className="walk__end" onClick={endDay}>End the day here →</button>}
+          {entered && <button className="walk__end" onClick={endDay} title="Go straight to the names of the dead and the records">Skip to the end of the day →</button>}
         </div>
       )}
       {!intro && (
@@ -507,7 +513,8 @@ export default function WalkPage() {
       )}
       {cur && (
         <div className="walk__sub" onClick={advance}>
-          {cur.who && <p className="walk__who">{cur.who}</p>}
+          {cur.tag === 'fact' && <p className="walk__objk">Historical record</p>}
+          {cur.who && <p className="walk__who">{shownWho(cur.who)}</p>}
           <p className={`walk__line${cur.who ? '' : ' is-narr'}`}>{cur.text}</p>
           <div className="walk__meta">{!showChoices && <span>E / click to continue</span>}{beatId === 'gate' && gateLeft > 0 && <span>The crowd is still pushing.</span>}</div>
           {showChoices && (
@@ -519,7 +526,7 @@ export default function WalkPage() {
       )}
       {!cur && cue && (
         <div className="walk__sub is-cue" aria-live="polite">
-          {cue.who && <p className="walk__who">{cue.who}</p>}
+          {cue.who && <p className="walk__who">{shownWho(cue.who)}</p>}
           <p className={`walk__line${cue.who ? '' : ' is-narr'}`}>{cue.text}</p>
         </div>
       )}
