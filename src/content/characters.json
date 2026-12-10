@@ -13,10 +13,11 @@
     "work": "Junior partner at Lyle, Gresham & Co., a British trading house dealing in cotton piece goods. (The firm is fictional.)",
     "legal": "British subject. Under treaty-based consular jurisdiction, a case against him goes to a British court in China, which in Shanghai means His Britannic Majesty's Supreme Court for China. No Chinese court can try him.",
     "civic": "A foreign ratepayer. He votes in the annual election of the Shanghai Municipal Council, the body that governs the International Settlement.",
-    "court": "British Supreme Court for China",
-    "vote": "Yes, as a foreign ratepayer",
+    "court": "A British court",
+    "vote": "Yes, as a ratepayer",
     "question": "Why did foreign subjects enjoy special legal arrangements on Chinese soil?",
-    "goal": "Find out whether the strikes at the Japanese-owned mills will hold up this month's cotton contracts."
+    "goal": "Find out why his biggest dealer has stopped buying",
+    "brief": "Sells Manchester cotton to Chinese dealers."
   },
   {
     "id": "C2",
@@ -32,10 +33,11 @@
     "work": "Pulls a licensed public rickshaw that he rents by the day from a rickshaw company. The rent is due whether or not the fares come.",
     "legal": "Chinese citizen working in the International Settlement. He is bound by the Municipal Council's bylaws and its police. If he is charged here, his case goes to the Mixed Court, which in 1925 is still under the control of the foreign consuls.",
     "civic": "No vote. The Council had no Chinese members until 1928, although Chinese residents paid a large share of the Settlement's rates.",
-    "court": "The Mixed Court, under the foreign consuls",
+    "court": "The Mixed Court, run by foreign consuls",
     "vote": "None",
     "question": "Why did working on Chinese soil not mean an equal say in how that soil was governed?",
-    "goal": "Earn enough in fares to pay today's rickshaw rent."
+    "goal": "Earn today's rickshaw rent",
+    "brief": "Pulls a rickshaw he rents by the day."
   },
   {
     "id": "C3",
@@ -51,9 +53,10 @@
     "work": "Constable in the Sikh Branch of the Shanghai Municipal Police, posted to Louza Station on Nanking Road.",
     "legal": "British subject (British India), so he too falls under British consular jurisdiction. Inside the police force, however, Indian ranks sit below European ones, and his career depends on European superiors.",
     "civic": "No vote for the Council. The Council employs him to enforce rules he had no part in making.",
-    "court": "A British court, as a British-Indian subject",
+    "court": "A British court",
     "vote": "None",
     "question": "How did people from one colonised region come to police another part of the empire?",
-    "goal": "Keep traffic moving on Nanking Road, then report to Louza Station at 3 pm."
+    "goal": "Search rickshaws at the corner, then report to Louza Station at 3 pm",
+    "brief": "A constable at Louza Police Station."
   }
 ]

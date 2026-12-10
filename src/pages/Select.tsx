@@ -29,18 +29,14 @@ export default function Select() {
           <article key={c.id} className={`pcard rise${current === c.id ? ' is-current' : ''}`} style={{ ['--d' as string]: i, ['--accent' as string]: c.accent }}>
             <Portrait c={c} />
             <div className="pcard__body">
+              {/* one line on the work, then three rows to compare across the three lives (Jenny: less text, clearer);
+                  the legal and civic detail is on each life's own "You are…" page */}
+              <p className="pcard__brief">{c.brief}</p>
               <dl className="pcard__facts">
                 <div><dt>Tried by</dt><dd>{c.court}</dd></div>
-                <div><dt>Council vote</dt><dd className={c.vote === 'None' ? 'is-none' : 'is-yes'}>{c.vote}</dd></div>
+                <div><dt>Votes</dt><dd className={c.vote === 'None' ? 'is-none' : 'is-yes'}>{c.vote === 'None' ? 'No' : c.vote}</dd></div>
                 <div><dt>Today</dt><dd>{c.goal}</dd></div>
               </dl>
-              <div className="pcard__more">
-                <dl>
-                  <dt>Work</dt><dd>{c.work}</dd>
-                  <dt>Before the law</dt><dd>{c.legal}</dd>
-                  <dt>In the city</dt><dd>{c.civic}</dd>
-                </dl>
-              </div>
               <button className="btn btn--ink btn--block pcard__go" onClick={() => enter(c.id as CharId)}>
                 {`Enter as ${c.name.split(' ')[0]}`} →
               </button>

@@ -9,7 +9,7 @@ export type Character = {
   id: string; seal: string; role: string
   name?: string; age?: number; portrait?: string; accent?: string
   origin?: string; home?: string; since?: number; work?: string; legal?: string; civic?: string; court?: string; vote?: string
-  question?: string; goal?: string
+  question?: string; goal?: string; brief?: string // brief: one line on the selection card
 }
 export type Playable = Required<Character> & { id: CharId }
 

@@ -35,8 +35,9 @@ export const LYLE_INTRO = {
   img: '/images/portrait-lyle.jpg', // his portrait from #/select (Jenny: the person, not the street)
   credit: 'Portrait of Edward Lyle (illustration). He is invented.',
   body: [
-    { text: 'You are a junior partner in Lyle, Gresham & Co., a British house that sells Manchester cotton piece goods to Chinese dealers. You came out from Manchester in 1912. The firm is invented, and so are you.', tag: 'fiction' as const },
-    { text: 'As a British subject you can be tried only by a British court, even here. As a foreign ratepayer you have a vote for the Shanghai Municipal Council, which governs the Settlement. Most of the Settlement’s people are Chinese, and they have no vote at all.', tag: 'fact' as const },
+    // (only what the selection card does not already say: Jenny)
+    { text: 'You are a junior partner in Lyle, Gresham & Co. The firm is invented, and so are you.', tag: 'fiction' as const },
+    { text: 'Most of the Settlement’s people are Chinese. Many of them pay rates as you do, and none of them has a vote.', tag: 'fact' as const },
     { text: 'On Tuesday, 2 June, the foreign ratepayers are called to a special meeting to vote on new by-laws. Among them is a by-law on printed matter that the Chinese papers and the students have been campaigning against.', tag: 'fact' as const },
     { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
   ],

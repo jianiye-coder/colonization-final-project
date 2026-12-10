@@ -60,8 +60,9 @@ const SCREENS: Screen[] = [
     img: '/images/portrait-zhou.jpg', // the chosen life's own portrait (as on #/select), not the street
     credit: 'Portrait of Zhou Desheng (illustration). He is invented.',
     body: [
-      { text: 'You pull a rickshaw on Nanking Road. You came from northern Jiangsu six years ago. The rickshaw isn’t yours: you rent it by the day, and the rent is due tonight whether the fares come or not.', tag: 'fiction' },
-      { text: 'Your licence plate was issued by the Municipal Council. You cannot vote for it. If a constable charges you, you will stand before the Mixed Court.', tag: 'fact' },
+      // (only what the selection card does not already say: Jenny)
+      { text: 'You came to Shanghai from northern Jiangsu six years ago, like many of the city’s pullers. Tonight’s rent comes first; whatever is left of the fares is yours.', tag: 'fiction' },
+      { text: 'Chinese residents paid a large share of the Settlement’s rates, but the Municipal Council that licenses your rickshaw had no Chinese members until 1928.', tag: 'fact' },
       { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' },
     ],
   },
