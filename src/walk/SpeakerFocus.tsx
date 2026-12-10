@@ -14,17 +14,20 @@ import { ROWE_GATE, WU } from './lyle'
  * chen.talking, which counts too.
  */
 export const speaker = { who: '' }
+/** Where Mr. Chen is (Story moves him; far away when he is not in the street). */
+export const mrChenAt = new Vector3(999, 0, 999)
 
 type Key = { name: string[]; at: Vector3; face: number }
 const NEAR = 8 // m: the fill starts to come up inside this
 const SPEAKING_FX = false // the rim light and vignette while someone speaks: off (Jenny: "人说话的时候 不用高亮")
 const tmp = { a: new Vector3(), b: new Vector3(), c: new Vector3(), s: new Vector3() }
-const AT = { chen: new Vector3(), wu: new Vector3(), rowe: new Vector3(), cop: new Vector3() } // each key character's own (tmp is for the frame's sums)
+const AT = { chen: new Vector3(), wu: new Vector3(), rowe: new Vector3(), cop: new Vector3(), mrchen: new Vector3() } // each key character's own (tmp is for the frame's sums)
 
 function keyCharacters(out: Key[]) {
   out.length = 0
   if (chen.state !== 'gone') out.push({ name: ['Chen Liang'], at: AT.chen.set(chen.pos.x, chen.pos.y, chen.pos.z), face: chen.state === 'ride' || chen.state === 'down' ? 1.05 : 1.55 })
   if (story.as === 'lyle' && story.stage === 'stroll') out.push({ name: ['Mr. Wu'], at: AT.wu.set(WU.x, 0.12, WU.z), face: 1.55 })
+  if (story.as === 'lyle' && (story.stage === 'stroll' || story.stage === 'afternoon')) out.push({ name: ['Mr. Chen'], at: AT.mrchen.copy(mrChenAt), face: 1.55 })
   if (story.as === 'lyle' && (story.stage === 'afternoon' || story.stage === 'gate')) out.push({ name: ['Sergeant Rowe'], at: AT.rowe.set(ROWE_GATE.x, 0.12, ROWE_GATE.z), face: 1.62 })
   if (story.as === 'zhou' && (story.stage === 'pull' || story.stage === 'checkpoint')) out.push({ name: ['The constable', 'Constable'], at: AT.cop.set(CHECKPOINT.x, 0, CHECKPOINT.z), face: 1.65 })
   return out

@@ -29,8 +29,8 @@ export default function TalkMarker({ who, near }: { who: 'chen' | 'wu' | 'rowe' 
   return (
     <group ref={g}>
       <Html center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
-        {/* the sergeant hears you when you walk up (no key): a plain marker over him */}
-        <div ref={el} className={`walk__mark${near ? ' is-near' : ''}`} aria-hidden><kbd>{who === 'rowe' ? '!' : 'E'}</kbd></div>
+        {/* an exclamation mark over Mr. Wu and the sergeant (Jenny: not an E over the man Lyle goes to find); E over Chen Liang */}
+        <div ref={el} className={`walk__mark${near ? ' is-near' : ''}`} aria-hidden><kbd>{who === 'chen' ? 'E' : '!'}</kbd></div>
       </Html>
     </group>
   )

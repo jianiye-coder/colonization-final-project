@@ -54,8 +54,10 @@ export const STROLL_CUES: Cue[] = [
 ]
 /** Lines that come as you walk west (when you pass x; spaced out so they don't tread on each other). */
 export const STROLL_PLACES: (Cue & { x: number })[] = [
-  { x: 23, at: 0, who: '', text: 'At the Chekiang Road corner a Sikh constable is stopping rickshaws and lifting their seat cushions. He glances at your hat and turns back to the next one.' },
-  { x: 12, at: 0, who: '', text: 'A puller trots alongside with his empty rickshaw. “Ricsha, master? Ricsha?” You shake your head without looking, and he drops back.' },
+  { x: 24.5, at: 0, who: '', text: 'At the Chekiang Road corner a Sikh constable is stopping rickshaws and lifting their seat cushions. He glances at your hat and turns back to the next one.' },
+  // the puller he waves on comes after you (Story); he speaks for himself, then the narrator lets him go
+  { x: 14, at: 0, who: 'A puller', text: '(trotting alongside with his empty rickshaw) Ricsha, master? Ricsha?' },
+  { x: 14, at: 0, who: '', text: 'You shake your head without looking, and he drops back.' },
   { x: 0, at: 0, who: '', text: 'Across the road a student is handing printed sheets to anyone who will take one: a shop boy, a carter, a woman with a basket. He does not offer you one.' },
   { x: -12, at: 0, who: '', text: 'Across the road is Louza Police Station, with two constables at the gate. Mr. Wu’s shop is just ahead.' },
 ]
