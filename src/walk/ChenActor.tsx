@@ -277,7 +277,7 @@ export default function ChenActor() {
       }
     }
     rig.sheets.visible = chen.state === 'hand'
-    if (chen.state === 'hand') { // every few seconds the arm comes up and forward, holding a sheet out
+    if (chen.state === 'hand' && chen.offering) { // every few seconds the arm comes up and forward, holding a sheet out (from the line on)
       const ph = (t % 4.6) / 4.6
       const w = Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.08) / 0.5))) ** 2
       tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw))
@@ -383,6 +383,7 @@ export default function ChenActor() {
 }
 
 useGLTF.preload(`/models/chen.glb?v=${PEOPLE_V}`)
+
 /** The students' handbill as printed (the same text as on Mr. Wu's shutter): vertical columns, right to left, the title in red. */
 function handbillTexture() {
   const c = document.createElement('canvas')

@@ -19,6 +19,7 @@ export const chen = {
   next: 'talk' as 'talk' | 'leave' | 'board', // after getting down out of the rickshaw ('alight'): stand there facing you, or walk off
   leaveTo: new Vector3(14, 0.06, -6.4), // where he walks off to ('leave'), out of sight
   talking: false, // a line of his is on screen: Talk clip + jaw
+  offering: false, // Lyle's morning: he holds his handbills out to passers-by (only once the line says so)
   back: new Vector3(999, 0, 999), // his upper back, while he sits hurt at the pier (ChenActor): where Mr. Chen's hand goes
 }
 
