@@ -33,8 +33,8 @@ const LYLE_COP = { x: 22.2, z: 4.55 } // where he stands at the kerb (beside the
 const LYLE_SEARCH = { x: 21.0, z: 3.6 } // Lyle's morning: the rickshaw the constable searches, in the lane by Lyle's pavement (its hitch)
 const NPC_CART = { from: 3, to: 21.2, z: -3.1 } // Bhag's morning: Zhou's rickshaw comes up the eastbound lane to the corner
 const FRONT = { x: 25.8, z: -3.1 } // Zhou's noon: the rickshaw stopped at the corner in front of yours, being searched (its hitch)
-const INSPECTOR = { x: -18.0, z: -7.15 } // the British inspector a pace in front of the line, beside Bhag Singh's place in it: on his
-// west side, clear of his view of the student speaking (at -16.5 he stood right between them: Jenny)
+const INSPECTOR = { x: -16.8, z: -8.55 } // the British inspector just behind the line, in the gap at Bhag Singh's right shoulder: in front
+// of it he stood either between Bhag and the student speaking (-16.5) or in front of a rifle that went through him at the volley (-18.0) (Jenny)
 const ROWE = { x: 21.0, z: 5.4 } // the sergeant, across the road at the kerb and a little west, where you can see him call to you
 /** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
 const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : ['constable', 'constable_b', 'constable_c', 'constable_b'][i - 4] })) // three men, not one face four times
@@ -240,20 +240,23 @@ function cushionLift() {
 /** The telegraph poles are solid: a walked path (the sergeant's escort) bends round any it would pass through, and a
  * walker inside one's radius is pushed back out of it (Jenny: the sergeant walked straight through a pole). */
 const POLE_CLEAR = 0.5 // m from a pole's centre to a walker's
-function aroundPoles(pts: { x: number; z: number }[]) {
+type Obstacle = { x: number; z: number; r: number; road?: boolean } // road: go round on the road side (+|z| away from the line)
+function aroundPoles(pts: { x: number; z: number }[], extra: Obstacle[] = []) {
+  const obs: Obstacle[] = [...POLES.map(([x, z]) => ({ x, z, r: POLE_CLEAR })), ...extra]
   const out = [pts[0]]
   for (let k = 1; k < pts.length; k++) {
     const a = out[out.length - 1], b = pts[k]
     const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz
-    let hit: [number, number] | null = null, hu = 2
-    for (const [px, pz] of POLES) {
-      const u = L2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / L2)) : 0
-      if (u > 0.02 && u < 0.98 && Math.hypot(a.x + dx * u - px, a.z + dz * u - pz) < POLE_CLEAR && u < hu) { hit = [px, pz]; hu = u }
+    let hit: Obstacle | null = null, hu = 2
+    for (const o of obs) {
+      const u = L2 > 1e-9 ? Math.max(0, Math.min(1, ((o.x - a.x) * dx + (o.z - a.z) * dz) / L2)) : 0
+      if (u > 0.02 && u < 0.98 && Math.hypot(a.x + dx * u - o.x, a.z + dz * u - o.z) < o.r && u < hu) { hit = o; hu = u }
     }
-    if (hit) { // a waypoint beside the pole, on the side the segment already passes
+    if (hit) { // a waypoint beside it, on the side the segment already passes (or the road side)
       const L = Math.sqrt(L2), nx = -dz / L, nz = dx / L
-      const side = (a.x + dx * hu - hit[0]) * nx + (a.z + dz * hu - hit[1]) * nz >= 0 ? 1 : -1
-      out.push({ x: hit[0] + nx * side * (POLE_CLEAR + 0.15), z: hit[1] + nz * side * (POLE_CLEAR + 0.15) })
+      let side = (a.x + dx * hu - hit.x) * nx + (a.z + dz * hu - hit.z) * nz >= 0 ? 1 : -1
+      if (hit.road) side = nz * Math.sign(hit.z || -1) <= 0 ? 1 : -1 // toward the middle of the road, away from the station front
+      out.push({ x: hit.x + nx * side * (hit.r + 0.15), z: hit.z + nz * side * (hit.r + 0.15) })
     }
     out.push(b)
   }
@@ -717,7 +720,9 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       if (esc) { // "He walks you through the gate himself": he leads a pace ahead along ESCORT, you follow (lockMove holds the keys).
         // After the firing (esc.out) he walks you out again: through the line and along the station front past the east pier,
         // where Chen Liang sits with Mr. Chen, and you keep them in view as you pass (Jenny: "Edward can't see Chen Liang")
-        if (!f.escPts) f.escPts = aroundPoles(esc.out ? walkOut(fp.pos.x, fp.pos.z, sim.bodies) : [{ x: fp.pos.x, z: fp.pos.z }, ...ESCORT])
+        // round Chen Liang too (where he stands and where he is going, by the gate): you and the sergeant walked through him (Jenny)
+        const chenObs: Obstacle[] = chen.state === 'gone' ? [] : esc.out ? [{ x: chen.pos.x, z: chen.pos.z, r: 0.7 }] : [{ x: chen.pos.x, z: chen.pos.z, r: 0.75, road: true }, { x: GATE.x + 2.2, z: GATE.z + 1.3, r: 0.75, road: true }]
+        if (!f.escPts) f.escPts = aroundPoles(esc.out ? walkOut(fp.pos.x, fp.pos.z, sim.bodies) : [{ x: fp.pos.x, z: fp.pos.z }, ...ESCORT], chenObs)
         const pts = f.escPts
         let total = 0
         for (let k = 1; k < pts.length; k++) total += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
@@ -748,6 +753,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         const rp = sim.rowe.root.position, dx = ahead.x - rp.x, dz = ahead.z - rp.z
         const gapTo = Math.hypot(dx, dz), stepped = Math.min(gapTo, 2.2 * dt) // from where he stood, he walks onto the path (no jump)
         if (gapTo > 1e-6) { rp.x += (dx / gapTo) * stepped; rp.z += (dz / gapTo) * stepped; pushOffPoles(rp) }
+        if (chen.state !== 'gone') { const cx = rp.x - chen.pos.x, cz = rp.z - chen.pos.z, cd = Math.hypot(cx, cz); if (cd < 0.55 && cd > 1e-4) { rp.x = chen.pos.x + (cx / cd) * 0.55; rp.z = chen.pos.z + (cz / cd) * 0.55 } } // not through him
         rp.y = 0.12
         want = stepped > 1e-4 ? Math.atan2(dx, dz) : sim.rowe.root.rotation.y
         if (stepped / Math.max(dt, 1e-3) > 0.3) play(sim.rowe, 'Walk', 0.25, 1.15 / (Number(sim.rowe.data.walk_speed) || 1.1))
@@ -992,14 +998,15 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         if (story.lyle.behind && t > 34) { story.stage = 'gate'; murmur(1, 4) }
       } else if ((t > 34 && (!bhag || (f.cues >= cues.length && f.clock - f.lastCue > 3))) || (!bhag && t > 27 && Math.hypot(fp.pos.x - GATE.x, fp.pos.z - GATE.z) < 6.5)) { story.stage = 'gate'; murmur(1, 4) } // Bhag: once the line's last cue (after the chant) has been read
     }
-    if (st === 'gate' && !f.choice && t > GATE_CHOICE_AT) {
+    // (Lyle: not before the inspector's line has been said out: at 10.5 s the order cut it off mid-sentence, Jenny)
+    if (st === 'gate' && !f.choice && t > GATE_CHOICE_AT && (!lyle || (f.cues >= cues.length && f.clock - f.lastCue >= f.lastVoice + 0.6))) {
       f.choice = true
       if (lyle) { emit(LYLE_ORDER); story.stage = 'volley' } // no choice for Lyle at the order: he is a spectator behind the rifles
       else ev.current({ kind: 'gateChoice' })
     }
     if (st === 'volley') {
       if (t < 0.1) murmur(0, 0.25) // two seconds of silence
-      if (!f.volley && t > 2) {
+      if (!f.volley && t > (lyle ? Math.max(2, voiceSeconds(LYLE_ORDER.who, LYLE_ORDER.text) + 0.4) : 2)) { // (Lyle: once "he gives the order to fire" is said)
         f.volley = true
         f.shots = volley({ shots: 44, spread: 10 }).map((x) => t + x) // 44 by the police count; how long it lasted is not known. Kept for the muzzle flashes
         story.shake = bhag && story.bhag.fire === 'fire' ? 1.25 : lyle ? 0.75 : 1 // your own rifle kicks too; behind the line, a flinch
@@ -1047,7 +1054,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       }
       // hit, he stumbles from where he stood to the gatepost and sits on its plinth (ChenActor walks him there); he was set
       // down on it in one frame before, and seemed to jump across
-      if (f.volley && chen.state !== 'down' && chen.state !== 'hurt' && chen.state !== 'carried' && chen.state !== 'gone' && !story.escape && t > 2.4) chen.state = 'hurt'
+      if (f.volley && chen.state !== 'down' && chen.state !== 'hurt' && chen.state !== 'carried' && chen.state !== 'gone' && !story.escape && t > (f.shots[0] ?? 2) + 0.4) chen.state = 'hurt'
       if (!f.after && t > 14) { f.after = true; murmur(0.15, 4); ev.current({ kind: 'after' }) }
     }
 
@@ -1119,7 +1126,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       } else if (st === 'stroll') {
         p.set(MR_CHEN_DOOR.x, 0.12, MR_CHEN_DOOR.z)
         want = Math.atan2(fp.pos.x - p.x, fp.pos.z - p.z)
-      } else if ((st === 'volley' && t > 2.6) || st === 'after') {
+      } else if ((st === 'volley' && f.volley && t > (fired.current.shots[0] ?? 2) + 0.6) || st === 'after') { // after the first shots
         // he goes to his brother: walks to his side along the station front (not between him and the road), and once his
         // brother is down on the plinth, stoops over him with a hand on his shoulder (below). He was set there in one frame before
         // once his brother is down: crouched at his left side and a little behind, close enough for a hand on his back
@@ -1266,7 +1273,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     if (inspOn) {
       const I = sim.insp
       if (story.beat === 'after.stay') { // "The inspector comes forward from the line, shouting"
-        const ip = I.root.position, gx = INSPECTOR.x + 0.6, gz = INSPECTOR.z + 2.6, dx = gx - ip.x, dz = gz - ip.z, d = Math.hypot(dx, dz)
+        const ip = I.root.position, gx = INSPECTOR.x, gz = INSPECTOR.z + 2.6, dx = gx - ip.x, dz = gz - ip.z, d = Math.hypot(dx, dz)
         if (d > 0.05) { const s2 = Math.min(d, 1.2 * dt); ip.x += (dx / d) * s2; ip.z += (dz / d) * s2; play(I, 'Walk', 0.3, 1) } else play(I, 'Watch', 0.3, 1)
       } else if (st !== 'after' && st !== 'volley') { I.root.position.set(INSPECTOR.x, 0.12, INSPECTOR.z); play(I, 'Watch', 0.3, 1) }
       I.mixer.update(dt)
