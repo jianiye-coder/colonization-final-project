@@ -3,6 +3,7 @@
  * The shooting is heard, not shown (design v2, "the shooting, with restraint").
  */
 let ctx: AudioContext | null = null
+let held = false // Esc in the street: everything already sounding or scheduled (a volley, the chant) waits with the story
 let master: GainNode | null = null
 let crowd: { gain: GainNode; src: AudioBufferSourceNode } | null = null
 
@@ -13,10 +14,17 @@ function ac() {
     master.gain.value = 0.9
     master.connect(ctx.destination)
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state === 'suspended' && !held) void ctx.resume()
   master!.gain.cancelScheduledValues(ctx.currentTime)
   master!.gain.setValueAtTime(0.9, ctx.currentTime)
   return ctx
+}
+
+/** Pause or resume all of the street's sound where it is (Esc: the story pauses, and so does what you hear). */
+export function holdSound(on: boolean) {
+  held = on
+  if (!ctx) return
+  void (on ? ctx.suspend() : ctx.resume())
 }
 
 /** Call from a click or key press (Safari only lets audio start inside a user gesture). */

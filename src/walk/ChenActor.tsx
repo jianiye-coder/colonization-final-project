@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
-import { AnimationClip, AnimationMixer, Bone, BoxGeometry, SphereGeometry, LoopRepeat, Mesh, MeshStandardMaterial, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three'
+import { AnimationClip, AnimationMixer, Bone, BoxGeometry, CanvasTexture, SRGBColorSpace, SphereGeometry, LoopRepeat, Mesh, MeshStandardMaterial, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three'
 import { ATTEND_DIST, PACE, RELEASE_DIST, WALK_SPEED, chen, fp, groundY } from './scene'
 import { GATE, GATEPOST, SPEAK, story } from './day'
 
 const HURT_SPEED = 0.6 // m/s: hit, he goes slowly (the Walk clip slowed to match, so the feet don't slide)
-import { LEAFLETER } from './lyle'
+import { HANDBILL, LEAFLETER } from './lyle'
 import { PEOPLE_V } from './PopulationCast'
 
 /**
@@ -67,8 +67,13 @@ export default function ChenActor() {
       if (b.isBone && b.name === 'head') head = b
       if (b.isBone && ['upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'spine_02', 'spine_03'].includes(b.name)) arm[b.name] = b
     })
-    // a stack of printed sheets in his right hand, shown while he hands them out (Lyle's morning)
-    const sheets = new Mesh(new BoxGeometry(0.15, 0.014, 0.21), new MeshStandardMaterial({ color: '#ece5d2', roughness: 0.9 }))
+    // a stack of printed sheets in his right hand, shown while he hands them out (Lyle's morning): printed, the top one fanned
+    // a little off the rest (plain white, the stack read as a blank white box in his hand: Jenny)
+    const paper = new MeshStandardMaterial({ color: '#ece5d2', roughness: 0.9 })
+    const printed = new MeshStandardMaterial({ map: handbillTexture(), roughness: 0.9 })
+    const sheets = new Mesh(new BoxGeometry(0.15, 0.014, 0.21), [paper, paper, printed, printed, paper, paper])
+    const top = new Mesh(new BoxGeometry(0.15, 0.002, 0.21), [paper, paper, printed, printed, paper, paper])
+    top.position.set(0.012, 0.009, -0.01); top.rotation.y = 0.12; top.castShadow = true; sheets.add(top)
     sheets.position.set(0, 0.09, 0.03); sheets.rotation.set(0, 0, Math.PI / 2); sheets.visible = false; sheets.castShadow = true
     arm.hand_r?.add(sheets)
     // wounded (by the gate pier): a white handkerchief pressed to the left shoulder, a dark stain on it. No blood on him:
@@ -250,7 +255,8 @@ export default function ChenActor() {
       const E = S.clone().addScaledVector(u, a).addScaledVector(pole, hgt)
       aim(rig.arm.upperarm_r, E.clone().sub(S).normalize())
       aim(rig.arm.lowerarm_r, T.clone().sub(E).normalize())
-    }
+      rig.arm.spine_03.getWorldPosition(chen.back).addScaledVector(F, -0.12).add(tmp.p.set(0, 0.15, 0)) // between his shoulder blades
+    } else chen.back.set(999, 0, 999)
     if (chen.state === 'down' && rig.head) { // head bowed, eyes on the ground in front
       rig.head.getWorldQuaternion(tmp.qw)
       tmp.d.set(0, 1, 0).applyQuaternion(tmp.qw).normalize()
@@ -314,3 +320,25 @@ export default function ChenActor() {
 }
 
 useGLTF.preload(`/models/chen.glb?v=${PEOPLE_V}`)
+/** The students' handbill as printed (the same text as on Mr. Wu's shutter): vertical columns, right to left, the title in red. */
+function handbillTexture() {
+  const c = document.createElement('canvas')
+  c.width = 300; c.height = 420
+  const g = c.getContext('2d')!
+  g.fillStyle = '#efe7d2'; g.fillRect(0, 0, 300, 420)
+  g.strokeStyle = '#8a2a20'; g.lineWidth = 6; g.strokeRect(10, 10, 280, 400)
+  const cols = [...HANDBILL.cols, HANDBILL.printer]
+  const colW = 260 / cols.length
+  g.textAlign = 'center'; g.textBaseline = 'top'
+  cols.forEach((col, i) => {
+    const chars = [...col.replace(/　/g, ' ')]
+    const size = Math.min(i === 0 ? 30 : 22, Math.floor(372 / chars.length) - 2, Math.floor(colW * 0.86))
+    g.font = `${i === 0 ? 'bold ' : ''}${size}px "Songti TC", "Songti SC", "STSong", serif`
+    g.fillStyle = i === 0 ? '#8a2a20' : '#1d1813'
+    const x = 280 - colW * (i + 0.5)
+    chars.forEach((ch, k) => { if (ch !== ' ') g.fillText(ch, x, 24 + k * (size + 2)) })
+  })
+  const t = new CanvasTexture(c)
+  t.colorSpace = SRGBColorSpace
+  return t
+}

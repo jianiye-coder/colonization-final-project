@@ -64,7 +64,7 @@ export default function FirstPerson({ paused, lockMove = false, tether, run }: {
       if (k.has('KeyD') || k.has('ArrowRight')) mx += 1
     }
     const len = run ? 0 : Math.hypot(mx, mz)
-    const speed = run ? run.speed : len ? (k.has('ShiftLeft') || k.has('ShiftRight') ? HURRY : WALK) : 0
+    const speed = run ? (story.paused ? 0 : run.speed) : len ? (k.has('ShiftLeft') || k.has('ShiftRight') ? HURRY : WALK) : 0
     fp.moving += (speed - fp.moving) * Math.min(1, dt * (run ? 2.5 : 10)) // a run picks up over a second or so
     if (run) {
       const rl = Math.hypot(run.x, run.z) || 1

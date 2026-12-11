@@ -20,7 +20,6 @@ export const BHAG_INTRO = {
     // (only what the selection card does not already say: Jenny)
     { text: 'You are constable 263. You came out four years ago, after the army. Most of your pay goes home to the Punjab.', tag: 'fiction' as const },
     { text: 'The Settlement police had employed Sikh constables since 1884, most of them recruited directly from the Punjab. They were paid more than Chinese constables and less than European ones, and no Indian, whatever his rank, gave orders to a European.', tag: 'fact' as const },
-    { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' as const },
   ],
 }
 

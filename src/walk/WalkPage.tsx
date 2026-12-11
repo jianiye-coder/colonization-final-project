@@ -21,8 +21,8 @@ import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import Story, { type StoryEvent } from './Story'
 import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage, GATEPOST } from './day'
-import { chant, murmur, stopAll, unlockAudio, volley } from './sound'
-import { onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
+import { chant, holdSound, murmur, stopAll, unlockAudio, volley } from './sound'
+import { holdVoice, onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
 import Aftermath, { deadSeen, markDeadSeen } from './Aftermath'
 import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BHAG_STATEMENT, ORDER, STATEMENT_TEXT, type BhagFire, type BhagNoon, type BhagSign } from './bhag'
 import { CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote, ROWE_HEARS_AT } from './lyle'
@@ -134,9 +134,12 @@ export default function WalkPage() {
       setRoweReady(AS === 'lyle' && story.stage === 'afternoon' && story.t > ROWE_HEARS_AT - 3)
       setLocked(fp.locked)
       setStage(story.stage) // Story.tsx moves the stage on by itself at the corner and at the gate
-      // Esc in the crowd: the afternoon waits for you (the timed lines, the gate)
-      // and Bhag Singh's morning waits until you are actually at your post (past the opening, the pointer locked)
-      story.paused = !params.has('nopause') && ((!fp.locked && !heldRef.current && (story.stage === 'afternoon' || story.stage === 'gate')) || ((story.stage === 'post' || story.stage === 'stroll') && (introRef.current || !fp.locked)))
+      // Esc, anywhere in the street (Jenny: the story pauses too, not only in the crowd): the clock, the timed lines, the
+      // run, the voice and the street's sound all wait for you; a line or a choice on screen (mouse free) is not a pause.
+      // Bhag Singh's morning and Lyle's walk wait until you are actually in the street (past the opening, the pointer locked)
+      const was = story.paused
+      story.paused = !params.has('nopause') && ((!fp.locked && !heldRef.current) || ((story.stage === 'post' || story.stage === 'stroll') && (introRef.current || !fp.locked)))
+      if (story.paused !== was) { holdSound(story.paused && !heldRef.current); holdVoice(story.paused && !heldRef.current) }
       if (fp.locked) setEntered(true)
       // coaching: each step completes when you've done it, counted only while you're actually in the street
       const g = progress.current
@@ -328,8 +331,9 @@ export default function WalkPage() {
   useEffect(() => {
     if (beatId !== 'after.carry' || !escape || !beat) return
     const l = beat.lines[line]
-    const id = setTimeout(() => advance(), line === 0 ? 1800 : Math.max(2400, voiceSeconds(l.who, l.text) * 1000 + 800))
-    return () => clearTimeout(id)
+    let left = line === 0 ? 1800 : Math.max(2400, voiceSeconds(l.who, l.text) * 1000 + 800)
+    const id = setInterval(() => { if (!story.paused) left -= 100; if (left <= 0) { clearInterval(id); advance() } }, 100) // waits while you are paused
+    return () => clearInterval(id)
   }, [beatId, escape, line, beat, advance])
   // (the gate choice used to count down and choose 'stay' for you at 0: a timeout never chooses for the player)
   useEffect(() => { // card: continue with a key

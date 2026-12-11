@@ -781,9 +781,12 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       } else if ((st === 'volley' && t > 2.6) || st === 'after') {
         // he goes to his brother: walks to his side along the station front (not between him and the road), and once his
         // brother is down on the plinth, stoops over him with a hand on his shoulder (below). He was set there in one frame before
-        const tx = GATEPOST.x + 0.8, tz = GATEPOST.z - 0.15, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz)
+        // once his brother is down: crouched at his left side and a little behind, close enough for a hand on his back
+        const down = chen.state === 'down' && chen.back.x < 900, cy = 0.7, lx = Math.cos(cy), lz = -Math.sin(cy), bx = -Math.sin(cy), bz = -Math.cos(cy)
+        const tx = down ? chen.back.x + lx * 0.5 + bx * 0.12 : GATEPOST.x + 0.8, tz = down ? chen.back.z + lz * 0.5 + bz * 0.12 : GATEPOST.z - 0.15
+        const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz)
         if (d > 0.08) { const v = Math.min(1.6, 0.5 + d * 1.5), s = Math.min(d, v * dt); p.x += (dx / d) * s; p.z += (dz / d) * s; moving = v; want = Math.atan2(dx, dz) }
-        else { want = Math.atan2(chen.pos.x - p.x, chen.pos.z - p.z); bend = chen.state === 'down' ? 1 : 0 }
+        else { want = Math.atan2(chen.back.x - p.x, chen.back.z - p.z); bend = down ? 1 : 0 }
         p.y = 0.12
       } else if (!story.lyle.met) { // half a pace behind you, on your left, toward the road; when he speaks to you he steps up
         // to your front left, where you can see him, and turns to you (Jenny: "(beside you) That is my brother" from nobody in view)
@@ -811,14 +814,19 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         mc.root.updateMatrixWorld(true)
         const w = ease(mb.w), ry = mc.root.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry)
         aimBone(mc.model.getObjectByName('spine_03') ?? undefined, tmp.d.set(fx * 0.42, 0.9, fz * 0.42).normalize(), w)
-        const cy = 0.7, cfx = Math.sin(cy), cfz = Math.cos(cy) // his brother faces the road (ChenActor 'down')
-        const back = tmp.e.set(chen.pos.x - cfx * 0.13, chen.pos.y + 0.66, chen.pos.z - cfz * 0.13) // between his shoulder blades
+        const back = chen.back // between his brother's shoulder blades (ChenActor)
         const side = (back.x - p.x) * Math.cos(ry) - (back.z - p.z) * Math.sin(ry) >= 0 ? 'l' : 'r' // the arm on his side (the figure's left is +x at yaw 0)
-        const ua = mb.arms[`upperarm_${side}`], la = mb.arms[`lowerarm_${side}`]
-        if (ua && la) {
-          const sh = ua.getWorldPosition(tmp.v)
-          aimBone(ua, tmp.p.subVectors(back, sh).add(tmp.h.set(0, -0.28, 0)).normalize(), w) // the upper arm a little down: the elbow bends
-          aimBone(la, tmp.p.subVectors(back, la.getWorldPosition(tmp.v)).normalize(), w)
+        const ua = mb.arms[`upperarm_${side}`], la = mb.arms[`lowerarm_${side}`], hd = mb.arms[`hand_${side}`]
+        if (ua && la && hd && back.x < 900) {
+          // two-bone reach, so the hand lands on him (aimed only, it stopped short in the air: Jenny), the elbow down and out
+          const S = ua.getWorldPosition(tmp.v).clone(), l1 = S.distanceTo(la.getWorldPosition(tmp.p)), l2 = tmp.p.distanceTo(hd.getWorldPosition(tmp.h))
+          const st = tmp.p.subVectors(back, S), dd = Math.min(st.length(), l1 + l2 - 1e-3), u = st.normalize()
+          const a = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), hh = Math.sqrt(Math.max(0, l1 * l1 - a * a))
+          const out = tmp.h.set(side === 'l' ? Math.cos(ry) : -Math.cos(ry), -1, side === 'l' ? -Math.sin(ry) : Math.sin(ry)) // down, and away from his body
+          out.addScaledVector(u, -out.dot(u)).normalize()
+          const E = S.clone().addScaledVector(u, a).addScaledVector(out, hh)
+          aimBone(ua, tmp.d.subVectors(E, S).normalize(), w)
+          aimBone(la, tmp.d.subVectors(back, la.getWorldPosition(tmp.e)).normalize(), w)
         }
       }
       lod(mc, p.distanceTo(camera.position))

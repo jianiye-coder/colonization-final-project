@@ -17,6 +17,7 @@ export const chen = {
   yaw: -Math.PI / 2,
   state: 'pace' as 'pace' | 'attend' | 'talk' | 'board' | 'ride' | 'hand' | 'speak' | 'go' | 'hurt' | 'down' | 'gone',
   talking: false, // a line of his is on screen: Talk clip + jaw
+  back: new Vector3(999, 0, 999), // his upper back, while he sits hurt at the pier (ChenActor): where Mr. Chen's hand goes
 }
 
 /** People the player can't walk through (filled each frame by Population): circles, and oriented boxes

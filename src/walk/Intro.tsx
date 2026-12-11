@@ -63,7 +63,6 @@ const SCREENS: Screen[] = [
       // (only what the selection card does not already say: Jenny)
       { text: 'You came to Shanghai from northern Jiangsu six years ago, like many of the city’s pullers. Tonight’s rent comes first; whatever is left of the fares is yours. You cannot read the handbills the students give out.', tag: 'fiction' },
       { text: 'Chinese residents paid a large share of the Settlement’s rates, but the Municipal Council that licenses your rickshaw had no Chinese members until 1928.', tag: 'fact' },
-      { text: 'When this day is over, you can live the same afternoon as one of the other two. What happens on 30 May will not change. What you choose changes what it costs you, and how it is written down.', tag: 'interpretation' },
     ],
   },
 ]

@@ -45,6 +45,13 @@ export function speak(who: string, text: string) {
   void a.play().catch(() => {}) // before any click the browser may refuse; the text is still there
 }
 
+/** Esc: the line being said waits where it is, and goes on when you come back. */
+export function holdVoice(on: boolean) {
+  if (!current) return
+  if (on) current.pause()
+  else if (!current.ended) void current.play().catch(() => {})
+}
+
 export function stopVoice() {
   if (current) { current.pause(); current = null }
 }
