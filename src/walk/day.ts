@@ -49,11 +49,17 @@ export const story = {
   beat: '', line: 0,
   /** Bhag's morning: story.t when you waved the rickshaw on (it pulls away east); null while it stands at your corner */
   release: null as number | null,
+  /** after the firing: two of his classmates come for him (story.t when the line says so; WalkPage sets it) */
+  fetch: null as number | null,
+  /** Zhou's 'stay': back at the kerb, your rickshaw is on its side, a shaft split (WalkPage sets it under a fade) */
+  tipped: false,
   paused: false, // Esc in the afternoon: the clock waits for you (WalkPage sets it)
   /** Lyle's day: Mr. Wu is saying "(he nods at a printed sheet pasted on his shutter)" (WalkPage sets it; Story.tsx turns him to it). */
   wuNod: false,
 }
 
+/** Zhou's lane: the alley mouth on the north side (its x), and where you stop in front of it */
+export const LANE = { x: 16.6, stand: { x: 17.0, z: -4.4 } }
 export const CHECKPOINT = { x: 24, z: -1.6 } // the Sikh constable at the Chekiang Road corner (compressed)
 export const GATE = { x: -16.5, z: -8.0 } // the Louza Station gate (between the piers at x −19.7 and −14.1)
 /** Where Chen Liang speaks: on the north pavement east of the gate; on Bhag Singh's day at the front of the crowd,
@@ -71,7 +77,7 @@ export const resetStory = () => {
   story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
   story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null; story.bhag.lift = null; story.roweSays = false // story.as stays: it comes from the URL
   story.lyle.noon = null; story.lyle.ask = null; story.lyle.wrote = null; story.lyle.met = false; story.lyle.behind = false; story.lyle.escort = null
-  story.cart.on = false; story.escape = false; story.release = null
+  story.cart.on = false; story.escape = false; story.release = null; story.fetch = null; story.tipped = false
 }
 
 /** Noon at Chekiang Road (design v2: "hide the bundle, hand it over, or throw it in a lane"). */
@@ -172,8 +178,8 @@ export const AFTER: Record<string, Beat> = {
   },
   stay: {
     lines: [
-      { who: '', text: 'Constables come out through the gate. Someone pulls you back by the arm. When you look again, two students are carrying him away.', tag: 'fiction' },
-      { who: '', text: 'When you get back to the kerb, your rickshaw is on its side and a shaft is split. The company will want its rent tonight all the same.', tag: 'fiction' },
+      { who: '', text: 'The inspector comes forward from the line, shouting. Someone pulls you back by the arm. When you look again, two students are carrying him away.', tag: 'fiction' },
+      { who: '', text: 'When you get back to the kerb, your rickshaw is lying on its side in the road. The company will want its rent tonight all the same.', tag: 'fiction' },
     ],
     end: true,
   },

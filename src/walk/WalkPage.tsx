@@ -20,7 +20,7 @@ import TramTracks from './TramTracks'
 import Intro from './Intro'
 import { SCRIPT, TALK_DIST, chen, fp, resetScene, type Beat } from './scene'
 import Story, { type StoryEvent } from './Story'
-import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage, GATEPOST } from './day'
+import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, LANE, NOON, resetStory, story, type Cue, type GateAct, type Noon, type Stage, GATEPOST } from './day'
 import { chant, holdSound, murmur, stopAll, unlockAudio, volley } from './sound'
 import { holdVoice, onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
 import Aftermath, { deadSeen, markDeadSeen } from './Aftermath'
@@ -195,6 +195,7 @@ export default function WalkPage() {
     else if (at === 'noon.hide:3') down('board') // waved on: back into the seat
     else if (at === 'noon.hand:2' || at === 'noon.lane:3' || at === 'bhag.search:3') down('leave') // and off along the pavement, into the crowd (ChenActor picks the side)
     if (AS === 'bhag' && story.release === null && (at === 'bhag.wave:2' || at === 'bhag.name:3')) story.release = story.t
+    if (story.fetch === null && (at === 'bhag.after:3' || at === 'after.stay:0')) story.fetch = story.t // his classmates come for him
   }, [beatId, line])
   useEffect(() => { story.roweSays = cur?.who === 'Sergeant Rowe' || cue?.who === 'Sergeant Rowe' }, [cur, cue])
   // after the firing: "You had better go home, Mr. Lyle. I'll see you out." and he walks you out past the east pier
@@ -213,6 +214,22 @@ export default function WalkPage() {
     setBlack(text ?? '')
     later(() => { then(); later(() => setBlack(null), 350) }, ms)
   }, [later])
+  // Zhou's lane: "Before the corner you turn into the mouth of a lane and stop" (a short fade into it); after the throw, back to the
+  // corner, where the constable searches your seat
+  useEffect(() => {
+    if (beatId === 'noon.lane' && line === 0) fadeThen(600, () => { fp.pos.set(LANE.stand.x, 0, LANE.stand.z); fp.yaw = 0.1; fp.pitch = -0.05 })
+    if (beatId === 'noon.lane' && line === 2) later(() => fadeThen(500, () => { fp.pos.set(20.8, 0, -3.1); fp.yaw = -Math.PI / 2; fp.pitch = -0.05 }), 1400)
+  }, [beatId, line, fadeThen, later])
+  // pulling out at the warning: "You push back through the crowd to the kerb, turn the shafts, and pull for Chekiang Road"
+  useEffect(() => {
+    if (beatId !== 'after.flee' || line !== 0 || story.escape) return
+    fadeThen(700, () => { fp.pos.set(1.0, 0, -4.25); fp.yaw = -Math.PI / 2; fp.pitch = -0.03; story.escape = true; setEscape(true) })
+  }, [beatId, line, fadeThen])
+  // Zhou's 'stay': "When you get back to the kerb, your rickshaw is on its side and a shaft is split" (under a short fade, beside it)
+  useEffect(() => {
+    if (beatId !== 'after.stay' || line !== 1 || story.tipped) return
+    fadeThen(600, () => { fp.pos.set(-3.0, 0, -1.3); fp.yaw = Math.atan2(-2.8, 2.95); fp.pitch = -0.22; story.tipped = true })
+  }, [beatId, line, fadeThen])
   const startPull = useCallback(() => fadeThen(900, () => {
     // on the road, facing east, Chen Liang behind you: traffic kept left, so eastbound is the north side (clear of the tram)
     fp.pos.set(4.5, 0, -3.1); fp.yaw = -Math.PI / 2; fp.pitch = -0.05

@@ -3,12 +3,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { BoxGeometry, CanvasTexture, Mesh as ThreeMesh, MeshStandardMaterial as StdMat, SRGBColorSpace } from 'three'
+import { BoxGeometry, CylinderGeometry, CanvasTexture, Mesh as ThreeMesh, MeshStandardMaterial as StdMat, SRGBColorSpace } from 'three'
 import { AnimationClip, AnimationMixer, Bone, Color, QuaternionKeyframeTrack, VectorKeyframeTrack, DoubleSide, Euler, Group, LoopRepeat, Matrix4, Quaternion, Vector3, type InstancedMesh, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { modelUrl } from './PopulationCast'
 import { chen, crowd, fp, groundY, parked as kerb } from './scene'
-import { AFTERNOON_CUES, CHECKPOINT, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
+import { AFTERNOON_CUES, CHECKPOINT, LANE, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
 import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
 import { LINE_EYE, eyeScale } from './eyeHeight'
 import { BEHIND_LINE, ESCORT, LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
@@ -143,7 +143,7 @@ const PALETTE = [
 ]
 
 type Fall = { at: number; u: number; side: 1 | -1; spin: number; bend: number }
-type Agent = Rig & { m: string; x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone' | 'fall' | 'down'; speed: number; walkV: number; runV?: number; tx: number; tz: number; drifted: boolean; fall?: Fall; stepped?: boolean; lookUntil?: number }
+type Agent = Rig & { m: string; x: number; z: number; yaw: number; mode: 'stand' | 'drift' | 'run' | 'gone' | 'fall' | 'down' | 'fetch' | 'carry'; speed: number; walkV: number; runV?: number; tx: number; tz: number; drifted: boolean; fall?: Fall; stepped?: boolean; lookUntil?: number }
 
 /** How many fall at the gate: about four were killed there on the spot (police report, NCH, 東方雜誌). */
 const FALLEN_N = 4
@@ -199,6 +199,21 @@ function sheetTexture() {
  * z −1.3…−1.8; −x is the cart's right, your side when it stops eastbound). The cart's own cushion is one mesh with the cart,
  * so the lifted part is an overlay: a flap hinged along its inner edge, the dark seat board under it, and the paper on the board.
  */
+/** Bhag Singh's notebook, open at today's page: the student's name in Gurmukhi under the morning's other entries. */
+function notebookTexture() {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#ece4cf'; g.fillRect(0, 0, 192, 256)
+  g.strokeStyle = 'rgba(70,90,140,0.35)'; g.lineWidth = 1
+  for (let y = 28; y < 256; y += 22) { g.beginPath(); g.moveTo(8, y); g.lineTo(184, y); g.stroke() }
+  g.fillStyle = 'rgba(30,30,40,0.55)'; g.font = '15px "Gurmukhi MN", "Raavi", "Noto Sans Gurmukhi", serif'
+  g.fillText('੩੦ ਮਈ  ਚੈਕਿਆਂਗ ਰੋਡ', 12, 24); g.fillText('ਰਿਕਸ਼ਾ ੨੧੧੮ — ਕੁਝ ਨਹੀਂ', 12, 68); g.fillText('ਰਿਕਸ਼ਾ ੯੦੪ — ਕੁਝ ਨਹੀਂ', 12, 90)
+  g.fillStyle = '#1b1b24'; g.font = 'bold 20px "Gurmukhi MN", "Raavi", "Noto Sans Gurmukhi", serif'
+  g.fillText('ਚੇਨ ਲਿਆਂਗ', 14, 134)
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace
+  return t
+}
+
 function cushionLift() {
   const red = new StdMat({ color: '#5a2a24', roughness: 0.9 })
   const root = new Group(); root.visible = false
@@ -207,12 +222,13 @@ function cushionLift() {
   const paperMat = [new StdMat({ color: '#d9d0b8', roughness: 0.95 }), new StdMat({ color: '#d9d0b8', roughness: 0.95 }), new StdMat({ map: tex, roughness: 0.95 }), new StdMat({ color: '#d9d0b8' }), new StdMat({ color: '#d9d0b8' }), new StdMat({ color: '#d9d0b8' })]
   const sheets = new ThreeMesh(new BoxGeometry(0.13, 0.016, 0.26), paperMat); sheets.position.set(-0.275, 0.854, -1.42); sheets.rotation.y = 0.1 // a corner of the stack showing past the cushion's edge
   const bundle = new ThreeMesh(new BoxGeometry(0.2, 0.07, 0.27), new StdMat({ color: '#33405a', roughness: 0.95 })); bundle.position.set(-0.21, 0.88, -1.5) // the cloth bundle (search)
+  const towel = new ThreeMesh(new BoxGeometry(0.12, 0.02, 0.3), new StdMat({ color: '#e7e1d2', roughness: 1 })); towel.position.set(-0.265, 0.856, -1.48); towel.visible = false // (Bhag's first search: "Under her cushion, a towel")
   const hinge = new Group(); hinge.position.set(-0.2, 0.842, -1.5)
   const flap = new ThreeMesh(new BoxGeometry(0.135, 0.045, 0.4), red); flap.position.set(-0.0675, -0.02, 0)
   hinge.add(flap)
   for (const m of [board, sheets, bundle, flap]) { m.castShadow = true; m.receiveShadow = true }
-  root.add(board, sheets, bundle, hinge)
-  return { root, hinge, sheets, bundle, angle: 0 }
+  root.add(board, sheets, bundle, towel, hinge)
+  return { root, hinge, sheets, bundle, towel, angle: 0 }
 }
 
 /**
@@ -281,6 +297,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   const by = useMemo(() => Object.fromEntries(MODELS.map((m, i) => [m, gltfs[i]])), [gltfs])
   const { camera, scene } = useThree()
   const fpRifle = useRef<Group>(null)
+  const fpBundle = useRef<Group>(null) // Zhou: the bundle held out to the constable
+  const fpHand = useRef<Group>(null), fpBook = useRef<Group>(null), fpPencil = useRef<Group>(null) // Bhag's own hand, and his notebook
   const cane = useRef<Group>(null)
   const group = useRef<Group>(null)
   const ev = useRef(onEvent); ev.current = onEvent
@@ -310,16 +328,48 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
 
     // --- the constable at the corner, Bhag Singh (Zhou's and Lyle's days), and the sergeant across the road (Bhag's)
     const cop = makeRig(by.bhag)
+    const copBundle = new ThreeMesh(new BoxGeometry(0.2, 0.07, 0.27), new StdMat({ color: '#33405a', roughness: 0.95 })); copBundle.visible = false
+    const copBook = new ThreeMesh(new BoxGeometry(0.09, 0.012, 0.13), new StdMat({ color: '#2a2622', roughness: 0.8 })); copBook.visible = false
+    cop.model.getObjectByName('hand_l')?.add(copBundle); copBundle.position.set(0, 0.09, 0.05)
+    cop.model.getObjectByName('hand_r')?.add(copBook); copBook.position.set(0, 0.08, 0.03)
+    // Zhou's lane ("you turn into the mouth of a lane ... throw the bundle behind a stack of baskets ... a boy is already picking up
+    // the sheets and reading them"): an alley between two shopfronts on the north side, west of the corner
+    const lane = new Group(); lane.visible = false
+    const dark = new StdMat({ color: '#17130f', roughness: 1 }), wicker = new StdMat({ color: '#8a6a3a', roughness: 0.95 })
+    const mouth = new ThreeMesh(new BoxGeometry(1.7, 4.2, 0.2), dark); mouth.position.set(LANE.x, 0.12 + 2.1, -8.62)
+    lane.add(mouth)
+    for (const [bx, by2, bz, r] of [[LANE.x - 1.0, 0.27, -7.95, 0.26], [LANE.x - 1.0, 0.57, -7.95, 0.24], [LANE.x - 1.0, 0.85, -7.95, 0.22], [LANE.x - 0.45, 0.27, -8.1, 0.25], [LANE.x - 1.6, 0.27, -7.7, 0.22]] as const) {
+      const b = new ThreeMesh(new CylinderGeometry(r, r * 0.85, 0.3, 14), wicker); b.position.set(bx, by2, bz); b.castShadow = true; b.receiveShadow = true; lane.add(b)
+    }
+    const thrown = new ThreeMesh(new BoxGeometry(0.2, 0.07, 0.27), new StdMat({ color: '#33405a', roughness: 0.95 })); thrown.castShadow = true; thrown.visible = false
+    lane.add(thrown)
+    const boy = makeRig(by.jacket_a, ['#6a5a48', '#2d2a26'], 'boy')
+    boy.root.scale.setScalar(0.74); play(boy, 'Sit', 0, 1, true)
+    boy.root.position.set(LANE.x - 1.6, 0.3, -7.7); boy.root.rotation.y = 0.5
+    const boySheet = new ThreeMesh(new BoxGeometry(0.2, 0.004, 0.28), new StdMat({ map: sheetTexture(), roughness: 0.95 })); boySheet.position.set(0, 0.62, 0.3); boySheet.rotation.x = -0.9
+    boy.root.add(boySheet); boy.root.visible = false
+    lane.add(boy.root)
     cop.root.scale.setScalar(eyeScale(cop.model, LINE_EYE)) // as tall as he is in the line, and as you are on his day
     play(cop, 'Watch', 0, 1, true)
     const cart2 = makeRig(by.zhou) // Zhou's noon: the rickshaw in front of yours, its own puller between the shafts
     play(cart2, 'PullIdle', 0, 1, true)
     const lift2 = cushionLift(); cart2.root.add(lift2.root)
+    // Bhag's morning, the first rickshaw: an old woman with a basket of eggs on her lap (the same cart as Zhou's noon uses)
+    const woman = makeRig(by.woman_b, ['#4a4440', '#2a2826'], 'oldwoman')
+    play(woman, 'Sit', 0, 1, true)
+    const basket = new ThreeMesh(new BoxGeometry(0.3, 0.13, 0.22), new StdMat({ color: '#9a7a4a', roughness: 0.95 })); basket.position.set(0, 0.36, 0.24)
+    const eggs = new ThreeMesh(new BoxGeometry(0.26, 0.03, 0.18), new StdMat({ color: '#e8dcc4', roughness: 0.8 })); eggs.position.set(0, 0.43, 0.24)
+    woman.root.add(basket, eggs)
     const insp = makeRig(by.rowe) // the inspector who shouts "Stop" and gives the order (Zhou's and Bhag's afternoons)
     play(insp, 'Watch', 0, 1, true)
     insp.root.position.set(INSPECTOR.x, 0.12, INSPECTOR.z); insp.root.rotation.y = 0.2
     const rowe = makeRig(by.rowe) // Sergeant Rowe: the constable's uniform with a European face (rowe.glb)
     play(rowe, 'Watch', 0, 1, true)
+    // what he carries when he comes across for the bundle: it in his left hand, his notebook in his right (Bhag's search)
+    const roweBundle = new ThreeMesh(new BoxGeometry(0.2, 0.07, 0.27), new StdMat({ color: '#33405a', roughness: 0.95 })); roweBundle.visible = false
+    const roweBook = new ThreeMesh(new BoxGeometry(0.09, 0.012, 0.13), new StdMat({ color: '#2a2622', roughness: 0.8 })); roweBook.visible = false
+    rowe.model.getObjectByName('hand_l')?.add(roweBundle); roweBundle.position.set(0, 0.09, 0.05)
+    rowe.model.getObjectByName('hand_r')?.add(roweBook); roweBook.position.set(0, 0.08, 0.03)
     rowe.root.position.set(ROWE.x, 0.12, ROWE.z)
     // --- Edward Lyle's day: Mr. Chen, the comprador's clerk (grey summer gown, black waistcoat), and Mr. Wu, the dealer
     const mrChen = makeRig(by.gown_a, ['#9d988c', '', '', '#22201f'], 'mrchen')
@@ -359,17 +409,21 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const jawsOf = (r: Rig) => { const out: { m: SkinnedMesh; i: number }[] = []; r.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out }
     // the crowd models' 'jaw' morph (the mouth open: people_lib capture_jaw), for the shout
     const agentJaws = agents.map((a) => { const out: { m: SkinnedMesh; i: number }[] = []; a.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out })
-    return { point: pointingHand(rowe.model), lift, cart2, lift2, insp, inspArms, copArms, agentArms, agentJaws, talkers: [] as { rig: Rig; who: string; jaws: { m: SkinnedMesh; i: number }[]; v: number }[], jawsOf, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    return { point: pointingHand(rowe.model), lift, copBundle, copBook, lane, thrown, boy, cart2, lift2, woman, roweBundle, roweBook, bookTex: notebookTexture(), insp, inspArms, copArms, agentArms, agentJaws, talkers: [] as { rig: Rig; who: string; jaws: { m: SkinnedMesh; i: number }[]; v: number }[], jawsOf, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__crowd = sim
     const g = group.current!
-    g.add(sim.cart.root, sim.cart2.root, sim.insp.root, sim.cop.root, sim.rowe.root, sim.mrChen.root, sim.wu.root, ...sim.line.map((r) => r.root))
+    g.add(sim.lane, sim.cart.root, sim.cart2.root, sim.woman.root, sim.insp.root, sim.cop.root, sim.rowe.root, sim.mrChen.root, sim.wu.root, ...sim.line.map((r) => r.root))
     // the rifle in your own hands (Bhag Singh): a child of the camera, so it moves with your look
     const rifle = fpRifle.current // the ref is detached by the time the cleanup runs
+    const hand = fpHand.current, book = fpBook.current, held = fpBundle.current
     scene.add(camera)
     if (rifle) camera.add(rifle)
+    if (hand) camera.add(hand)
+    if (book) camera.add(book)
+    if (held) camera.add(held)
     // rifles (one instanced draw call): butt by the right foot, muzzle at the shoulder
     if (rifles.current) {
       const m = new Matrix4()
@@ -390,8 +444,11 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     return () => {
       g.clear(); crowd.circles = []; crowd.boxes = []; story.solids = []
       if (rifle) camera.remove(rifle)
+      if (hand) camera.remove(hand)
+      if (book) camera.remove(book)
+      if (held) camera.remove(held)
       scene.remove(camera)
-      for (const r of [sim.cart, sim.cart2, sim.insp, sim.cop, sim.rowe, sim.mrChen, sim.wu, ...sim.line, ...sim.agents]) {
+      for (const r of [sim.cart, sim.cart2, sim.woman, sim.boy, sim.insp, sim.cop, sim.rowe, sim.mrChen, sim.wu, ...sim.line, ...sim.agents]) {
         r.mixer.stopAllAction()
         r.model.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose() }) // bone textures
       }
@@ -399,7 +456,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   }, [sim])
 
   const wuNod = useRef(0) // seconds since Mr. Wu began to nod at the handbill
-  const fired = useRef({ copPlaced: false, copAtSeat: false, frontGo: -1, inspUp: 0, inspDown: 0, waveAt: -1, waveKey: '', nodAt: -1, nodKey: '', chantAt: -99, roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
+  const fired = useRef({ heldW: 0, openAt: -1, lineKey: '', lineAt: 0, womanAt: -1, womanGo: -1, handW: 0, bookW: 0, heckler: -1, heckleAt: -99, fetchers: null as null | Agent[], fetchAt: 0, pullAt: -1, copPlaced: false, copAtSeat: false, frontGo: -1, inspUp: 0, inspDown: 0, waveAt: -1, waveKey: '', nodAt: -1, nodKey: '', chantAt: -99, roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), d: new Vector3(), e: new Vector3(), p: new Vector3(), s: new Vector3(1, 1, 1), m: new Matrix4(), q: new Quaternion() }), [])
   // Lyle's morning, the two places his walk passes (Jenny: show them): the constable at the corner searching a stopped
   // rickshaw (he glances at you when the line comes), then that rickshaw's puller trotting alongside you, touting
@@ -423,7 +480,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     // Zhou's day: from the first frame you are between your own shafts (Jenny: not a rickshaw left at the kerb); Chen Liang climbs in behind you
     const pulling = st === 'pull' || st === 'checkpoint' || story.escape || (story.as === 'zhou' && st === 'morning')
     if (story.escape && !f.escape) { f.escape = true; sim.last.set(0, 0, 0) } // fresh hitch: the cart trails behind you from here
-    const parked = story.as === 'zhou' && (st === 'afternoon' || st === 'gate')
+    const parked = story.as === 'zhou' && (st === 'afternoon' || st === 'gate' || st === 'volley' || (st === 'after' && !story.escape))
     const npc = st === 'post' && t > POST_RICKSHAW_AT // Bhag's morning: Zhou's rickshaw, pulled by Zhou
     const lyleWalk = story.as === 'lyle' && st === 'stroll' // Lyle's morning: a rickshaw searched at the corner, then touting for him
     cart.root.visible = pulling || parked || npc || lyleWalk
@@ -486,7 +543,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     } else if (parked) {
       const at = PARK
       cart.root.position.set(at.x, 0, at.z)
-      cart.root.rotation.y = at.yaw
+      cart.root.rotation.set(0, at.yaw, story.tipped ? 1.32 : 0, 'YXZ') // "your rickshaw is on its side": rolled over onto one wheel
+      if (story.tipped) cart.root.position.y = 0.45
       play(cart, 'PullIdle', 0)
       sim.last.set(0, 0, 0)
     }
@@ -517,17 +575,65 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         front.mixer.update(dt)
         const c = f.clock % 6.5
         l2.angle = searchFront ? (c < 3 ? 0.85 * ease(c / 0.7) : Math.max(0, 0.85 * (1 - (c - 3) / 0.5))) : Math.max(0, l2.angle - dt * 2.2)
-        l2.hinge.rotation.z = -l2.angle; l2.root.visible = l2.angle > 0.01; l2.bundle.visible = false; l2.sheets.visible = false
+        l2.hinge.rotation.z = -l2.angle; l2.root.visible = l2.angle > 0.01; l2.bundle.visible = false; l2.sheets.visible = false; l2.towel.visible = false
         front.root.updateMatrixWorld(true)
         lod(front, front.root.position.distanceTo(camera.position))
       }
     }
+    // ---------- Bhag's morning, the first rickshaw: "An old woman with a basket of eggs. Under her cushion, a towel. You wave her
+    // on. Across the road the sergeant nods." It pulls up at your corner before the line; with the line you step to it, lift the
+    // corner of her cushion, let it fall and wave her on, and it goes on east
+    const bhagPost = story.as === 'bhag' && st === 'post'
+    if (!bhagPost) { f.womanAt = -1; f.womanGo = -1 }
+    sim.woman.root.visible = false
+    if (bhagPost) {
+      const front = sim.cart2, l2 = sim.lift2, w = f.womanAt >= 0 ? f.clock - f.womanAt : -1
+      if (w > 3.4 && f.womanGo < 0) f.womanGo = f.clock
+      const x = f.womanGo >= 0 ? NPC_CART.to + 1.5 * (f.clock - f.womanGo) : Math.min(NPC_CART.to, 8 + 1.5 * Math.max(0, t - 1.5))
+      front.root.visible = sim.woman.root.visible = x < 44
+      if (front.root.visible) {
+        front.root.position.set(x, 0, NPC_CART.z); front.root.rotation.y = Math.PI / 2
+        play(front, x < NPC_CART.to || f.womanGo >= 0 ? 'PullWalk' : 'PullIdle', 0.3, 1)
+        front.mixer.update(dt); front.root.updateMatrixWorld(true)
+        const open = w > 0.5 && w < 2.4
+        l2.angle = open ? Math.min(0.85, l2.angle + dt * 1.6) : Math.max(0, l2.angle - dt * 2.2)
+        l2.hinge.rotation.z = -l2.angle; l2.root.visible = l2.angle > 0.01; l2.bundle.visible = false; l2.sheets.visible = false; l2.towel.visible = true
+        sim.woman.root.position.copy(sim.seat).applyMatrix4(front.root.matrixWorld); sim.woman.root.rotation.y = Math.PI / 2
+        sim.woman.mixer.update(dt)
+        lod(front, front.root.position.distanceTo(camera.position)); lod(sim.woman, sim.woman.root.position.distanceTo(camera.position))
+        if (w >= 0 && w < 3.8 && !story.paused) { // you step to her seat, look at the cushion as it comes up, then at her puller as you wave him on
+          if (w < 2.6) { const stand = tmp.p.set(-0.95, 0, -1.2).applyMatrix4(front.root.matrixWorld); fp.pos.x += (stand.x - fp.pos.x) * Math.min(1, dt * 2.5); fp.pos.z += (stand.z - fp.pos.z) * Math.min(1, dt * 2.5) }
+          const look = w < 2.4 ? tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(front.root.matrixWorld) : tmp.e.copy(front.root.position).setY(1.4)
+          const lx = look.x - fp.pos.x, lz = look.z - fp.pos.z, ly = look.y - (fp.pos.y + fp.eye), k = Math.min(1, dt * 2.5)
+          fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
+          fp.pitch += (Math.atan2(ly, Math.hypot(lx, lz)) - fp.pitch) * k
+        }
+      }
+    }
+
     // the line on screen at Zhou's noon, and how long it has been up (the constable's search of your own seat follows it)
     const zb = zhouNoon ? story.beat : '', zl = story.line
     if (zb + zl !== f.waveKey) { f.waveKey = zb + zl; f.waveAt = f.clock }
     const zSince = f.clock - f.waveAt
-    const zOpen = (zb === 'noon.hide' && zl === 2) || (zb === 'noon.lane' && zl === 2 && zSince < 2.6) // "He lifts the corner of the cushion"
-    const zWave = zb === 'noon.hide' && zl === 3 ? zSince : zb === 'noon.lane' && zl === 2 ? zSince - 2.6 : -1 // "and waves you on"
+    // the lane: back at the corner (after the throw) he comes to your seat, lifts the cushion (nothing), lets it fall, waves you on
+    if (!(zb === 'noon.lane' && zl === 2)) f.openAt = -1
+    else if (f.copAtSeat && f.openAt < 0) f.openAt = f.clock
+    const zOpen = (zb === 'noon.hide' && zl === 2) || (zb === 'noon.lane' && zl === 2 && f.openAt >= 0 && f.clock - f.openAt < 2.2) // "He lifts the corner of the cushion"
+    const zWave = zb === 'noon.hide' && zl === 3 ? zSince : zb === 'noon.lane' && zl === 2 && f.openAt >= 0 ? f.clock - f.openAt - 2.2 : -1 // "and waves you on"
+    // the lane set: the bundle thrown behind the baskets, the boy reading the sheets
+    sim.lane.visible = zb === 'noon.lane'
+    if (sim.lane.visible) {
+      const u = zl === 2 ? (zSince - 0.15) / 0.6 : zl > 2 ? 1 : -1
+      sim.thrown.visible = u >= 0
+      if (u >= 0) {
+        const e = Math.min(1, u), sx = fp.pos.x - Math.sin(fp.yaw) * 0.45, sz = fp.pos.z - Math.cos(fp.yaw) * 0.45, ex = LANE.x - 0.6, ez = -8.3
+        sim.thrown.position.set(sx + (ex - sx) * e, 1.15 + (0.16 - 1.15) * e + 0.7 * Math.sin(Math.PI * e), sz + (ez - sz) * e)
+        sim.thrown.rotation.set(e * 5, e * 2, 0)
+        if (e >= 1) sim.thrown.rotation.set(0, 0.6, 0)
+      }
+      sim.boy.root.visible = zl >= 3
+      if (sim.boy.root.visible) { sim.boy.mixer.update(dt); lod(sim.boy, sim.boy.root.position.distanceTo(camera.position)) }
+    }
 
     // ---------- Zhou's hire: you turn and watch him climb into your rickshaw behind you, and keep him in view while he talks from the seat
     if (story.as === 'zhou' && ((st === 'morning' && (chen.state === 'board' || chen.state === 'ride')) || (story.escape && chen.state === 'board'))) { // and after the shooting, while he climbs in (seated, the run turns you east)
@@ -568,7 +674,11 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       lift.root.scale.x = 1
       lift.angle = zOpen && f.copAtSeat ? Math.min(0.85, lift.angle + dt * 1.6) : Math.max(0, lift.angle - dt * 2.2)
       lift.hinge.rotation.z = -lift.angle; lift.root.visible = lift.angle > 0.01
-      lift.bundle.visible = false; lift.sheets.visible = zb === 'noon.hide'
+      lift.bundle.visible = false; lift.sheets.visible = zb === 'noon.hide' || (zb === 'noon.lane' && zl < 2); lift.towel.visible = false
+    } else if (story.as === 'zhou' && chen.state === 'ride' && !story.escape && (st === 'morning' || st === 'pull' || st === 'checkpoint') && zb !== 'noon.hand') {
+      // "sets it on the seat and sits on it. Printed sheets show at the edge": the corner of the stack past the cushion
+      lift.root.scale.x = 1; lift.angle = 0; lift.hinge.rotation.z = 0; lift.root.visible = true
+      lift.bundle.visible = false; lift.sheets.visible = true; lift.towel.visible = false
     } else if (lyleWalk) { // the cushion of the rickshaw searched at the corner (nothing under it), lifted on the kerb side
       lift.root.scale.x = -1
       lift.hinge.rotation.z = -lift.angle; lift.root.visible = lift.angle > 0.01; lift.bundle.visible = false; lift.sheets.visible = false
@@ -577,7 +687,9 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     if (zb && zb !== 'noon.approach') {
       cart.root.updateMatrixWorld(true)
       const cp = sim.cop.root.position
-      const look = lift.angle > 0.05 ? tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(cart.root.matrixWorld)
+      const look = zb === 'noon.lane' && (zl < 2 || (zl === 2 && zSince < 1.6)) ? tmp.e.set(LANE.x - 0.8, 0.6, -8.0) // the lane, the baskets
+        : zb === 'noon.lane' && zl === 3 && (chen.state === 'gone' || zSince > 3.2) ? tmp.e.set(LANE.x - 1.6, 0.6, -7.7) // "Behind you in the lane, a boy"
+        : lift.angle > 0.05 ? tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(cart.root.matrixWorld)
         : chen.state === 'alight' || chen.state === 'leave' || chen.state === 'board' ? tmp.e.set(chen.pos.x, chen.pos.y + 1.3, chen.pos.z)
         : tmp.e.set(cp.x, 1.55, cp.z)
       const lx = look.x - fp.pos.x, lz = look.z - fp.pos.z, ly = look.y - (fp.pos.y + fp.eye), k = Math.min(1, dt * 2.5)
@@ -662,31 +774,52 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       sim.rowe.mixer.update(dt)
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     } else if (st === 'post') {
+      // "Good man. Bring it here." / "The sergeant takes the bundle ... He writes the puller's licence number in his own notebook":
+      // he comes across the road to the rickshaw, the bundle goes into his left hand and his notebook comes out in his right
+      const rp = sim.rowe.root.position
+      const comes = story.beat === 'bhag.search' && story.line >= 2
+      cart.root.updateMatrixWorld(true)
+      const goal = comes ? tmp.p.set(-1.0, 0, -2.6).applyMatrix4(cart.root.matrixWorld) : tmp.p.set(ROWE.x, 0, ROWE.z)
+      const gdx = goal.x - rp.x, gdz = goal.z - rp.z, gd = Math.hypot(gdx, gdz), walking = gd > 0.08
+      if (walking) { const s2 = Math.min(gd, 1.5 * dt); rp.x += (gdx / gd) * s2; rp.z += (gdz / gd) * s2; pushOffPoles(rp) }
+      rp.y = Math.abs(rp.z) > 5 ? 0.12 : 0
+      play(sim.rowe, walking ? 'Walk' : 'Watch', 0.3, 1)
+      const has = comes && !walking
+      sim.roweBundle.visible = sim.roweBook.visible = has
       // "Across the road the sergeant is looking the other way": while you let the cushion fall and wave them on, he faces west
       const away = story.beat === 'bhag.wave' && story.line >= 1
-      const want = away ? -Math.PI / 2 : Math.atan2(fp.pos.x - ROWE.x, fp.pos.z - ROWE.z)
-      sim.rowe.root.rotation.y += Math.atan2(Math.sin(want - sim.rowe.root.rotation.y), Math.cos(want - sim.rowe.root.rotation.y)) * Math.min(1, dt * 1.5)
+      const seatP = tmp.d.set(-0.27, 0.86, -1.46).applyMatrix4(cart.root.matrixWorld)
+      const want = walking ? Math.atan2(gdx, gdz) : away ? -Math.PI / 2 : has ? Math.atan2(seatP.x - rp.x, seatP.z - rp.z) : Math.atan2(fp.pos.x - rp.x, fp.pos.z - rp.z)
+      sim.rowe.root.rotation.y += Math.atan2(Math.sin(want - sim.rowe.root.rotation.y), Math.cos(want - sim.rowe.root.rotation.y)) * Math.min(1, dt * (walking ? 4 : 1.5))
       sim.rowe.mixer.update(dt)
-      // "(from across the road) Two-six-three! Every ricsha that comes past...": while a line of his is up he calls to you, arm up
-      // and pointing at you, then sweeps it down the road to the west where the rickshaws come from, and lowers it
+      if (has) { // the notebook up in front of his chest in the right hand, writing; the bundle held at his side in the left
+        sim.rowe.root.updateMatrixWorld(true)
+        const ry = sim.rowe.root.rotation.y, fw = tmp.v.set(Math.sin(ry), 0, Math.cos(ry))
+        const wr = Math.sin(f.clock * 7) * 0.08
+        aimBone(sim.roweArms.upperarm_r, tmp.h.copy(fw).multiplyScalar(0.35).add(_up.set(0, -0.93, 0)).normalize(), 1)
+        aimBone(sim.roweArms.lowerarm_r, tmp.h.copy(fw).multiplyScalar(0.9).add(_up.set(wr, 0.35, 0)).normalize(), 1)
+        aimBone(sim.roweArms.upperarm_l, tmp.h.copy(fw).multiplyScalar(0.25).add(_up.set(0, -0.97, 0)).normalize(), 1)
+      }
+      // a line of his: "(from across the road) Two-six-three! Every ricsha ..." he calls to you, arm up and pointing at you, then
+      // sweeps it down the road to the west where the rickshaws come from; "Good man. Bring it here." beckons you, the hand curling back
+      const beckon = story.beat === 'bhag.search'
       if (story.roweSays) f.roweSay += dt
       else if (f.roweArm <= 0.01) f.roweSay = 0
       const sayW = story.roweSays ? ease(f.roweSay / 0.35) * (1 - ease((f.roweSay - 4.6) / 0.6)) : 0
       f.roweArm += (sayW - f.roweArm) * Math.min(1, dt * 6)
       if (f.roweArm > 0.01) {
         sim.rowe.root.updateMatrixWorld(true)
-        const rp = sim.rowe.root.position
         const toYou = tmp.v.set(fp.pos.x - rp.x, 0, fp.pos.z - rp.z).normalize()
         const west = tmp.h.set(-1, 0, 0)
-        const u = ease((f.roweSay - 1.4) / 0.8) // from you to the road
+        const u = beckon ? 0 : ease((f.roweSay - 1.4) / 0.8) // from you to the road
         const dir = tmp.d.copy(toYou).lerp(west, u).normalize()
         aimBone(sim.roweArms.upperarm_r, tmp.e.copy(dir).multiplyScalar(0.9).add(_up.set(0, 0.32 - 0.25 * u, 0)).normalize(), f.roweArm)
-        aimBone(sim.roweArms.lowerarm_r, tmp.e.copy(dir).add(_up.set(0, 0.18 - 0.12 * u, 0)).normalize(), f.roweArm)
-        sim.point.apply(dir, f.roweArm)
+        if (beckon) { const curl = Math.max(0, Math.sin(f.roweSay * 6)); aimBone(sim.roweArms.lowerarm_r, tmp.e.copy(dir).multiplyScalar(0.9 - 0.9 * curl).add(_up.set(0, 0.25 + 0.75 * curl, 0)).normalize(), f.roweArm) }
+        else { aimBone(sim.roweArms.lowerarm_r, tmp.e.copy(dir).add(_up.set(0, 0.18 - 0.12 * u, 0)).normalize(), f.roweArm); sim.point.apply(dir, f.roweArm) }
       }
-      // "the sergeant sees you writing, and nods": twice, slowly
-      const nodKey = story.beat === 'bhag.name' && story.line === 3 ? 'n' : ''
-      if (nodKey !== f.nodKey) { f.nodKey = nodKey; f.nodAt = nodKey ? f.clock + 0.8 : -1 }
+      // he nods: at the old woman's rickshaw ("Across the road the sergeant nods") and at your notebook ("sees you writing, and nods")
+      const nodKey = story.beat === 'bhag.name' && story.line === 3 ? 'name' : f.womanAt >= 0 && f.clock - f.womanAt > 4 ? 'woman' : ''
+      if (nodKey !== f.nodKey) { f.nodKey = nodKey; f.nodAt = nodKey === 'name' ? f.clock + 3.2 : nodKey ? f.clock : -1 } // (name: after you have written it and looked up)
       const ns = f.clock - f.nodAt
       if (f.nodAt >= 0 && ns > 0 && ns < 1.6) sim.rowe.model.getObjectByName('head')?.rotateX(0.24 * Math.abs(Math.sin((Math.PI * ns) / 0.8)))
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
@@ -698,7 +831,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     if (copOn && zhouNoon) { // Zhou's noon: he searches the rickshaw in front of yours, then comes to yours
       cart.root.updateMatrixWorld(true)
       const M = searchFront ? sim.cart2.root.matrixWorld : cart.root.matrixWorld
-      const goal = zb === 'noon.hand' ? tmp.p.set(fp.pos.x - Math.sin(fp.yaw) * 1.1, 0, fp.pos.z - Math.cos(fp.yaw) * 1.1) // up to you, for the bundle
+      const goal = zb === 'noon.lane' && (zl < 2 || zSince < 1.9) ? tmp.p.set(CHECKPOINT.x, 0, CHECKPOINT.z) // (you are in the lane: he stays at his corner)
+        : zb === 'noon.hand' ? tmp.p.set(fp.pos.x - Math.sin(fp.yaw) * 1.1, 0, fp.pos.z - Math.cos(fp.yaw) * 1.1) // up to you, for the bundle
         : tmp.p.set(-0.95, 0, -1.2).applyMatrix4(M).setY(0) // beside the seat on the pavement side
       const edge = tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(M) // the cushion's outer edge
       const cp = cop.root.position
@@ -725,11 +859,23 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         aimBone(A.upperarm_r, tmp.v.set(0.85, 0.35, 0).normalize(), w)
         aimBone(A.lowerarm_r, tmp.v.set(0.7, 0.45 + 0.3 * Math.sin(zWave * 9), 0).normalize(), w)
       }
+      // the hand-over: "He opens one corner and does not read it. He writes your licence number in his notebook"
+      sim.copBundle.visible = zb === 'noon.hand' && zl >= 1
+      sim.copBook.visible = zb === 'noon.hand' && zl === 1
+      if (sim.copBundle.visible && !walking) {
+        const ry = cop.root.rotation.y, fw = tmp.v.set(Math.sin(ry), 0, Math.cos(ry))
+        aimBone(A.upperarm_l, tmp.h.copy(fw).multiplyScalar(0.3).add(_up.set(0, -0.95, 0)).normalize(), 1)
+        if (zl === 1) {
+          aimBone(A.upperarm_r, tmp.h.copy(fw).multiplyScalar(0.35).add(_up.set(0, -0.93, 0)).normalize(), 1)
+          aimBone(A.lowerarm_r, tmp.h.copy(fw).multiplyScalar(0.9).add(_up.set(Math.sin(f.clock * 7) * 0.08, 0.35, 0)).normalize(), 1)
+        }
+      }
       story.solids = [{ x: cp.x, z: cp.z, r: 0.35 }, ...(sim.cart2.root.visible && f.frontGo < 0 ? [{ x: FRONT.x - 0.5, z: FRONT.z, r: 0.55 }, { x: FRONT.x - 1.6, z: FRONT.z, r: 0.75 }] : [])]
       lod(cop, cp.distanceTo(camera.position))
       if (st === 'pull' && fp.pos.x > CHECKPOINT.x - 3.5) { story.stage = 'checkpoint'; ev.current({ kind: 'checkpoint' }) }
     } else if (copOn) {
       f.copPlaced = false
+      sim.copBundle.visible = sim.copBook.visible = false
       const lw = lyWalk.current, searching = lyle && st === 'stroll' && lw.phase === 'search'
       cart.root.updateMatrixWorld(true)
       const arrived = searching && lw.lineAt > 0 && f.clock - lw.lineAt > 1.6
@@ -785,7 +931,14 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const bhag = story.as === 'bhag'
     const cues = st === 'post' ? POST_CUES : st === 'stroll' ? STROLL_CUES
       : st === 'afternoon' ? (bhag ? LINE_CUES : lyle ? LYLE_CUES : AFTERNOON_CUES) : st === 'gate' ? (bhag ? LINE_GATE_CUES : lyle ? LYLE_GATE_CUES : GATE_CUES) : []
-    const emit = (cue: Cue) => { f.lastCue = f.clock; f.lastVoice = cue.sfx === 'chant' ? 7.4 : voiceSeconds(cue.who, cue.text); /* the chant clip runs 7.4 s: the next line waits for it */ f.lastLen = Math.max(5.8, f.lastVoice + 0.8); if (cue.sfx === 'chant') f.chantAt = f.clock; ev.current({ kind: 'cue', cue }) }
+    const emit = (cue: Cue) => { f.lastCue = f.clock; f.lastVoice = cue.sfx === 'chant' ? 7.4 : voiceSeconds(cue.who, cue.text); /* the chant clip runs 7.4 s: the next line waits for it */ f.lastLen = Math.max(5.8, f.lastVoice + 0.8); if (cue.sfx === 'chant') f.chantAt = f.clock
+      if (cue.text.startsWith('An old woman with a basket of eggs')) f.womanAt = f.clock
+      if (cue.text.startsWith('Someone near the front shouts at you')) { // a man at the front of the crowd, nearest you, turns on you and shouts
+        let best = -1, bd = Infinity
+        sim.agents.forEach((a, i) => { if (a.mode === 'stand' || a.mode === 'drift') { const d = Math.hypot(a.x - fp.pos.x, a.z - fp.pos.z) + (a.m.startsWith('woman') ? 3 : 0); if (d < bd) { bd = d; best = i } } })
+        f.heckler = best; f.heckleAt = f.clock
+      }
+      ev.current({ kind: 'cue', cue }) }
     // a timed line waits for the one before it to be said out (voiced lines run longer than reading time)
     while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at && f.clock - f.lastCue >= f.lastVoice + 0.4) {
       const cue = cues[f.cues++]
@@ -865,7 +1018,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       }
       // hit, he stumbles from where he stood to the gatepost and sits on its plinth (ChenActor walks him there); he was set
       // down on it in one frame before, and seemed to jump across
-      if (f.volley && chen.state !== 'down' && chen.state !== 'hurt' && !story.escape && t > 2.4) chen.state = 'hurt'
+      if (f.volley && chen.state !== 'down' && chen.state !== 'hurt' && chen.state !== 'carried' && chen.state !== 'gone' && !story.escape && t > 2.4) chen.state = 'hurt'
       if (!f.after && t > 14) { f.after = true; murmur(0.15, 4); ev.current({ kind: 'after' }) }
     }
 
@@ -881,6 +1034,46 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         const up = Math.max(0, f.pose), dn = Math.max(0, -f.pose)
         g.position.set(0.36 - 0.24 * up, -0.6 + 0.3 * up - 0.35 * dn, -0.95 + 0.25 * up + 0.06 * kick)
         g.rotation.set(1.15 - 1.15 * up + 0.45 * dn + 0.18 * kick, 0.25 - 0.22 * up, 0.8 - 0.78 * up)
+      }
+    }
+
+    if (fpBundle.current) { // "You stop in front of the constable and hold the bundle out before he asks"
+      const on = zb === 'noon.hand' && zl === 0
+      f.heldW += ((on ? 1 : 0) - f.heldW) * Math.min(1, dt * 5)
+      fpBundle.current.visible = f.heldW > 0.02
+      fpBundle.current.position.set(0, -0.6 + 0.32 * f.heldW, -0.42 - 0.12 * f.heldW)
+      fpBundle.current.rotation.set(0.25, 0, 0)
+    }
+    // ---------- your own hand and notebook (Bhag's morning): "You wave her on" / "You wave them on" / "You write it in your notebook"
+    if (story.beat + story.line !== f.lineKey) { f.lineKey = story.beat + story.line; f.lineAt = f.clock }
+    if (fpHand.current && fpBook.current && fpPencil.current) {
+      const ww = f.womanAt >= 0 ? f.clock - f.womanAt - 2.4 : -1, lw2 = f.clock - f.lineAt
+      const wave = bhag && st === 'post' ? (ww >= 0 && ww < 1.5 ? ww : story.beat === 'bhag.wave' && story.line === 2 && lw2 < 1.5 ? lw2 : -1) : -1
+      f.handW += ((wave >= 0 ? 1 : 0) - f.handW) * Math.min(1, dt * 8)
+      const h = fpHand.current
+      h.visible = f.handW > 0.02
+      if (h.visible) {
+        const p2 = Math.max(0, wave), sw = Math.sin(p2 * 8)
+        h.position.set(0.2 + 0.1 * sw, -0.55 + 0.38 * f.handW, -0.5)
+        h.rotation.set(0.15, 0.1, -0.35 + 0.45 * sw)
+      }
+      const writing = bhag && st === 'post' && story.beat === 'bhag.name' && story.line >= 2
+      f.bookW += ((writing ? 1 : 0) - f.bookW) * Math.min(1, dt * 5)
+      const b = fpBook.current
+      b.visible = f.bookW > 0.02
+      if (b.visible) {
+        b.position.set(0.02, -0.5 + 0.2 * f.bookW, -0.4)
+        b.rotation.set(0.95, 0, 0.05)
+        const wr = story.line === 3 ? f.clock - f.lineAt : 0
+        fpPencil.current.position.set(-0.03 + ((wr * 0.05) % 0.07), 0, -0.01 + Math.sin(wr * 14) * 0.006)
+        if (story.line === 3 && !story.paused) {
+          if (wr < 2.6) fp.pitch += (-0.62 - fp.pitch) * Math.min(1, dt * 2.5) // your eyes go down to the page
+          else if (wr < 5.5) { // then up, across the road to the sergeant, who nods
+            const lx = sim.rowe.root.position.x - fp.pos.x, lz = sim.rowe.root.position.z - fp.pos.z, k = Math.min(1, dt * 2.5)
+            fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
+            fp.pitch += (Math.atan2(1.6 - (fp.pos.y + fp.eye), Math.hypot(lx, lz)) - fp.pitch) * k
+          }
+        }
       }
     }
 
@@ -1034,9 +1227,13 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     // order to fire it comes down hard. His mouth moves while he shouts (the lines about him are narrated, so not by speaker.who)
     const inspOn = !lyle && afternoon
     sim.insp.root.visible = inspOn
-    const inspShouts = inspOn && st === 'gate' && (bhag ? (t > 0.8 && t < 6) || story.beat === 'order' : story.beat === 'gate')
+    const inspShouts = inspOn && ((st === 'gate' && (bhag ? (t > 0.8 && t < 6) || story.beat === 'order' : story.beat === 'gate')) || (story.beat === 'after.stay' && story.line === 0))
     if (inspOn) {
       const I = sim.insp
+      if (story.beat === 'after.stay') { // "The inspector comes forward from the line, shouting"
+        const ip = I.root.position, gx = INSPECTOR.x + 0.6, gz = INSPECTOR.z + 2.6, dx = gx - ip.x, dz = gz - ip.z, d = Math.hypot(dx, dz)
+        if (d > 0.05) { const s2 = Math.min(d, 1.2 * dt); ip.x += (dx / d) * s2; ip.z += (dz / d) * s2; play(I, 'Walk', 0.3, 1) } else play(I, 'Watch', 0.3, 1)
+      } else if (st !== 'after' && st !== 'volley') { I.root.position.set(INSPECTOR.x, 0.12, INSPECTOR.z); play(I, 'Watch', 0.3, 1) }
       I.mixer.update(dt)
       const up = st === 'gate' && (bhag ? t > 0.8 : story.beat === 'gate') && story.beat !== 'order' ? 1 : 0
       const down = st === 'gate' && story.beat === 'order' ? 1 : 0
@@ -1067,6 +1264,30 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       for (const j of tk.jaws) if (j.m.morphTargetInfluences) j.m.morphTargetInfluences[j.i] = tk.v
     }
 
+    // ---------- after the firing: two of his classmates come back for him from the east and walk him away between them
+    // ("Two of his classmates come for him" / "two students are carrying him away"); your eyes go to them
+    const aft = st === 'volley' || st === 'after' // (the aftermath runs on in the volley stage)
+    if (!aft && f.fetchers) f.fetchers = null
+    if (story.fetch !== null && aft && !f.fetchers && chen.state === 'down') {
+      const ran = sim.agents.filter((a) => !a.fall && (a.mode === 'gone' || a.mode === 'run')) // two who ran, coming back
+      const pool = ran.length >= 2 ? ran : sim.agents.filter((a) => !a.fall && a.mode !== 'fall' && a.mode !== 'down')
+      const pick = [...pool.filter((a) => a.m.startsWith('jacket')), ...pool.filter((a) => !a.m.startsWith('jacket'))].slice(0, 2)
+      pick.forEach((a, i) => { a.mode = 'fetch'; a.x = GATEPOST.x + 7 + i * 0.9; a.z = -6.0 - i * 0.6; a.yaw = -Math.PI / 2 })
+      f.fetchers = pick; f.fetchAt = f.clock
+    }
+    if (f.fetchers && f.fetchers.length && chen.state === 'down' && f.fetchers.every((a) => a.mode === 'carry')) {
+      chen.leaveTo.set(GATEPOST.x + 7, 0, -1.8); chen.state = 'carried' // out into the road and away east (in sight of the line, past the line's own men)
+    }
+    if (f.fetchers && (chen.state === 'down' || chen.state === 'carried') && f.clock - f.fetchAt < 16 && !story.paused && !story.tipped) { // (not once you are back at your rickshaw)
+      const lx = chen.pos.x - fp.pos.x, lz = chen.pos.z - fp.pos.z, ly = chen.pos.y + 0.9 - (fp.pos.y + fp.eye), k = Math.min(1, dt * 2)
+      fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
+      fp.pitch += (Math.atan2(ly, Math.hypot(lx, lz)) - fp.pitch) * k
+    }
+    // Zhou's 'stay': "Someone pulls you back by the arm" (back from the gate, with a jolt)
+    if (story.beat === 'after.stay' && story.line === 0 && f.pullAt < 0) { f.pullAt = f.clock; story.shake = Math.max(story.shake, 0.5) }
+    if (story.beat !== 'after.stay') f.pullAt = -1
+    else if (f.clock - f.pullAt < 0.4) fp.pos.z = Math.min(-1.2, fp.pos.z + 2 * dt)
+
     for (const a of sim.agents) {
       a.root.visible = afternoon && a.mode !== 'gone'
       if (!a.root.visible) continue
@@ -1090,6 +1311,17 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         const look = (a.lookUntil ?? 0) > f.clock
         const want = look ? Math.atan2(fp.pos.x - a.x, fp.pos.z - a.z) : Math.atan2(fx - a.x, fz - a.z)
         a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * (look ? 3 : 1.5))
+      } else if (a.mode === 'fetch' || a.mode === 'carry') { // one on each side of him: to the pier, then walking him away
+        const sd = f.fetchers && f.fetchers.indexOf(a) === 0 ? 1 : -1
+        const going = chen.state === 'carried', cy = going ? chen.yaw : Math.PI / 2
+        const tx = chen.pos.x + Math.cos(cy) * 0.45 * sd, tz = chen.pos.z - Math.sin(cy) * 0.45 * sd
+        const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz)
+        if (d > 0.03) { const s2 = Math.min(d, (going ? Math.min(2, 0.6 + d * 2) : a.walkV) * dt); a.x += (dx / d) * s2; a.z += (dz / d) * s2 }
+        if (a.mode === 'fetch' && d < 0.1) a.mode = 'carry'
+        const want = going ? chen.yaw : d > 0.1 ? Math.atan2(dx, dz) : Math.atan2(chen.pos.x - a.x, chen.pos.z - a.z)
+        a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * 4)
+        play(a, going || d > 0.1 ? 'Walk' : 'Idle', 0.3, going ? 0.6 / a.walkV : 1)
+        if (chen.state === 'gone') a.mode = 'gone'
       } else if (a.mode === 'run') {
         const want = Math.atan2(1, (0.5 - a.z) * 0.15) // east, drifting toward the middle of the road
         a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * 4)
@@ -1111,11 +1343,32 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       a.root.position.set(a.x, Math.abs(a.z) > 5 ? 0.12 : 0, a.z)
       a.root.rotation.y = a.yaw
       a.mixer.update(dt)
+      if (a.mode === 'carry' && chen.back.x < 900) { // the near arm round his back
+        a.root.updateMatrixWorld(true)
+        const sd = f.fetchers && f.fetchers.indexOf(a) === 0 ? 'r' : 'l', arm = sim.agentArms[sim.agents.indexOf(a)]
+        for (const b of [`upperarm_${sd}`, `lowerarm_${sd}`]) { const bone = arm[b]; if (bone) aimBone(bone, tmp.v.subVectors(chen.back, bone.getWorldPosition(tmp.h)).normalize(), 1) }
+      }
       // the slogan (cue.sfx 'chant'): everyone in the crowd shouts it with a fist up, pumping on the beat of
       // 打倒 帝國主義 / 收回 租界 (about 1.1 s a phrase), each a little off the others, some with the left arm
       const ch = f.clock - f.chantAt
       const ai = sim.agents.indexOf(a)
       let jawV = 0
+      const hk = f.clock - f.heckleAt
+      if (ai === f.heckler && hk >= 0 && hk < 4.5 && (a.mode === 'stand' || a.mode === 'drift')) { // the heckler: faces you, a fist up, shouting
+        const want = Math.atan2(fp.pos.x - a.x, fp.pos.z - a.z)
+        a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * Math.min(1, dt * 5); a.root.rotation.y = a.yaw
+        const w = ease(hk / 0.4) * (1 - ease((hk - 3.8) / 0.6)), arm = sim.agentArms[ai]
+        jawV = w * (0.35 + 0.4 * Math.abs(Math.sin(hk * Math.PI * 3.6)))
+        a.root.updateMatrixWorld(true)
+        const sn = Math.sin(a.yaw), cs = Math.cos(a.yaw), beat = Math.max(0, Math.sin((hk / 0.45) * Math.PI))
+        aimBone(arm.upperarm_r, tmp.d.set(sn * 0.55 - cs * 0.15, 0.8, cs * 0.55 + sn * 0.15).normalize(), w)
+        aimBone(arm.lowerarm_r, tmp.e.set(sn * (0.3 + 0.35 * beat), 0.95, cs * (0.3 + 0.35 * beat)).normalize(), w)
+        if (hk < 3 && !story.paused) { // your eyes go to him
+          const lx = a.x - fp.pos.x, lz = a.z - fp.pos.z, k = Math.min(1, dt * 2.5)
+          fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
+          fp.pitch += (Math.atan2(1.55 - (fp.pos.y + fp.eye), Math.hypot(lx, lz)) - fp.pitch) * k
+        }
+      }
       if (ch >= 0 && ch < 7 && a.mode !== 'run' && !a.fall) {
         const i = ai, arm = sim.agentArms[i]
         const w = ease((ch - (i % 5) * 0.12) / 0.5) * (1 - ease((ch - 5.6) / 0.9))
@@ -1161,6 +1414,24 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         <mesh position={[-13.4, 0.04, -4.6]} rotation={[0, 1.1, 0]} castShadow><boxGeometry args={[0.1, 0.07, 0.26]} /><meshStandardMaterial color="#1d1b19" roughness={0.9} /></mesh>
       </group>
       {/* Bhag Singh's rifle, held across the body (a Lee-Enfield in outline: stock, fore-end, barrel, bayonet lug) */}
+      {/* Bhag Singh's own right hand, khaki sleeve, waving a rickshaw on; his notebook and pencil (children of the camera) */}
+      <group ref={fpBundle} visible={false}>
+        <mesh><boxGeometry args={[0.27, 0.075, 0.2]} /><meshStandardMaterial color="#33405a" roughness={0.95} /></mesh>
+        {[-1, 1].map((sd) => <mesh key={sd} position={[sd * 0.15, -0.01, 0.03]}><boxGeometry args={[0.04, 0.07, 0.1]} /><meshStandardMaterial color="#a87a55" roughness={0.7} /></mesh>)}
+      </group>
+      <group ref={fpHand} visible={false}>
+        <mesh position={[0, -0.03, 0.18]}><boxGeometry args={[0.08, 0.08, 0.34]} /><meshStandardMaterial color="#a8956a" roughness={0.9} /></mesh>
+        <mesh position={[0, 0.035, -0.015]}><boxGeometry args={[0.072, 0.115, 0.028]} /><meshStandardMaterial color="#6e452e" roughness={0.7} /></mesh>
+        <mesh position={[-0.047, 0.0, -0.01]} rotation-z={0.6}><boxGeometry args={[0.022, 0.05, 0.022]} /><meshStandardMaterial color="#6e452e" roughness={0.7} /></mesh>
+      </group>
+      <group ref={fpBook} visible={false}>
+        <mesh position={[0, -0.004, 0]}><boxGeometry args={[0.125, 0.008, 0.165]} /><meshStandardMaterial color="#3a2a1e" roughness={0.8} /></mesh>
+        <mesh rotation-x={-Math.PI / 2}><planeGeometry args={[0.118, 0.158]} /><meshStandardMaterial map={sim.bookTex} roughness={0.95} /></mesh>
+        <group ref={fpPencil}>
+          <mesh position={[0, 0.012, 0]} rotation={[Math.PI / 2, 0, -0.5]}><cylinderGeometry args={[0.004, 0.004, 0.13, 6]} /><meshStandardMaterial color="#c79a2c" roughness={0.6} /></mesh>
+          <mesh position={[0.03, 0.03, 0.035]}><boxGeometry args={[0.06, 0.035, 0.07]} /><meshStandardMaterial color="#6e452e" roughness={0.7} /></mesh>
+        </group>
+      </group>
       <group ref={fpRifle} visible={false}>
         <mesh position={[0, -0.01, 0.32]}><boxGeometry args={[0.04, 0.085, 0.32]} /><meshStandardMaterial color="#4a3220" roughness={0.6} /></mesh>
         <mesh position={[0, 0.01, -0.12]}><boxGeometry args={[0.032, 0.04, 0.56]} /><meshStandardMaterial color="#563a24" roughness={0.6} /></mesh>

@@ -96,6 +96,10 @@ export default function ChenActor() {
     const blot = new Mesh(new SphereGeometry(0.03, 10, 6), new MeshStandardMaterial({ color: '#5a1410', roughness: 0.6 }))
     blot.scale.set(1, 0.6, 1); blot.position.set(0.004, 0.018, 0.012); rag.add(blot)
     arm.hand_r?.add(rag)
+    // Zhou's morning: "He hurries to your rickshaw with a cloth bundle": in his left hand at his side until he sits on it
+    const bundle = new Mesh(new BoxGeometry(0.2, 0.07, 0.27), new MeshStandardMaterial({ color: '#33405a', roughness: 0.95 }))
+    bundle.position.set(0.0, 0.1, 0.06); bundle.rotation.set(0, 0, Math.PI / 2); bundle.castShadow = true; bundle.visible = false
+    scene.getObjectByName('hand_l')?.add(bundle)
     const mixer = new AnimationMixer(scene)
     const actions: Record<string, AnimationAction> = {}
     for (const clip of [...gltf.animations, ...sitClip(sitter, gltf)]) {
@@ -103,7 +107,7 @@ export default function ChenActor() {
       a.setLoop(LoopRepeat, Infinity)
       actions[clip.name] = a
     }
-    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, limbs, sheets, rag, pelvis: scene.getObjectByName('pelvis') ?? null }
+    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, limbs, sheets, rag, bundle, pelvis: scene.getObjectByName('pelvis') ?? null }
   }, [gltf, sitter])
 
   const current = useRef<string>('')
@@ -217,6 +221,12 @@ export default function ChenActor() {
       chen.pos.y = 0.12
       if (to.length() > 0.08) { wantYaw = Math.atan2(to.x, to.z); play('Walk', 0.3); chen.pos.addScaledVector(to.normalize(), Math.min(to.length(), HURT_SPEED * dt)) }
       else chen.state = 'down'
+    } else if (chen.state === 'carried') { // up off the plinth, and walked away east between two classmates (Story walks them beside him)
+      const to = tmp.d.set(chen.leaveTo.x - chen.pos.x, 0, chen.leaveTo.z - chen.pos.z)
+      const gy = groundY(chen.pos.z)
+      chen.pos.y += (gy - chen.pos.y) * Math.min(1, dt * 4)
+      if (to.length() > 0.2) { wantYaw = Math.atan2(to.x, to.z); play('Walk', 0.5); chen.pos.addScaledVector(to.normalize(), Math.min(to.length(), HURT_SPEED * dt)) }
+      else chen.state = 'gone'
     } else if (chen.state === 'down') { // on the plinth of the gatepost, facing the road
       wantYaw = 0.7
       chen.pos.y += (0.37 - chen.pos.y) * Math.min(1, dt * 3) // eased up as he sits, not popped. The Sit clip puts his hips 0.26 m above his root (measured); the plinth's top is at 0.54, so this sits him on it (at 0.12 he was sunk in it to the waist)
@@ -235,7 +245,7 @@ export default function ChenActor() {
       play(chen.talking ? 'Talk' : 'Idle')
     }
     if (chen.state === 'ride') chen.yaw = wantYaw
-    if (rig.actions.Walk && chen.state !== 'board') rig.actions.Walk.timeScale = chen.state === 'hurt' ? HURT_SPEED / WALK_SPEED : 1 // (boarding sets its own hurry)
+    if (rig.actions.Walk && chen.state !== 'board') rig.actions.Walk.timeScale = chen.state === 'hurt' || chen.state === 'carried' ? HURT_SPEED / WALK_SPEED : 1 // (boarding sets its own hurry)
     const dy = Math.atan2(Math.sin(wantYaw - chen.yaw), Math.cos(wantYaw - chen.yaw))
     chen.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 1.2 * dt) // slow body turn; the head leads (review B4)
     if (root.current) {
@@ -257,7 +267,7 @@ export default function ChenActor() {
       root.current.updateMatrixWorld(true)
       // hands on the thighs: the borrowed Sit clip put one palm into his thigh and left the other in the air (Jenny):
       // a two-bone reach for each arm, the wrist to the top of its thigh halfway to the knee, the hand laid along it
-      for (const sd of ['l', 'r'] as const) {
+      for (const sd of (story.escape ? ['l'] : ['l', 'r']) as ('l' | 'r')[]) { // (after the firing his right hand is on his shoulder)
         const up = rig.limbs[`upperarm_${sd}`], lo = rig.limbs[`lowerarm_${sd}`], hand = rig.limbs[`hand_${sd}`], th = rig.limbs[`thigh_${sd}`], kn = rig.limbs[`calf_${sd}`]
         if (!up || !lo || !hand || !th || !kn) continue
         const S = up.getWorldPosition(new Vector3()), E0 = lo.getWorldPosition(new Vector3()), H0 = hand.getWorldPosition(new Vector3())
@@ -294,8 +304,10 @@ export default function ChenActor() {
         b.updateMatrixWorld(true)
       }
     }
-    rig.rag.visible = chen.state === 'down'
-    if (chen.state === 'down') { // shot in the shoulder: hunched over it, head down, the right hand pressed to the left shoulder
+    rig.bundle.visible = story.as === 'zhou' && story.stage === 'morning' && (chen.state === 'pace' || chen.state === 'attend' || chen.state === 'talk' || (chen.state === 'board' && board.current.t < 0.45))
+    const hurtRide = chen.state === 'ride' && story.escape // carried off in your rickshaw after the firing, still holding his shoulder
+    rig.rag.visible = chen.state === 'down' || chen.state === 'carried' || hurtRide
+    if (chen.state === 'down' || chen.state === 'carried' || hurtRide) { // shot in the shoulder: hunched over it, head down, the right hand pressed to the left shoulder
       const F = tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw))
       const aim = (b: Bone | undefined, dir: Vector3) => {
         if (!b) return
@@ -320,7 +332,7 @@ export default function ChenActor() {
       aim(rig.arm.lowerarm_r, T.clone().sub(E).normalize())
       rig.arm.spine_03.getWorldPosition(chen.back).addScaledVector(F, -0.12).add(tmp.p.set(0, 0.15, 0)) // between his shoulder blades
     } else chen.back.set(999, 0, 999)
-    if (chen.state === 'down' && rig.head) { // head bowed, eyes on the ground in front
+    if ((chen.state === 'down' || chen.state === 'carried' || hurtRide) && rig.head) { // head bowed, eyes on the ground in front
       rig.head.getWorldQuaternion(tmp.qw)
       tmp.d.set(0, 1, 0).applyQuaternion(tmp.qw).normalize()
       tmp.p.set(0, 1, 0).addScaledVector(tmp.fwd.set(Math.sin(chen.yaw), 0, Math.cos(chen.yaw)), 0.55).normalize()

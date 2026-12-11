@@ -15,7 +15,7 @@ export const fp = {
 export const chen = {
   pos: new Vector3(3, PAVE_Y, 5.9),
   yaw: -Math.PI / 2,
-  state: 'pace' as 'pace' | 'attend' | 'talk' | 'board' | 'ride' | 'alight' | 'leave' | 'hand' | 'speak' | 'go' | 'hurt' | 'down' | 'gone',
+  state: 'pace' as 'pace' | 'attend' | 'talk' | 'board' | 'ride' | 'alight' | 'leave' | 'carried' | 'hand' | 'speak' | 'go' | 'hurt' | 'down' | 'gone',
   next: 'talk' as 'talk' | 'leave' | 'board', // after getting down out of the rickshaw ('alight'): stand there facing you, or walk off
   leaveTo: new Vector3(14, 0.06, -6.4), // where he walks off to ('leave'), out of sight
   talking: false, // a line of his is on screen: Talk clip + jaw
