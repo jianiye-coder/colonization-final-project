@@ -82,7 +82,7 @@ export default function FirstPerson({ paused, lockMove = false, tether, run }: {
     fp.pos.z = Math.max(STREET.zMin, Math.min(STREET.zMax, fp.pos.z))
     if (tether) {
       const tx = fp.pos.x - tether.x, tz = fp.pos.z - tether.z, td = Math.hypot(tx, tz)
-      if (td > tether.r) { fp.pos.x = tether.x + (tx / td) * tether.r; fp.pos.z = tether.z + (tz / td) * tether.r }
+      if (td > tether.r) { fp.pos.x = tether.x + (tx / td) * tether.r; fp.pos.z = tether.z + (tz / td) * tether.r; if (len) story.tetherAt = performance.now() } // (only while you are trying to walk on)
     }
     const ox = TRAM.half + 0.35 - Math.abs(fp.pos.x - nav.tramX), oz = TRAM.width + 0.35 - Math.abs(fp.pos.z - TRAM.z)
     if (ox > 0 && oz > 0) { if (ox < oz) fp.pos.x += Math.sign(fp.pos.x - nav.tramX || 1) * ox; else fp.pos.z += Math.sign(fp.pos.z - TRAM.z || 1) * oz }

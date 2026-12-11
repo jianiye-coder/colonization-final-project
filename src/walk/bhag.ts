@@ -47,14 +47,14 @@ export const BHAG_NOON: Record<string, Beat> = {
       { who: '', text: 'Under the cushion, a cloth bundle of printed sheets: words you cannot read, and a drawing of a man lying on the ground.', tag: 'fiction' },
       { who: 'Sergeant Rowe', text: 'Good man. Bring it here.', tag: 'fiction' },
       { who: '', text: 'The sergeant takes the bundle and tells the student to go home. He writes the puller’s licence number in his own notebook.', tag: 'fiction' },
-      { who: '', text: 'The student says something to you in Chinese as he gets down. You do not know the words. You know the tone.', tag: 'fiction' },
+      { who: '', text: 'The student says something to you in Chinese as he gets down. You do not know the words. You know the tone.', tag: 'fiction', talk: true },
     ],
     end: true,
   },
   wave: {
     lines: [
       { who: '', text: 'You lift the corner of the cushion an inch. Printed paper. The student is looking at you now.', tag: 'fiction' },
-      { who: '', text: 'You let the cushion fall. Across the road the sergeant is watching a motorcar. You wave them on.', tag: 'fiction' },
+      { who: '', text: 'You let the cushion fall. Across the road the sergeant is looking the other way. You wave them on.', tag: 'fiction' },
       { who: '', text: 'The puller does not look back. If the sergeant saw, he will say so tonight, in front of the others.', tag: 'fiction' },
     ],
     end: true,
@@ -64,7 +64,7 @@ export const BHAG_NOON: Record<string, Beat> = {
       { who: 'You', text: '(in Shanghainese) Name.', tag: 'fiction' },
       { who: 'Chen Liang', text: 'Chen Liang. Shanghai University.', tag: 'fiction', talk: true },
       { who: '', text: 'He says it slowly, so you can write it. He wants it written.', tag: 'fiction' },
-      { who: '', text: 'You write it in your notebook in Gurmukhi letters, the only ones you write well. You do not lift the cushion. Across the road the sergeant sees you writing and is satisfied.', tag: 'fiction' },
+      { who: '', text: 'You write it in your notebook in Gurmukhi letters, the only ones you write well. You do not lift the cushion. Across the road the sergeant sees you writing, and nods.', tag: 'fiction' },
     ],
     end: true,
   },
@@ -85,6 +85,7 @@ export const LINE_CUES: Cue[] = [
   { at: 8, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. They shot him at the mill, and when we spoke his name in the street, they arrested us for it!', talk: true },
   { at: 15, who: '', text: 'It is the student from the rickshaw. He sees you in the line. He does not stop speaking.' },
   { at: 21, who: '', text: 'Someone near the front shouts at you, using the name Shanghai has for the Indian constables. It is not a kind one, and it is not the first time today.' }, // the slur itself not spoken (Jenny)
+  { at: 24, who: '', text: 'The crowd takes up the shout: “打倒帝國主義！收回租界！” (Down with imperialism! Take back the Settlement!)', sfx: 'chant' }, // the same shout as on Zhou's day (Jenny), heard by the crowd sfx
   { at: 27, who: '', text: 'The crowd presses toward the gate.' },
 ]
 export const LINE_GATE_CUES: Cue[] = [
@@ -103,9 +104,9 @@ export const BHAG_AFTER = (fire: BhagFire): Beat => ({
     { who: '', text: 'When it stops, the crowd has gone from the gate. Hats, a shoe, the students’ leaflets. A few yards from your boots, people lying where they fell.', tag: 'fiction' },
     { who: '', text: 'Four people were killed here on the spot, and many more were wounded.', tag: 'fact' },
     fire === 'fire'
-      ? { who: '', text: 'Your rifle is warm. You do not know where your shot went. Nobody asks you.', tag: 'fiction' }
+      ? { who: '', text: 'Your rifle is warm. You do not know where your shot went.', tag: 'fiction' }
       : { who: '', text: 'Your rifle is cold. The constable beside you saw you lower it. He says nothing.', tag: 'fiction' },
-    { who: '', text: 'By the east pier the student from the rickshaw is sitting against the stone, holding his shoulder. Two of his classmates come for him. Nobody stops them.', tag: 'fiction' },
+    { who: '', text: 'By the east pier the student from the rickshaw is sitting against the stone, holding his shoulder. Two of his classmates come for him.', tag: 'fiction' },
   ],
   end: true,
 })

@@ -24,7 +24,7 @@ import { AFTER, AFTERNOON_CARD, GATE_CHOICE, GATE_CHOICE_SECONDS, NOON, resetSto
 import { chant, holdSound, murmur, stopAll, unlockAudio, volley } from './sound'
 import { holdVoice, onVoicesOff, setVoicesOff, speak, stopVoice, voiceSeconds, voicesOff } from './voice'
 import Aftermath, { deadSeen, markDeadSeen } from './Aftermath'
-import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BHAG_STATEMENT, ORDER, STATEMENT_TEXT, type BhagFire, type BhagNoon, type BhagSign } from './bhag'
+import { BHAG_AFTER, BHAG_AFTERNOON_CARD, BHAG_INTRO, BHAG_NOON, BHAG_SIGNED, BHAG_STATEMENT, ORDER, STATEMENT_TEXT, type BhagFire, type BhagNoon, type BhagSign, POST_RICKSHAW_AT } from './bhag'
 import { CABLE_TEXT, HANDBILL, LETTER_TEXT, LYLE_AFTER, LYLE_AFTERNOON_CARD, LYLE_BEATS, LYLE_INTRO, LYLE_LETTER, LYLE_START, LYLE_WROTE, WU, type LyleAsk, type LyleNoon, type LyleWrote, ROWE_HEARS_AT } from './lyle'
 import { nav } from '../lib/nav'
 import { useGame } from '../lib/store'
@@ -39,7 +39,7 @@ const WHO = AS === 'bhag' ? { name: 'Bhag Singh', role: 'constable 263, Shanghai
 /** Who a subtitle names (display only; voice keys keep the script's name): Chen Liang is "Mr. Chen's brother" to
  * Lyle, who never asks his name, and "the student" to Bhag unless he wrote the name down (clarity review: the label
  * gave a name nobody had said, and beside "Mr. Chen" read as one man). */
-const shownWho = (w: string) => w !== 'Chen Liang' ? w : AS === 'lyle' ? 'Mr. Chen’s brother' : AS === 'bhag' && story.bhag.noon !== 'name' ? 'The student' : w
+const shownWho = (w: string) => w !== 'Chen Liang' ? w : AS === 'lyle' ? 'Mr. Chen’s brother' : AS === 'zhou' || story.bhag.noon !== 'name' ? 'The student' : w // nobody tells Zhou his name
 const CARD = AS === 'bhag' ? BHAG_AFTERNOON_CARD : AS === 'lyle' ? LYLE_AFTERNOON_CARD : AFTERNOON_CARD
 export const STORY_KEY = 'ws-story' // what you did, for the record page: { as, noon, act, bhag, lyle }
 
@@ -69,6 +69,8 @@ export default function WalkPage() {
   const [beatId, setBeatId] = useState<string | null>(null)
   const [line, setLine] = useState(0)
   const [near, setNear] = useState(false)
+  const [onDuty, setOnDuty] = useState(false) // Bhag pushing at the edge of his post: say why he stops
+  const [cartComing, setCartComing] = useState(false) // Bhag's morning: the rickshaw you are to search is on its way to the corner
   const [roweReady, setRoweReady] = useState(false) // Lyle's afternoon: the sergeant is free to hear you (the marker shows then, not before)
   const [locked, setLocked] = useState(false)
   const [intro, setIntro] = useState(params.get('intro') !== '0')
@@ -132,6 +134,8 @@ export default function WalkPage() {
       const facing = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 1.0
       setNear(!!target && d < TALK_DIST + 0.7 && facing)
       setRoweReady(AS === 'lyle' && story.stage === 'afternoon' && story.t > ROWE_HEARS_AT - 3)
+      setCartComing(AS === 'bhag' && story.stage === 'post' && story.t > POST_RICKSHAW_AT && !story.bhag.noon)
+      setOnDuty(AS === 'bhag' && performance.now() - story.tetherAt < 1800)
       setLocked(fp.locked)
       setStage(story.stage) // Story.tsx moves the stage on by itself at the corner and at the gate
       // Esc, anywhere in the street (Jenny: the story pauses too, not only in the crowd): the clock, the timed lines, the
@@ -176,6 +180,21 @@ export default function WalkPage() {
     const kind = beatId === 'bhag.wave' ? (line === 0 ? 'corner' : 'down') : beatId === 'bhag.search' ? (line === 0 ? 'up' : 'taken') : null
     if (!kind) story.bhag.lift = null
     else if (story.bhag.lift?.kind !== kind) story.bhag.lift = { kind, t: 0 }
+  }, [beatId, line])
+  // the line on screen, for the street (Story stages what it says: the constable at your seat, the sergeant looking away, his nod)
+  useEffect(() => { story.beat = beatId ?? ''; story.line = line }, [beatId, line])
+  // he gets down out of the rickshaw, and walks off, when the lines say so (Zhou's noon; Bhag's corner); the rickshaw Bhag waves on goes
+  useEffect(() => {
+    const down = (then: 'talk' | 'leave' | 'board') => {
+      if (chen.state === 'ride') { chen.state = 'alight'; chen.next = then }
+      else if (chen.state === 'alight') chen.next = then
+      else if (chen.state === 'talk') chen.state = then
+    }
+    const at = `${beatId}:${line}`
+    if (at === 'noon.hide:1' || at === 'noon.hand:1') down('talk') // "Stop. Get down." / "Chen Liang is told to go."
+    else if (at === 'noon.hide:3') down('board') // waved on: back into the seat
+    else if (at === 'noon.hand:2' || at === 'noon.lane:3' || at === 'bhag.search:3') down('leave') // and off along the pavement, into the crowd (ChenActor picks the side)
+    if (AS === 'bhag' && story.release === null && (at === 'bhag.wave:2' || at === 'bhag.name:3')) story.release = story.t
   }, [beatId, line])
   useEffect(() => { story.roweSays = cur?.who === 'Sergeant Rowe' || cue?.who === 'Sergeant Rowe' }, [cur, cue])
   // after the firing: "You had better go home, Mr. Lyle. I'll see you out." and he walks you out past the east pier
@@ -389,7 +408,7 @@ export default function WalkPage() {
           <TramTracks />
           <TramCar />
           <ChenActor />
-          <TalkMarker near={near} who={intro || held ? null : AS === 'lyle' ? (stage === 'stroll' && !metWu.current ? 'wu' : stage === 'afternoon' && roweReady && !story.lyle.met && !story.lyle.behind ? 'rowe' : null) : AS === 'zhou' && stage === 'morning' && (chen.state === 'pace' || chen.state === 'attend') ? 'chen' : null} />
+          <TalkMarker near={near} who={intro || held ? null : AS === 'lyle' ? (stage === 'stroll' && !metWu.current ? 'wu' : stage === 'afternoon' && roweReady && !story.lyle.met && !story.lyle.behind ? 'rowe' : null) : AS === 'zhou' ? ((stage === 'morning' && (chen.state === 'pace' || chen.state === 'attend')) || (stage === 'afternoon' && (chen.state === 'speak' || chen.state === 'go')) ? 'chen' : null) : cartComing ? 'cart' : null} />
         </Suspense>
         {/* the crowd streams in after the street (its own Suspense so the street never waits for it) */}
         {params.get('people') !== '0' && STREET_LIFE.includes(stage) && <Suspense fallback={null}><Population /></Suspense>}
@@ -479,6 +498,7 @@ export default function WalkPage() {
       )}
       {!held && locked && (stage === 'morning' || stage === 'stroll' || stage === 'post') && guide !== 'done' && <div className="walk__coach" key={guide}>{COACH[guide]}</div>}
 
+      {onDuty && !held && !near && <div className="walk__prompt">You are on duty at this corner. You cannot leave your post.</div>}
       {near && !held && <div className="walk__prompt"><kbd>E</kbd> {AS === 'lyle' ? 'Speak to Mr. Wu' : 'Speak to him'}</div>}
 
       {bhagEvening && (

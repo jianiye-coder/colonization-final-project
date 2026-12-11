@@ -31,6 +31,8 @@ const CROWD_N = 26
 export const BHAG_SPOT = 3
 const LYLE_SEARCH = { x: 21.0, z: 3.6 } // Lyle's morning: the rickshaw the constable searches, in the lane by Lyle's pavement (its hitch)
 const NPC_CART = { from: 3, to: 21.2, z: -3.1 } // Bhag's morning: Zhou's rickshaw comes up the eastbound lane to the corner
+const FRONT = { x: 25.8, z: -3.1 } // Zhou's noon: the rickshaw stopped at the corner in front of yours, being searched (its hitch)
+const INSPECTOR = { x: -16.5, z: -7.1 } // the British inspector a pace in front of the line, beside Bhag Singh's place in it
 const ROWE = { x: 21.0, z: 5.4 } // the sergeant, across the road at the kerb and a little west, where you can see him call to you
 /** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
 const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : ['constable', 'constable_b', 'constable_c', 'constable_b'][i - 4] })) // three men, not one face four times
@@ -309,6 +311,12 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const cop = makeRig(by.bhag)
     cop.root.scale.setScalar(eyeScale(cop.model, LINE_EYE)) // as tall as he is in the line, and as you are on his day
     play(cop, 'Watch', 0, 1, true)
+    const cart2 = makeRig(by.zhou) // Zhou's noon: the rickshaw in front of yours, its own puller between the shafts
+    play(cart2, 'PullIdle', 0, 1, true)
+    const lift2 = cushionLift(); cart2.root.add(lift2.root)
+    const insp = makeRig(by.rowe) // the inspector who shouts "Stop" and gives the order (Zhou's and Bhag's afternoons)
+    play(insp, 'Watch', 0, 1, true)
+    insp.root.position.set(INSPECTOR.x, 0.12, INSPECTOR.z); insp.root.rotation.y = 0.2
     const rowe = makeRig(by.rowe) // Sergeant Rowe: the constable's uniform with a European face (rowe.glb)
     play(rowe, 'Watch', 0, 1, true)
     rowe.root.position.set(ROWE.x, 0.12, ROWE.z)
@@ -342,20 +350,21 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     // each scaled so his eyes are at Bhag Singh's height (the MPFB Sikh model stood 40 cm taller, the Chinese constable 5 cm shorter)
     const line = LINE.map((l) => { const r = makeRig(by[l.model]); r.root.scale.setScalar(eyeScale(r.model, LINE_EYE)); play(r, 'Watch', 0, 1, true); r.root.position.set(l.x, 0.12, l.z); return r })
     for (const l of LINE) circles.push({ x: l.x, z: l.z, r: 0.3 })
+    circles.push({ x: INSPECTOR.x, z: INSPECTOR.z, r: 0.3 })
     if (story.as === 'bhag') line[BHAG_SPOT].root.visible = false // you stand there
-    const lineArms = line.map(arms), roweArms = arms(rowe)
+    const lineArms = line.map(arms), roweArms = arms(rowe), inspArms = arms(insp), copArms = arms(cop)
     const agentArms = agents.map(arms)
     // whoever is speaking opens his mouth (Jenny, on Mr. Chen: "让mr chen在这里张嘴说话"); every people GLB has the 'jaw' morph
     const jawsOf = (r: Rig) => { const out: { m: SkinnedMesh; i: number }[] = []; r.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out }
     // the crowd models' 'jaw' morph (the mouth open: people_lib capture_jaw), for the shout
     const agentJaws = agents.map((a) => { const out: { m: SkinnedMesh; i: number }[] = []; a.model.traverse((o) => { const m = o as SkinnedMesh; const i = m.morphTargetDictionary?.jaw; if (i !== undefined) out.push({ m, i }) }); return out })
-    return { point: pointingHand(rowe.model), lift, agentArms, agentJaws, talkers: [] as { rig: Rig; who: string; jaws: { m: SkinnedMesh; i: number }[]; v: number }[], jawsOf, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
+    return { point: pointingHand(rowe.model), lift, cart2, lift2, insp, inspArms, copArms, agentArms, agentJaws, talkers: [] as { rig: Rig; who: string; jaws: { m: SkinnedMesh; i: number }[]; v: number }[], jawsOf, lineArms, roweArms, rowe, mrChen, wu, line, cart, pelvis: pelvis as Bone | null, wheels, seat, wheelR, cop, agents, circles, bodies: [] as { x: number; z: number }[], axle: new Vector3(), heading: new Vector3(1, 0, 0), angle: 0, last: new Vector3() }
   }, [by])
 
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__crowd = sim
     const g = group.current!
-    g.add(sim.cart.root, sim.cop.root, sim.rowe.root, sim.mrChen.root, sim.wu.root, ...sim.line.map((r) => r.root))
+    g.add(sim.cart.root, sim.cart2.root, sim.insp.root, sim.cop.root, sim.rowe.root, sim.mrChen.root, sim.wu.root, ...sim.line.map((r) => r.root))
     // the rifle in your own hands (Bhag Singh): a child of the camera, so it moves with your look
     const rifle = fpRifle.current // the ref is detached by the time the cleanup runs
     scene.add(camera)
@@ -381,7 +390,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       g.clear(); crowd.circles = []; crowd.boxes = []; story.solids = []
       if (rifle) camera.remove(rifle)
       scene.remove(camera)
-      for (const r of [sim.cart, sim.cop, sim.rowe, sim.mrChen, sim.wu, ...sim.line, ...sim.agents]) {
+      for (const r of [sim.cart, sim.cart2, sim.insp, sim.cop, sim.rowe, sim.mrChen, sim.wu, ...sim.line, ...sim.agents]) {
         r.mixer.stopAllAction()
         r.model.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose() }) // bone textures
       }
@@ -389,7 +398,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   }, [sim])
 
   const wuNod = useRef(0) // seconds since Mr. Wu began to nod at the handbill
-  const fired = useRef({ chantAt: -99, roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
+  const fired = useRef({ copPlaced: false, copAtSeat: false, frontGo: -1, inspUp: 0, inspDown: 0, waveAt: -1, waveKey: '', nodAt: -1, nodKey: '', chantAt: -99, roweSay: 0, roweArm: 0, gesture: 0, shots: [] as number[], metAt: -1, escPts: null as null | { x: number; z: number }[], turned: false, escape: false, stage: '', cues: 0, places: 0, lastCue: -99, lastLen: 5.8, lastVoice: 0, clock: 0, choice: false, after: false, volley: false, crowdOn: false, copOn: false, npcAt: false, npcGo: false, pose: 0, caneSwing: 0 })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), d: new Vector3(), e: new Vector3(), p: new Vector3(), s: new Vector3(1, 1, 1), m: new Matrix4(), q: new Quaternion() }), [])
   // Lyle's morning, the two places his walk passes (Jenny: show them): the constable at the corner searching a stopped
   // rickshaw (he glances at you when the line comes), then that rickshaw's puller trotting alongside you, touting
@@ -434,11 +443,13 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       play(cart, fp.moving > 0.25 ? 'PullWalk' : 'PullIdle', 0.25, Math.max(0.5, fp.moving / (Number(cart.data.pullwalk_speed) || 1.25)))
     } else if (npc) {
       const v = Number(cart.data.pullwalk_speed) || 1.5
-      const x = Math.min(NPC_CART.to, NPC_CART.from + v * (t - POST_RICKSHAW_AT))
+      const rel = story.release // waved on (or the name taken): it pulls away east, and is gone up the road
+      const x = rel !== null ? NPC_CART.to + v * Math.max(0, t - rel - 0.6) : Math.min(NPC_CART.to, NPC_CART.from + v * (t - POST_RICKSHAW_AT))
+      if (x > 44) cart.root.visible = false
       sim.angle += (x - cart.root.position.x > 0 && cart.root.position.x > 0 ? x - cart.root.position.x : 0) / sim.wheelR
       cart.root.position.set(x, 0, NPC_CART.z)
       cart.root.rotation.y = Math.PI / 2
-      const moving = x < NPC_CART.to
+      const moving = rel !== null ? t - rel > 0.6 : x < NPC_CART.to
       play(cart, moving ? 'PullWalk' : 'PullIdle', 0.3, 1)
       if (!f.npcGo) { f.npcGo = true; chen.state = 'ride' } // once: after the noon beat he gets down
       if (!moving && !f.npcAt) { f.npcAt = true; ev.current({ kind: 'checkpoint' }) }
@@ -483,6 +494,35 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       lod(cart, cart.root.position.distanceTo(camera.position))
     }
 
+    // ---------- Zhou's noon: the rickshaw stopped at the corner in front of yours, its cushion up and down under the constable's
+    // hand ("has stopped the rickshaw in front of yours. He lifts its seat cushion"); once he turns to you, it goes on east
+    const zhouNoon = story.as === 'zhou' && (st === 'pull' || st === 'checkpoint') && !story.escape
+    const searchFront = st === 'pull' || (st === 'checkpoint' && f.frontGo < 0 && (story.beat === '' || story.beat === 'noon.approach')) // until you choose (the beat comes a frame after the stage)
+    {
+      const front = sim.cart2, l2 = sim.lift2
+      if (!zhouNoon) f.frontGo = -1
+      else if (!searchFront && f.frontGo < 0) f.frontGo = f.clock
+      const went = f.frontGo >= 0 ? Math.max(0, f.clock - f.frontGo - 0.6) : 0
+      const fx = FRONT.x + went * 1.5
+      front.root.visible = zhouNoon && fx < 44
+      if (front.root.visible) {
+        front.root.position.set(fx, 0, FRONT.z); front.root.rotation.y = Math.PI / 2
+        play(front, went > 0 ? 'PullWalk' : 'PullIdle', 0.3, 1)
+        front.mixer.update(dt)
+        const c = f.clock % 6.5
+        l2.angle = searchFront ? (c < 3 ? 0.85 * ease(c / 0.7) : Math.max(0, 0.85 * (1 - (c - 3) / 0.5))) : Math.max(0, l2.angle - dt * 2.2)
+        l2.hinge.rotation.z = -l2.angle; l2.root.visible = l2.angle > 0.01; l2.bundle.visible = false; l2.sheets.visible = false
+        front.root.updateMatrixWorld(true)
+        lod(front, front.root.position.distanceTo(camera.position))
+      }
+    }
+    // the line on screen at Zhou's noon, and how long it has been up (the constable's search of your own seat follows it)
+    const zb = zhouNoon ? story.beat : '', zl = story.line
+    if (zb + zl !== f.waveKey) { f.waveKey = zb + zl; f.waveAt = f.clock }
+    const zSince = f.clock - f.waveAt
+    const zOpen = (zb === 'noon.hide' && zl === 2) || (zb === 'noon.lane' && zl === 2 && zSince < 2.6) // "He lifts the corner of the cushion"
+    const zWave = zb === 'noon.hide' && zl === 3 ? zSince : zb === 'noon.lane' && zl === 2 ? zSince - 2.6 : -1 // "and waves you on"
+
     // ---------- Zhou's hire: you turn and watch him climb into your rickshaw behind you, and keep him in view while he talks from the seat
     if (story.as === 'zhou' && ((st === 'morning' && (chen.state === 'board' || chen.state === 'ride')) || (story.escape && chen.state === 'board'))) { // and after the shooting, while he climbs in (seated, the run turns you east)
       const tx = chen.pos.x - fp.pos.x, tz = chen.pos.z - fp.pos.z
@@ -507,23 +547,42 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
       // where you stand: beside the seat on your side of the cart; you look at the corner, then up at him
       cart.root.updateMatrixWorld(true)
       const stand = tmp.p.set(-0.95, 0, -1.2).applyMatrix4(cart.root.matrixWorld)
-      fp.pos.x += (stand.x - fp.pos.x) * Math.min(1, dt * 2.5); fp.pos.z += (stand.z - fp.pos.z) * Math.min(1, dt * 2.5)
-      const look = L.kind === 'corner' || L.kind === 'up'
+      if (story.release === null) { fp.pos.x += (stand.x - fp.pos.x) * Math.min(1, dt * 2.5); fp.pos.z += (stand.z - fp.pos.z) * Math.min(1, dt * 2.5) }
+      const look = chen.state === 'alight' || chen.state === 'leave' ? tmp.e.set(chen.pos.x, chen.pos.y + 1.35, chen.pos.z) // he gets down and walks off
+        : story.release !== null ? tmp.e.copy(cart.root.position).setY(1.2) // it goes on up the road
+        : L.kind === 'corner' || L.kind === 'up'
         ? (L.t < 1.9 ? tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(cart.root.matrixWorld) : tmp.e.set(chen.pos.x, chen.pos.y + 0.78, chen.pos.z))
         : tmp.e.set(ROWE.x, 1.5, ROWE.z) // let fall / taken: your eyes go across the road to the sergeant
       const lx = look.x - fp.pos.x, lz = look.z - fp.pos.z, ly = look.y - (fp.pos.y + fp.eye)
       const k = Math.min(1, dt * (L.t < 0.4 ? 2 : 3.2))
       fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
       fp.pitch += (Math.atan2(ly, Math.hypot(lx, lz)) - fp.pitch) * k
+    } else if (zb === 'noon.hide' || zb === 'noon.lane') { // Zhou's noon: the constable lifts the corner of your own cushion
+      // (printed paper under it; nothing, if you threw the bundle away in the lane), and lets it fall
+      lift.root.scale.x = 1
+      lift.angle = zOpen && f.copAtSeat ? Math.min(0.85, lift.angle + dt * 1.6) : Math.max(0, lift.angle - dt * 2.2)
+      lift.hinge.rotation.z = -lift.angle; lift.root.visible = lift.angle > 0.01
+      lift.bundle.visible = false; lift.sheets.visible = zb === 'noon.hide'
     } else if (lyleWalk) { // the cushion of the rickshaw searched at the corner (nothing under it), lifted on the kerb side
       lift.root.scale.x = -1
       lift.hinge.rotation.z = -lift.angle; lift.root.visible = lift.angle > 0.01; lift.bundle.visible = false; lift.sheets.visible = false
     } else if (lift.root.visible) { lift.angle = 0; lift.root.visible = false }
 
+    if (zb && zb !== 'noon.approach') {
+      cart.root.updateMatrixWorld(true)
+      const cp = sim.cop.root.position
+      const look = lift.angle > 0.05 ? tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(cart.root.matrixWorld)
+        : chen.state === 'alight' || chen.state === 'leave' || chen.state === 'board' ? tmp.e.set(chen.pos.x, chen.pos.y + 1.3, chen.pos.z)
+        : tmp.e.set(cp.x, 1.55, cp.z)
+      const lx = look.x - fp.pos.x, lz = look.z - fp.pos.z, ly = look.y - (fp.pos.y + fp.eye), k = Math.min(1, dt * 2.5)
+      fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
+      fp.pitch += (Math.max(-0.6, Math.atan2(ly, Math.hypot(lx, lz))) - fp.pitch) * k
+    }
+
     // ---------- the constable at the corner
     const lyle = story.as === 'lyle'
     const lyleGate = lyle && (st === 'afternoon' || st === 'gate' || st === 'volley' || st === 'after')
-    sim.rowe.root.visible = st === 'post' || lyleGate
+    sim.rowe.root.visible = st === 'post' || lyleGate || zhouNoon // Zhou's noon: "his British sergeant, who is watching the traffic and not you"
     if (lyleGate) { // Lyle's day: the sergeant by the east pier; once you are behind the line, beside you
       const esc = story.lyle.escort
       let want: number
@@ -590,8 +649,16 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         aimBone(sim.roweArms.lowerarm_r, tmp.h.copy(tmp.v).multiplyScalar(0.3).add(_up.set(0, 0.95, 0)).normalize(), g)
       }
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
+    } else if (zhouNoon) { // across the road from the constable, looking up the road at the traffic
+      sim.rowe.root.position.set(ROWE.x, 0.12, ROWE.z)
+      sim.rowe.root.rotation.y += Math.atan2(Math.sin(-2.4 - sim.rowe.root.rotation.y), Math.cos(-2.4 - sim.rowe.root.rotation.y)) * Math.min(1, dt * 1.5)
+      play(sim.rowe, 'Watch', 0.3, 1)
+      sim.rowe.mixer.update(dt)
+      lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     } else if (st === 'post') {
-      const want = Math.atan2(fp.pos.x - ROWE.x, fp.pos.z - ROWE.z)
+      // "Across the road the sergeant is looking the other way": while you let the cushion fall and wave them on, he faces west
+      const away = story.beat === 'bhag.wave' && story.line >= 1
+      const want = away ? -Math.PI / 2 : Math.atan2(fp.pos.x - ROWE.x, fp.pos.z - ROWE.z)
       sim.rowe.root.rotation.y += Math.atan2(Math.sin(want - sim.rowe.root.rotation.y), Math.cos(want - sim.rowe.root.rotation.y)) * Math.min(1, dt * 1.5)
       sim.rowe.mixer.update(dt)
       // "(from across the road) Two-six-three! Every ricsha that comes past...": while a line of his is up he calls to you, arm up
@@ -611,13 +678,52 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         aimBone(sim.roweArms.lowerarm_r, tmp.e.copy(dir).add(_up.set(0, 0.18 - 0.12 * u, 0)).normalize(), f.roweArm)
         sim.point.apply(dir, f.roweArm)
       }
+      // "the sergeant sees you writing, and nods": twice, slowly
+      const nodKey = story.beat === 'bhag.name' && story.line === 3 ? 'n' : ''
+      if (nodKey !== f.nodKey) { f.nodKey = nodKey; f.nodAt = nodKey ? f.clock + 0.8 : -1 }
+      const ns = f.clock - f.nodAt
+      if (f.nodAt >= 0 && ns > 0 && ns < 1.6) sim.rowe.model.getObjectByName('head')?.rotateX(0.24 * Math.abs(Math.sin((Math.PI * ns) / 0.8)))
       lod(sim.rowe, sim.rowe.root.position.distanceTo(camera.position))
     }
     const cop = sim.cop
     const copOn = (pulling && !story.escape) || (lyle && st === 'stroll') // not at his corner during Zhou's escape run
     cop.root.visible = copOn
     if (copOn !== f.copOn) { f.copOn = copOn; story.solids = copOn ? [{ x: CHECKPOINT.x, z: CHECKPOINT.z, r: 0.35 }] : [] }
-    if (copOn) {
+    if (copOn && zhouNoon) { // Zhou's noon: he searches the rickshaw in front of yours, then comes to yours
+      cart.root.updateMatrixWorld(true)
+      const M = searchFront ? sim.cart2.root.matrixWorld : cart.root.matrixWorld
+      const goal = zb === 'noon.hand' ? tmp.p.set(fp.pos.x - Math.sin(fp.yaw) * 1.1, 0, fp.pos.z - Math.cos(fp.yaw) * 1.1) // up to you, for the bundle
+        : tmp.p.set(-0.95, 0, -1.2).applyMatrix4(M).setY(0) // beside the seat on the pavement side
+      const edge = tmp.e.set(-0.27, 0.86, -1.46).applyMatrix4(M) // the cushion's outer edge
+      const cp = cop.root.position
+      if (!f.copPlaced) { cp.copy(goal); f.copPlaced = true }
+      const dx = goal.x - cp.x, dz = goal.z - cp.z, d = Math.hypot(dx, dz), stp = Math.min(d, 1.3 * dt)
+      if (d > 1e-3) { cp.x += (dx / d) * stp; cp.z += (dz / d) * stp }
+      const walking = d > 0.08
+      f.copAtSeat = !walking && !searchFront && zb !== 'noon.hand'
+      play(cop, walking ? 'Walk' : 'Watch', 0.3, 1)
+      const ang = searchFront ? sim.lift2.angle : lift.angle
+      const want = walking ? Math.atan2(dx, dz) : ang > 0.02 ? Math.atan2(edge.x - cp.x, edge.z - cp.z) : Math.atan2(fp.pos.x - cp.x, fp.pos.z - cp.z)
+      cop.root.rotation.y += Math.atan2(Math.sin(want - cop.root.rotation.y), Math.cos(want - cop.root.rotation.y)) * Math.min(1, dt * 3)
+      cop.mixer.update(dt)
+      cop.root.updateMatrixWorld(true)
+      const A = sim.copArms
+      if (!walking && ang > 0.02) { // bent to it, his near hand on the cushion's edge
+        const w = Math.min(1, ang / 0.4), ry = cop.root.rotation.y
+        aimBone(cop.model.getObjectByName('spine_03') ?? undefined, tmp.d.set(Math.sin(ry) * 0.45, 0.89, Math.cos(ry) * 0.45).normalize(), w)
+        const hand = tmp.h.copy(edge).setY(edge.y + 0.1 * ang)
+        const side = (hand.x - cp.x) * Math.cos(ry) - (hand.z - cp.z) * Math.sin(ry) >= 0 ? 'l' : 'r'
+        for (const b of [`upperarm_${side}`, `lowerarm_${side}`]) { const bone = A[b]; if (bone) aimBone(bone, tmp.v.subVectors(hand, bone.getWorldPosition(lyWalk.current.tv)).normalize(), w) }
+      } else if (zWave >= 0 && zWave < 1.8) { // waves you on: the right arm up and out to the east, the hand flapping twice
+        const w = Math.sin((Math.PI * zWave) / 1.8)
+        aimBone(A.upperarm_r, tmp.v.set(0.85, 0.35, 0).normalize(), w)
+        aimBone(A.lowerarm_r, tmp.v.set(0.7, 0.45 + 0.3 * Math.sin(zWave * 9), 0).normalize(), w)
+      }
+      story.solids = [{ x: cp.x, z: cp.z, r: 0.35 }, ...(sim.cart2.root.visible && f.frontGo < 0 ? [{ x: FRONT.x - 0.5, z: FRONT.z, r: 0.55 }, { x: FRONT.x - 1.6, z: FRONT.z, r: 0.75 }] : [])]
+      lod(cop, cp.distanceTo(camera.position))
+      if (st === 'pull' && fp.pos.x > CHECKPOINT.x - 3.5) { story.stage = 'checkpoint'; ev.current({ kind: 'checkpoint' }) }
+    } else if (copOn) {
+      f.copPlaced = false
       const lw = lyWalk.current, searching = lyle && st === 'stroll' && lw.phase === 'search'
       cart.root.updateMatrixWorld(true)
       const seat = searching ? tmp.e.set(0.27, 0.86, -1.46).applyMatrix4(cart.root.matrixWorld) : null // the cushion's outer edge (kerb side)
@@ -669,7 +775,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
     const bhag = story.as === 'bhag'
     const cues = st === 'post' ? POST_CUES : st === 'stroll' ? STROLL_CUES
       : st === 'afternoon' ? (bhag ? LINE_CUES : lyle ? LYLE_CUES : AFTERNOON_CUES) : st === 'gate' ? (bhag ? LINE_GATE_CUES : lyle ? LYLE_GATE_CUES : GATE_CUES) : []
-    const emit = (cue: Cue) => { f.lastCue = f.clock; f.lastVoice = voiceSeconds(cue.who, cue.text); f.lastLen = Math.max(5.8, f.lastVoice + 0.8); if (cue.sfx === 'chant') f.chantAt = f.clock; ev.current({ kind: 'cue', cue }) }
+    const emit = (cue: Cue) => { f.lastCue = f.clock; f.lastVoice = cue.sfx === 'chant' ? 7.4 : voiceSeconds(cue.who, cue.text); /* the chant clip runs 7.4 s: the next line waits for it */ f.lastLen = Math.max(5.8, f.lastVoice + 0.8); if (cue.sfx === 'chant') f.chantAt = f.clock; ev.current({ kind: 'cue', cue }) }
     // a timed line waits for the one before it to be said out (voiced lines run longer than reading time)
     while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at && f.clock - f.lastCue >= f.lastVoice + 0.4) {
       const cue = cues[f.cues++]
@@ -689,7 +795,7 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         // the sergeant hears you when you reach him, or calls you over if you hang back; the gate comes once you are behind the line
         if (!story.lyle.met && !story.paused && t > ROWE_HEARS_AT && (Math.hypot(fp.pos.x - ROWE_GATE.x, fp.pos.z - ROWE_GATE.z) < ROWE_ASK_DIST || t > ROWE_COMES_AT)) { story.lyle.met = true; f.metAt = t; ev.current({ kind: 'rowe' }) }
         if (story.lyle.behind && t > 34) { story.stage = 'gate'; murmur(1, 4) }
-      } else if (t > 34 || (!bhag && t > 27 && Math.hypot(fp.pos.x - GATE.x, fp.pos.z - GATE.z) < 6.5)) { story.stage = 'gate'; murmur(1, 4) }
+      } else if ((t > 34 && (!bhag || (f.cues >= cues.length && f.clock - f.lastCue > 3))) || (!bhag && t > 27 && Math.hypot(fp.pos.x - GATE.x, fp.pos.z - GATE.z) < 6.5)) { story.stage = 'gate'; murmur(1, 4) } // Bhag: once the line's last cue (after the chant) has been read
     }
     if (st === 'gate' && !f.choice && t > GATE_CHOICE_AT) {
       f.choice = true
@@ -911,10 +1017,39 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
 
     // ---------- crowd motion
     // ---------- talking: the jaw moves while a line of his is on screen (as Chen Liang's does in ChenActor)
-    if (!sim.talkers.length) for (const [rig, who] of [[sim.mrChen, 'Mr. Chen'], [sim.wu, 'Mr. Wu'], [sim.rowe, 'Sergeant Rowe']] as const) sim.talkers.push({ rig, who, jaws: sim.jawsOf(rig), v: 0 })
+    // ---------- the inspector, a pace in front of the line (Zhou's and Bhag's afternoons): "Stop!", his hand up, palm out; at the
+    // order to fire it comes down hard. His mouth moves while he shouts (the lines about him are narrated, so not by speaker.who)
+    const inspOn = !lyle && afternoon
+    sim.insp.root.visible = inspOn
+    const inspShouts = inspOn && st === 'gate' && (bhag ? (t > 0.8 && t < 6) || story.beat === 'order' : story.beat === 'gate')
+    if (inspOn) {
+      const I = sim.insp
+      I.mixer.update(dt)
+      const up = st === 'gate' && (bhag ? t > 0.8 : story.beat === 'gate') && story.beat !== 'order' ? 1 : 0
+      const down = st === 'gate' && story.beat === 'order' ? 1 : 0
+      f.inspUp += (up - f.inspUp) * Math.min(1, dt * 5)
+      f.inspDown += (down - f.inspDown) * Math.min(1, dt * 9)
+      I.root.updateMatrixWorld(true)
+      const ry = I.root.rotation.y, fwd = tmp.d.set(Math.sin(ry), 0, Math.cos(ry))
+      if (f.inspUp > 0.01) {
+        aimBone(sim.inspArms.upperarm_r, tmp.h.copy(fwd).multiplyScalar(0.92).add(_up.set(0, 0.22, 0)).normalize(), ease(f.inspUp))
+        aimBone(sim.inspArms.lowerarm_r, tmp.h.copy(fwd).multiplyScalar(0.3).add(_up.set(0, 0.95, 0)).normalize(), ease(f.inspUp))
+      }
+      if (f.inspDown > 0.01) {
+        aimBone(sim.inspArms.upperarm_r, tmp.h.copy(fwd).multiplyScalar(0.9).add(_up.set(0, -0.3, 0)).normalize(), f.inspDown)
+        aimBone(sim.inspArms.lowerarm_r, tmp.h.copy(fwd).add(_up.set(0, -0.12, 0)).normalize(), f.inspDown)
+      }
+      lod(I, I.root.position.distanceTo(camera.position))
+      if (bhag && st === 'gate' && t > 0.8 && t < 3.4 && !story.paused) { // "The inspector beside you shouts": your eyes go to him
+        const ip = I.root.position, lx = ip.x - fp.pos.x, lz = ip.z - fp.pos.z, k = Math.min(1, dt * 2.5)
+        fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
+        fp.pitch += (0.02 - fp.pitch) * k
+      }
+    }
+    if (!sim.talkers.length) for (const [rig, who] of [[sim.mrChen, 'Mr. Chen'], [sim.wu, 'Mr. Wu'], [sim.rowe, 'Sergeant Rowe'], [sim.cop, 'The constable'], [sim.insp, 'The inspector']] as const) sim.talkers.push({ rig, who, jaws: sim.jawsOf(rig), v: 0 })
     for (const tk of sim.talkers) {
       const now = performance.now() / 1000
-      const want = speaker.who === tk.who && tk.rig.root.visible ? Math.max(0, Math.sin(now * 13) * 0.5 + Math.sin(now * 7.3) * 0.3 + 0.1) * 0.5 : 0
+      const want = (tk.who === 'The inspector' ? inspShouts : speaker.who === tk.who) && tk.rig.root.visible ? Math.max(0, Math.sin(now * 13) * 0.5 + Math.sin(now * 7.3) * 0.3 + 0.1) * 0.5 : 0
       tk.v += (want - tk.v) * Math.min(1, dt * 18)
       for (const j of tk.jaws) if (j.m.morphTargetInfluences) j.m.morphTargetInfluences[j.i] = tk.v
     }

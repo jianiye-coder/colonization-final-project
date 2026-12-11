@@ -28,6 +28,17 @@ function sitClip(sitter: { scene: Object3D; animations: AnimationClip[] }, own: 
 }
 
 const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
+/** Turn a bone in world space so it points along `dir` (MPFB bones run along their local +Y). */
+const _aq = new Quaternion(), _aw = new Quaternion(), _ap = new Quaternion(), _ad = new Vector3()
+function aimWorld(b: Bone, dir: Vector3) {
+  b.getWorldQuaternion(_aw)
+  _ad.set(0, 1, 0).applyQuaternion(_aw).normalize()
+  _aq.setFromUnitVectors(_ad, dir)
+  _aw.premultiply(_aq)
+  b.parent!.getWorldQuaternion(_ap).invert()
+  b.quaternion.copy(_ap.multiply(_aw))
+  b.updateMatrixWorld(true)
+}
 const EYE_LIMIT = (25 * Math.PI) / 180
 const HEAD_LIMIT = (55 * Math.PI) / 180
 
@@ -50,6 +61,7 @@ export default function ChenActor() {
     const morphs: Mesh[] = []
     const eyes: { bone: Bone; rest: Quaternion; fwd: Vector3 }[] = []
     const arm: Record<string, Bone> = {}
+    const limbs: Record<string, Bone> = {} // both arms and legs (hands on the thighs in the rickshaw seat)
     let head: Bone | null = null
     scene.traverse((o) => {
       const m = o as Mesh
@@ -66,6 +78,7 @@ export default function ChenActor() {
       if (b.isBone && (b.name === 'eye_L' || b.name === 'eye_R')) eyes.push({ bone: b, rest: b.quaternion.clone(), fwd: new Vector3(0, 1, 0).applyQuaternion(b.quaternion).normalize() })
       if (b.isBone && b.name === 'head') head = b
       if (b.isBone && ['upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'spine_02', 'spine_03'].includes(b.name)) arm[b.name] = b
+      if (b.isBone && /^(upperarm|lowerarm|hand|thigh|calf)_[lr]$/.test(b.name)) limbs[b.name] = b
     })
     // a stack of printed sheets in his right hand, shown while he hands them out (Lyle's morning): printed, the top one fanned
     // a little off the rest (plain white, the stack read as a blank white box in his hand: Jenny)
@@ -90,7 +103,7 @@ export default function ChenActor() {
       a.setLoop(LoopRepeat, Infinity)
       actions[clip.name] = a
     }
-    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, sheets, rag, pelvis: scene.getObjectByName('pelvis') ?? null }
+    return { scene, morphs, eyes, head: head as Bone | null, mixer, actions, arm, limbs, sheets, rag, pelvis: scene.getObjectByName('pelvis') ?? null }
   }, [gltf, sitter])
 
   const current = useRef<string>('')
@@ -108,6 +121,8 @@ export default function ChenActor() {
   const target = useRef(PACE.a)
   const tmp = useMemo(() => ({ v: new Vector3(), p: new Vector3(), d: new Vector3(), e: new Vector3(), q: new Quaternion(), q2: new Quaternion(), qw: new Quaternion(), fwd: new Vector3(), id: new Quaternion() }), [])
   const board = useRef({ side: 0 as number, t: -1, from: new Vector3() }) // climbing into your rickshaw
+  const alight = useRef({ side: 0 as number, t: -1 }) // and getting down out of it
+  const leaving = useRef(false)
   const look = useRef({ head: 0, eyes: 0 }) // eased weights, so attention never snaps on or off (review B3)
 
   useFrame(({ clock }, rawDt) => {
@@ -121,6 +136,8 @@ export default function ChenActor() {
     else if (chen.state === 'attend' && dist > RELEASE_DIST) chen.state = 'pace'
     let wantYaw = chen.yaw
     if (chen.state !== 'board') { board.current.side = 0; board.current.t = -1 }
+    if (chen.state !== 'alight') alight.current.t = -1
+    if (chen.state !== 'leave') leaving.current = false
     rig.scene.visible = chen.state !== 'gone'
     if (chen.state === 'gone') { chen.pos.set(999, 0, 999); return }
     if (chen.state === 'ride') { // in your rickshaw's seat
@@ -159,6 +176,32 @@ export default function ChenActor() {
           if (u >= 1) chen.state = 'ride'
         }
       }
+    } else if (chen.state === 'alight') { // "Stop. Get down.": the climb in, backwards: up out of the seat onto the footboard
+      // (0.8 s), then down to the road beside the wheel on your side (0.45 s); then he stands there, or walks off (chen.next)
+      const sy = story.cart.seatYaw, S = story.cart.seat
+      const fx = Math.sin(sy), fz = Math.cos(sy), rx = Math.cos(sy), rz = -Math.sin(sy)
+      const A = alight.current
+      if (A.t < 0) { A.t = 0; A.side = (fp.pos.x - S.x) * rx + (fp.pos.z - S.z) * rz >= 0 ? 1 : -1 }
+      A.t += dt
+      const foot = tmp.e.set(S.x + fx * 0.65, 0.45, S.z + fz * 0.65)
+      const side = tmp.p.set(S.x + fx * 0.8 + rx * 0.58 * A.side, 0, S.z + fz * 0.8 + rz * 0.58 * A.side); side.y = groundY(side.z)
+      if (A.t < 0.8) {
+        chen.pos.lerpVectors(S, foot, ease(A.t / 0.8)); wantYaw = sy; play('Idle', 0.4)
+      } else if (A.t < 1.25) {
+        const u = ease((A.t - 0.8) / 0.45)
+        chen.pos.lerpVectors(foot, side, u); chen.pos.y = foot.y + (side.y - foot.y) * Math.sin((u * Math.PI) / 2)
+        wantYaw = Math.atan2(side.x - foot.x, side.z - foot.z); play('Idle', 0.25)
+      } else { chen.state = chen.next; chen.next = 'talk'; A.t = -1 }
+    } else if (chen.state === 'leave') { // walks off without looking back, and is gone once he is well away
+      if (!leaving.current) { // along the pavement on the side of the rickshaw he got down on (not through it), west into the crowd
+        leaving.current = true
+        chen.leaveTo.set(chen.pos.x - 7, 0, (chen.pos.z >= story.cart.seat.z ? 1 : -1) * 6.4)
+      }
+      const to = tmp.d.set(chen.leaveTo.x - chen.pos.x, 0, chen.leaveTo.z - chen.pos.z)
+      if (to.length() > 0.2 && dist < 16) {
+        wantYaw = Math.atan2(to.x, to.z); play('Walk', 0.25)
+        chen.pos.addScaledVector(to.normalize(), Math.min(to.length(), WALK_SPEED * dt)); chen.pos.y = groundY(chen.pos.z)
+      } else chen.state = 'gone'
     } else if (chen.state === 'hand') { // Lyle's morning: handing out his leaflets across the road
       chen.pos.set(LEAFLETER.x, 0.12, LEAFLETER.z); wantYaw = LEAFLETER.yaw
       play('Talk')
@@ -212,6 +255,26 @@ export default function ChenActor() {
       if (import.meta.env.DEV && Math.abs(err) > 0.15) console.warn('[chen] seat correction', err.toFixed(2))
       root.current.position.y += err
       root.current.updateMatrixWorld(true)
+      // hands on the thighs: the borrowed Sit clip put one palm into his thigh and left the other in the air (Jenny):
+      // a two-bone reach for each arm, the wrist to the top of its thigh halfway to the knee, the hand laid along it
+      for (const sd of ['l', 'r'] as const) {
+        const up = rig.limbs[`upperarm_${sd}`], lo = rig.limbs[`lowerarm_${sd}`], hand = rig.limbs[`hand_${sd}`], th = rig.limbs[`thigh_${sd}`], kn = rig.limbs[`calf_${sd}`]
+        if (!up || !lo || !hand || !th || !kn) continue
+        const S = up.getWorldPosition(new Vector3()), E0 = lo.getWorldPosition(new Vector3()), H0 = hand.getWorldPosition(new Vector3())
+        const hip = th.getWorldPosition(new Vector3()), knee = kn.getWorldPosition(new Vector3())
+        const lu = S.distanceTo(E0), lf = E0.distanceTo(H0)
+        const T = hip.clone().lerp(knee, 0.5).add(new Vector3(0, 0.1, 0)) // on top of the thigh (about 8 cm of thigh, 2 cm of palm)
+        const st = T.clone().sub(S), dd = Math.min(st.length(), lu + lf - 1e-3), u = st.clone().normalize()
+        const a2 = (lu * lu - lf * lf + dd * dd) / (2 * dd), hh = Math.sqrt(Math.max(0, lu * lu - a2 * a2))
+        const side = new Vector3(Math.cos(chen.yaw), 0, -Math.sin(chen.yaw)).multiplyScalar(sd === 'l' ? 1 : -1) // his own left is +x at yaw 0
+        const back = new Vector3(-Math.sin(chen.yaw), 0, -Math.cos(chen.yaw))
+        const pole0 = back.clone().multiplyScalar(0.8).add(side.multiplyScalar(0.6)).add(new Vector3(0, -0.3, 0))
+        const pole = pole0.addScaledVector(u, -pole0.dot(u)).normalize() // the elbow back and a little out
+        const E = S.clone().addScaledVector(u, a2).addScaledVector(pole, hh)
+        aimWorld(up, E.clone().sub(S).normalize())
+        aimWorld(lo, T.clone().sub(E).normalize())
+        aimWorld(hand, knee.clone().sub(hip).normalize().add(new Vector3(0, -0.25, 0)).normalize()) // fingers along the thigh, over its top
+      }
     }
     rig.sheets.visible = chen.state === 'hand'
     if (chen.state === 'hand') { // every few seconds the arm comes up and forward, holding a sheet out

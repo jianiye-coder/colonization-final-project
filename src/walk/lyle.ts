@@ -172,7 +172,7 @@ export const LYLE_CUES: Cue[] = [
   { at: 8.5, who: 'Mr. Chen', text: '(beside you) That is my brother. He says: Gu Zhenghong was a worker, they shot him at the mill, and when we said his name they arrested us for it.' },
   { at: 16, who: 'Chen Liang', text: '(in Chinese, louder. The crowd answers him.)', talk: true },
   { at: 19.5, who: 'Mr. Chen', text: 'They have taken his classmates into the station, and they have come to ask for them back. (quieter) Sir, you could ask. They would listen to you.' },
-  { at: 26, who: '', text: 'The crowd takes up a shout in Chinese. You cannot understand it.', sfx: 'chant' }, // 打倒帝国主义, 收回租界: heard, not translated
+  { at: 26, who: '', text: 'The crowd takes up the shout: “打倒帝國主義！收回租界！” (Down with imperialism! Take back the Settlement!) You do not understand a word of it.', sfx: 'chant' }, // the shout itself on screen, as on Zhou's day (Jenny); not read by the narrator (voice_lines skips it)
 ]
 export const LYLE_GATE_CUES: Cue[] = [
   { at: 1, who: '', text: 'Between the constables’ shoulders you can see the street: the student at the front of the crowd, and somewhere behind him, Mr. Chen.' },

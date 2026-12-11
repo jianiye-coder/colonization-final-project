@@ -43,6 +43,12 @@ export const story = {
   shake: 0, // camera flinch, decays in FirstPerson
   /** Zhou's 'carry': Chen Liang in the seat, and you pulling him away east at a run (WalkPage starts it, Story and FirstPerson follow it). */
   escape: false,
+  /** Bhag's morning: when you last pushed against the edge of your post (FirstPerson's tether); WalkPage says why you can't go on */
+  tetherAt: 0,
+  /** the beat and line on screen (WalkPage sets them), for what the street shows while a line is read */
+  beat: '', line: 0,
+  /** Bhag's morning: story.t when you waved the rickshaw on (it pulls away east); null while it stands at your corner */
+  release: null as number | null,
   paused: false, // Esc in the afternoon: the clock waits for you (WalkPage sets it)
   /** Lyle's day: Mr. Wu is saying "(he nods at a printed sheet pasted on his shutter)" (WalkPage sets it; Story.tsx turns him to it). */
   wuNod: false,
@@ -65,7 +71,7 @@ export const resetStory = () => {
   story.stage = 'morning'; story.t = 0; story.noon = null; story.act = null; story.solids = []; story.shake = 0; story.paused = false
   story.bhag.noon = null; story.bhag.fire = null; story.bhag.sign = null; story.bhag.lift = null; story.roweSays = false // story.as stays: it comes from the URL
   story.lyle.noon = null; story.lyle.ask = null; story.lyle.wrote = null; story.lyle.met = false; story.lyle.behind = false; story.lyle.escort = null
-  story.cart.on = false; story.escape = false
+  story.cart.on = false; story.escape = false; story.release = null
 }
 
 /** Noon at Chekiang Road (design v2: "hide the bundle, hand it over, or throw it in a lane"). */
@@ -84,19 +90,19 @@ export const NOON: Record<string, Beat> = {
   },
   hide: {
     lines: [
-      { who: '', text: 'You push the bundle down behind Chen Liang’s back and pull up to the constable.', tag: 'fiction' },
+      { who: '', text: 'You push the bundle down behind the student’s back and pull up to the constable.', tag: 'fiction' },
       { who: 'The constable', text: '(in Shanghainese, a few words learned for the job) Stop. Get down.', tag: 'fiction' },
-      { who: '', text: 'He lifts the corner of the cushion. Printed paper. He looks at it, then at Chen Liang, then across the road at his British sergeant, who is watching the traffic and not you.', tag: 'fiction' },
+      { who: '', text: 'He lifts the corner of the cushion. Printed paper. He looks at it, then at the student, then across the road at his British sergeant, who is watching the traffic and not you.', tag: 'fiction' },
       { who: '', text: 'He lets the cushion fall and waves you on.', tag: 'fiction' },
-      { who: '', text: 'You do not look back until the corner is behind you. Chen Liang pays the whole fare, and twenty coppers more.', tag: 'fiction' },
+      { who: '', text: 'You do not look back until the corner is behind you. The student pays the whole fare, and twenty coppers more.', tag: 'fiction' },
     ],
     end: true,
   },
   hand: {
     lines: [
       { who: '', text: 'You stop in front of the constable and hold the bundle out before he asks.', tag: 'fiction' },
-      { who: '', text: 'He opens one corner and does not read it. He writes your licence number in his notebook: 4127. Chen Liang is told to go.', tag: 'fiction' },
-      { who: '', text: 'Chen Liang puts the fare on the seat and walks off into the crowd without a word.', tag: 'fiction' },
+      { who: '', text: 'He opens one corner and does not read it. He writes your licence number in his notebook: 4127. The student is told to go.', tag: 'fiction' },
+      { who: '', text: 'The student puts the fare on the seat and walks off into the crowd without a word.', tag: 'fiction' },
       { who: '', text: 'Your number is in a police notebook now. A fine, perhaps, or nothing. You will find out at the end of the month.', tag: 'fiction' },
     ],
     end: true,
@@ -106,7 +112,7 @@ export const NOON: Record<string, Beat> = {
       { who: '', text: 'Before the corner you turn into the mouth of a lane and stop.', tag: 'fiction' },
       { who: 'Chen Liang', text: 'What are you doing? We sat up two nights printing those.', tag: 'fiction', talk: true },
       { who: '', text: 'You throw the bundle behind a stack of baskets. At the corner the constable lifts your cushion, finds nothing, and waves you on.', tag: 'fiction' },
-      { who: '', text: 'Chen Liang pays and gets down without a word. Behind you in the lane, a boy is already picking up the sheets and reading them.', tag: 'fiction' },
+      { who: '', text: 'The student pays and gets down without a word. Behind you in the lane, a boy is already picking up the sheets and reading them.', tag: 'fiction' },
     ],
     end: true,
   },
@@ -129,10 +135,10 @@ export const AFTERNOON_CUES: Cue[] = [
   { at: 7, who: 'Chen Liang', text: 'Gu Zhenghong was a worker. They shot him at the mill, and when we spoke his name in the street, they arrested us for it!', talk: true },
   { at: 14, who: 'Chen Liang', text: 'They have our classmates in that station, and we have come to ask for them back.', talk: true },
   { at: 21, who: '', text: 'The crowd takes up the shout: “打倒帝國主義！收回租界！” (Down with imperialism! Take back the Settlement!)', sfx: 'chant' },
-  { at: 27, who: '', text: 'Chen Liang steps down and pushes toward the gate. The crowd moves with him, and you with it.' },
+  { at: 27, who: '', text: 'The student from this morning pushes toward the gate, and the crowd moves with him.' },
 ]
 export const GATE_CUES: Cue[] = [
-  { at: 1, who: '', text: 'Across the gate stands a line of about two dozen constables, Sikh and Chinese, with rifles, and British officers among them.' },
+  { at: 1, who: '', text: 'Across the gate stands a line of constables, Sikh and Chinese, with rifles. A British inspector stands in front of them.' },
 ]
 export const GATE_CHOICE_AT = 10.5 // seconds into the gate stage (after the narrated opening line has been said)
 export const GATE_CHOICE: Beat = {
@@ -149,7 +155,7 @@ export const AFTER: Record<string, Beat> = {
     lines: [
       { who: '', text: 'Then it is quiet. The crowd has run. On the road in front of the gate: hats, a shoe, the students’ leaflets, and people lying where they fell. They do not get up.', tag: 'fiction' },
       { who: '', text: 'Four people were killed here on the spot, and many more were wounded.', tag: 'fact' },
-      { who: '', text: 'Chen Liang is sitting against the gate pier, holding his shoulder.', tag: 'fiction' },
+      { who: '', text: 'The student from this morning is sitting against the gate pier, holding his shoulder.', tag: 'fiction' },
     ],
     choices: [
       { key: '1', label: 'Run to him and lift him into your rickshaw', next: 'carry' },
@@ -160,7 +166,7 @@ export const AFTER: Record<string, Beat> = {
     lines: [
       { who: '', text: 'He gets up, holding his shoulder, and climbs into the seat where his bundle was this morning. You pull.', tag: 'fiction' },
       { who: '', text: 'Someone shouts at you in English. You do not stop.', tag: 'fiction' },
-      { who: '', text: 'At the Shantung Road Hospital a nurse takes him from you. No one asks your name.', tag: 'fiction' },
+      { who: '', text: 'At the Shantung Road Hospital a nurse takes him from you.', tag: 'fiction' },
     ],
     end: true,
   },
