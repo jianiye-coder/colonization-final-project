@@ -11,7 +11,7 @@ import { chen, crowd, fp, groundY, parked as kerb } from './scene'
 import { AFTERNOON_CUES, CHECKPOINT, LANE, GATE, GATE_CHOICE_AT, GATE_CUES, GATEPOST, SPEAK, story, type Cue } from './day'
 import { LINE_CUES, LINE_GATE_CUES, POST_CUES, POST_RICKSHAW_AT } from './bhag'
 import { LINE_EYE, eyeScale } from './eyeHeight'
-import { BEHIND_LINE, ESCORT, LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
+import { BEHIND_LINE, ESCORT, LEAFLETER, LYLE_CUES, LYLE_GATE_CUES, LYLE_ORDER, MR_CHEN_DOOR, ROWE_ASK_DIST, ROWE_BEHIND, ROWE_COMES_AT, ROWE_GATE, ROWE_HEARS_AT, STROLL_CUES, STROLL_PLACES, WU } from './lyle'
 import { murmur, volley } from './sound'
 import { MR_CHEN_OFFICE, OFFICE, OFFICE_SEAT } from './Office'
 import { WU_HANDBILL } from './WuHandbill'
@@ -33,7 +33,8 @@ const LYLE_COP = { x: 22.2, z: 4.55 } // where he stands at the kerb (beside the
 const LYLE_SEARCH = { x: 21.0, z: 3.6 } // Lyle's morning: the rickshaw the constable searches, in the lane by Lyle's pavement (its hitch)
 const NPC_CART = { from: 3, to: 21.2, z: -3.1 } // Bhag's morning: Zhou's rickshaw comes up the eastbound lane to the corner
 const FRONT = { x: 25.8, z: -3.1 } // Zhou's noon: the rickshaw stopped at the corner in front of yours, being searched (its hitch)
-const INSPECTOR = { x: -16.5, z: -7.1 } // the British inspector a pace in front of the line, beside Bhag Singh's place in it
+const INSPECTOR = { x: -18.0, z: -7.15 } // the British inspector a pace in front of the line, beside Bhag Singh's place in it: on his
+// west side, clear of his view of the student speaking (at -16.5 he stood right between them: Jenny)
 const ROWE = { x: 21.0, z: 5.4 } // the sergeant, across the road at the kerb and a little west, where you can see him call to you
 /** The line at the gate in the afternoon (the 1925 photograph: Sikh constables west of the pier, Chinese east). */
 const LINE = [-19.0, -18.4, -17.8, -17.2, -16.4, -15.8, -15.2, -14.6].map((x, i) => ({ x, z: -8.15 + 0.35 * Math.cos(((x + 16.8) / 2.6) * 1.2), model: i === BHAG_SPOT ? 'bhag' : i < 4 ? 'sikh' : ['constable', 'constable_b', 'constable_c', 'constable_b'][i - 4] })) // three men, not one face four times
@@ -460,7 +461,8 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
   const tmp = useMemo(() => ({ v: new Vector3(), h: new Vector3(), d: new Vector3(), e: new Vector3(), p: new Vector3(), s: new Vector3(1, 1, 1), m: new Matrix4(), q: new Quaternion() }), [])
   // Lyle's morning, the two places his walk passes (Jenny: show them): the constable at the corner searching a stopped
   // rickshaw (he glances at you when the line comes), then that rickshaw's puller trotting alongside you, touting
-  const lyWalk = useRef({ phase: 'search' as 'search' | 'tout' | 'drop', lineAt: -99, glanceAt: -99, speakAt: -99, shakeAt: -99, studentAt: -99, alongside: false, copArms: null as null | Record<string, Object3D | undefined>, tv: new Vector3() })
+  const lyWalk = useRef({ done: [] as boolean[], phase: 'search' as 'search' | 'tout' | 'drop', lineAt: -99, glanceAt: -99, speakAt: -99, shakeAt: -99, studentAt: -99, alongside: false, copArms: null as null | Record<string, Object3D | undefined>, tv: new Vector3() })
+  const mcStep = useRef({ on: false }) // Mr. Chen is stepping to his place (hysteresis: he does not shuffle at every step of yours)
   const mcBend = useRef({ w: 0, arms: null as null | Record<string, Object3D | undefined> }) // Mr. Chen stooping over his brother (Lyle's afternoon)
 
   useFrame((_, rawDt) => {
@@ -600,6 +602,14 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         l2.hinge.rotation.z = -l2.angle; l2.root.visible = l2.angle > 0.01; l2.bundle.visible = false; l2.sheets.visible = false; l2.towel.visible = true
         sim.woman.root.position.copy(sim.seat).applyMatrix4(front.root.matrixWorld); sim.woman.root.rotation.y = Math.PI / 2
         sim.woman.mixer.update(dt)
+        // her hips on the cushion, whatever the borrowed Sit clip does (she floated above it: Jenny): as Chen Liang's in 'ride',
+        // the pelvis 0.26 m over the seat point (the cushion top + 9 cm)
+        const wp = sim.woman.model.getObjectByName('pelvis')
+        if (wp) {
+          const seatY = sim.woman.root.position.y
+          sim.woman.root.updateMatrixWorld(true)
+          sim.woman.root.position.y += seatY + 0.26 - wp.getWorldPosition(tmp.p).y
+        }
         lod(front, front.root.position.distanceTo(camera.position)); lod(sim.woman, sim.woman.root.position.distanceTo(camera.position))
         if (w >= 0 && w < 3.8 && !story.paused) { // you step to her seat, look at the cushion as it comes up, then at her puller as you wave him on
           if (w < 2.6) { const stand = tmp.p.set(-0.95, 0, -1.2).applyMatrix4(front.root.matrixWorld); fp.pos.x += (stand.x - fp.pos.x) * Math.min(1, dt * 2.5); fp.pos.z += (stand.z - fp.pos.z) * Math.min(1, dt * 2.5) }
@@ -722,10 +732,13 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         // going in, you end where he put you; going out, you stop a pace behind him at the end of the path
         const mine = esc.out ? total - 1.1 : total
         if (!esc.done) esc.s = Math.min(mine, esc.s + 1.15 * dt)
-        const me = at(esc.s), ahead = at(Math.min(total, esc.s + 1.1))
+        // going in, the last stretch: he steps aside to his place beside you, and you turn round to the street before you get
+        // there (you walked on into his back, and only turned once you had stopped: Jenny)
+        const last = !esc.out && total - esc.s < 1.6
+        const me = at(esc.s), ahead = last ? tmp.h.set(ROWE_BEHIND.x, 0, ROWE_BEHIND.z) : at(Math.min(total, esc.s + 1.1))
         const hx = me.x - fp.pos.x, hz = me.z - fp.pos.z
         fp.pos.x = me.x; fp.pos.z = me.z; fp.moving = Math.hypot(hx, hz) / Math.max(dt, 1e-3)
-        let yw = Math.hypot(hx, hz) > 1e-4 ? Math.atan2(-hx, -hz) : fp.yaw, pt = fp.pitch
+        let yw = last ? Math.PI : Math.hypot(hx, hz) > 1e-4 ? Math.atan2(-hx, -hz) : fp.yaw, pt = fp.pitch
         if (esc.out && me.x > GATE.x + 0.6) { // out in front of the line: your eyes go to the two of them by the pier
           const lx = GATEPOST.x + 0.3 - me.x, lz = GATEPOST.z + 0.2 - me.z
           yw = Math.atan2(-lx, -lz); pt = Math.atan2(0.75 - fp.eye, Math.hypot(lx, lz))
@@ -901,18 +914,11 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         }
       }
       lod(cop, cop.root.position.distanceTo(camera.position))
-      // your eyes go to him as he looks at you, and then to the puller as he calls out to you (the view turns of itself)
+      // (the view is yours: nothing turns it here, since you walk up to these yourself; only a small shake of the head)
       if (lyle && st === 'stroll' && !story.paused) {
-        const g = f.clock - lw.glanceAt, su = f.clock - lw.studentAt
-        const look = g >= 0 && g < 2.2 ? tmp.e.set(cp.x, 1.65, cp.z) : su >= 0 && su < 2.2 ? tmp.e.set(chen.pos.x, chen.pos.y + 1.3, chen.pos.z) : null
-        if (look) {
-          const lx = look.x - fp.pos.x, lz = look.z - fp.pos.z, ly = look.y - (fp.pos.y + fp.eye), k = Math.min(1, dt * 2.5)
-          fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * k
-          fp.pitch += (Math.atan2(ly, Math.hypot(lx, lz)) - fp.pitch) * k
-        }
         const sh = f.clock - lw.shakeAt, shake = (u: number) => (u > 0 && u < 0.8 ? 0.045 * Math.sin(u * 15) * (1 - u / 0.8) : 0)
         fp.yaw += shake(sh) - shake(sh - dt) // a small shake of the head
-        chen.offering = f.places > 3 // the student offers his sheets once his line has come
+        chen.offering = lw.studentAt > 0 // the student offers his sheets once his line has come
       }
       // crossing the line, on either side of the road
       // close up (3.5 m short of him, on either side of the road): at 8 m, "He is searching them" came with the constable far down the road
@@ -939,20 +945,43 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         f.heckler = best; f.heckleAt = f.clock
       }
       ev.current({ kind: 'cue', cue }) }
+    // Lyle's morning: once you have walked away from the door, Mr. Chen does not call after you (the rest of his lines are dropped)
+    if (st === 'stroll' && Math.hypot(fp.pos.x - MR_CHEN_DOOR.x, fp.pos.z - MR_CHEN_DOOR.z) > 8) f.cues = cues.length
     // a timed line waits for the one before it to be said out (voiced lines run longer than reading time)
     while (!story.paused && f.cues < cues.length && t >= cues[f.cues].at && f.clock - f.lastCue >= f.lastVoice + 0.4) {
       const cue = cues[f.cues++]
       if (!(lyle && cue.who === 'Mr. Chen' && story.lyle.met)) emit(cue) // once the sergeant has stopped him, he is not beside you to translate
     }
-    // Lyle's morning walk: lines as you pass places, once the door is behind you and never on top of another line
-    const placeReady = f.places === 1 ? lyWalk.current.alongside : f.places < STROLL_PLACES.length && fp.pos.x < STROLL_PLACES[f.places].x
-    if (st === 'stroll' && !story.paused && f.cues >= cues.length && f.places < STROLL_PLACES.length && placeReady && f.clock - f.lastCue > f.lastLen) {
-      const lw = lyWalk.current, pc = STROLL_PLACES[f.places]
-      if (f.places === 0) { lw.lineAt = f.clock; lw.glanceAt = f.clock + (pc.text.indexOf('He glances') / pc.text.length) * voiceSeconds(pc.who, pc.text) } // on "He glances at your hat"
-      if (f.places === 1) lw.speakAt = f.clock // the puller alongside: "Ricsha, master? Ricsha?"
-      if (f.places === 2) { lw.phase = 'drop'; lw.shakeAt = f.clock + 0.3 } // "You shake your head without looking, and he drops back"
-      if (f.places === 3) lw.studentAt = f.clock // "Across the road a student is handing printed sheets…"
-      emit(STROLL_PLACES[f.places++])
+    // Lyle's morning walk: each place when you come near it (not on a clock, Jenny), once, never on top of another line
+    // (Mr. Chen stays at the door: once you are well away from him, a place you walk up to may cut his line short)
+    const leftChen = speaker.who === 'Mr. Chen' && Math.hypot(fp.pos.x - MR_CHEN_DOOR.x, fp.pos.z - MR_CHEN_DOOR.z) > 6
+    if (st === 'stroll' && !story.paused && (f.clock - f.lastCue > f.lastLen || leftChen)) {
+      const lw = lyWalk.current
+      const near = (id: (typeof STROLL_PLACES)[number]['id']) =>
+        id === 'corner' ? Math.hypot(fp.pos.x - LYLE_COP.x, fp.pos.z - LYLE_COP.z) < 4.5 // walking up to the constable at the corner
+          : id === 'tout' ? lw.alongside // the puller has caught you up
+            : id === 'shake' ? lw.speakAt > 0 // straight after he has spoken
+              : id === 'student' ? Math.abs(fp.pos.x - LEAFLETER.x) < 5 // level with the student across the road
+                : fp.pos.x < -12 // in sight of the station
+      const i = STROLL_PLACES.findIndex((pc, k) => !lw.done[k] && near(pc.id))
+      if (i >= 0) {
+        const pc = STROLL_PLACES[i]
+        lw.done[i] = true
+        if (pc.id === 'corner') { lw.lineAt = f.clock; lw.glanceAt = f.clock + (pc.text.indexOf('He glances') / pc.text.length) * voiceSeconds(pc.who, pc.text) } // on "He glances at your hat"
+        if (pc.id === 'tout') lw.speakAt = f.clock // "Ricsha, master? Ricsha?"
+        if (pc.id === 'shake') { lw.phase = 'drop'; lw.shakeAt = f.clock + 0.3 } // "You shake your head without looking, and he drops back"
+        if (pc.id === 'student') lw.studentAt = f.clock // "Across the road a student is handing printed sheets…"
+        emit(pc)
+      }
+    }
+    // Bhag after the firing, "By the east pier the student from the rickshaw is sitting against the stone": you step a pace out of
+    // the line (the constables beside you stood between you and the pier: Jenny) and your eyes go to him
+    if (story.as === 'bhag' && st === 'after' && story.beat === 'bhag.after' && story.line >= 3 && !story.paused) {
+      const k = Math.min(1, dt * 2), sx = LINE[BHAG_SPOT].x, sz = LINE[BHAG_SPOT].z + 0.9
+      fp.pos.x += (sx - fp.pos.x) * k; fp.pos.z += (sz - fp.pos.z) * k
+      const lx = chen.pos.x - fp.pos.x, lz = chen.pos.z - fp.pos.z, ly = chen.pos.y + 0.75 - (fp.pos.y + fp.eye)
+      fp.yaw += Math.atan2(Math.sin(Math.atan2(-lx, -lz) - fp.yaw), Math.cos(Math.atan2(-lx, -lz) - fp.yaw)) * Math.min(1, dt * 2.5)
+      fp.pitch += (Math.atan2(ly, Math.hypot(lx, lz)) - fp.pitch) * Math.min(1, dt * 2.5)
     }
     if (st === 'afternoon') {
       if (t > 27 && chen.state === 'speak') chen.state = 'go'
@@ -1095,20 +1124,26 @@ export default function Story({ onEvent }: { onEvent: (e: StoryEvent) => void })
         // brother is down on the plinth, stoops over him with a hand on his shoulder (below). He was set there in one frame before
         // once his brother is down: crouched at his left side and a little behind, close enough for a hand on his back
         const down = chen.state === 'down' && chen.back.x < 900, cy = 0.7, lx = Math.cos(cy), lz = -Math.sin(cy), bx = -Math.sin(cy), bz = -Math.cos(cy)
-        const tx = down ? chen.back.x + lx * 0.5 + bx * 0.12 : GATEPOST.x + 0.8, tz = down ? chen.back.z + lz * 0.5 + bz * 0.12 : GATEPOST.z - 0.15
+        // at his left and a little in front (toward the road, where you see them), not behind him (Jenny), close enough to reach
+        const tx = down ? chen.back.x + lx * 0.42 - bx * 0.2 : GATEPOST.x + 0.8, tz = down ? chen.back.z + lz * 0.42 - bz * 0.2 : GATEPOST.z - 0.15
         const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz)
         if (d > 0.08) { const v = Math.min(1.6, 0.5 + d * 1.5), s = Math.min(d, v * dt); p.x += (dx / d) * s; p.z += (dz / d) * s; moving = v; want = Math.atan2(dx, dz) }
         else { want = Math.atan2(chen.back.x - p.x, chen.back.z - p.z); bend = down ? 1 : 0 }
         p.y = 0.12
       } else if (!story.lyle.met) { // half a pace behind you, on your left, toward the road; when he speaks to you he steps up
         // to your front left, where you can see him, and turns to you (Jenny: "(beside you) That is my brother" from nobody in view)
-        const fx = -Math.sin(fp.yaw), fz = -Math.cos(fp.yaw), talking = speaker.who === 'Mr. Chen'
-        const ahead = talking ? 1.75 : -1.1, left = talking ? 0.8 : 0.75
+        // ... (Jenny, later: keep him in front of you the whole time, facing you, not moving about): a place at your front left
+        // set by the way to the gate, not by where you look, so turning your head does not send him walking; he steps only
+        // once you have moved on a little
+        const gx = ROWE_GATE.x - fp.pos.x, gz = ROWE_GATE.z - fp.pos.z, gl = Math.hypot(gx, gz) || 1
+        const fx = gx / gl, fz = gz / gl
+        const ahead = 1.7, left = 0.8
         const tx = fp.pos.x + fx * ahead + fz * left, tz = Math.max(-8.0, Math.min(8.0, fp.pos.z + fz * ahead - fx * left))
         const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz)
-        if (d > 3 && !talking) p.set(tx, groundY(tz), tz) // first frame of the afternoon
-        else if (d > 0.35) { const v = Math.min(2.6, d * 1.6); p.x += (dx / d) * v * dt; p.z += (dz / d) * v * dt; moving = v; want = Math.atan2(dx, dz) }
-        else want = talking ? Math.atan2(fp.pos.x - p.x, fp.pos.z - p.z) : Math.atan2(fx, fz)
+        const mcs = mcStep.current
+        if (d > 3) { p.set(tx, groundY(tz), tz); mcs.on = false } // first frame of the afternoon
+        else if (d > 0.9 || (mcs.on && d > 0.2)) { mcs.on = true; const v = Math.min(2.4, 0.6 + d * 1.4); p.x += (dx / d) * v * dt; p.z += (dz / d) * v * dt; moving = v; want = Math.atan2(dx, dz) }
+        else { mcs.on = false; want = Math.atan2(fp.pos.x - p.x, fp.pos.z - p.z) } // facing you
         p.y += (groundY(p.z) - p.y) * Math.min(1, dt * 10)
       } else want = Math.atan2(ROWE_GATE.x - p.x, ROWE_GATE.z - p.z) // stopped by the sergeant's hand: he watches the gate
       mc.root.rotation.y += Math.atan2(Math.sin(want - mc.root.rotation.y), Math.cos(want - mc.root.rotation.y)) * Math.min(1, dt * 4)

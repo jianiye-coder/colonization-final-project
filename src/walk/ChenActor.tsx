@@ -92,10 +92,12 @@ export default function ChenActor() {
     // wounded (by the gate pier): a white handkerchief pressed to the left shoulder, a dark stain on it. No blood on him:
     // the cloth says what the pose alone did not (Jenny: "看不懂这两个人在干啥")
     const rag = new Mesh(new SphereGeometry(0.05, 12, 8), new MeshStandardMaterial({ color: '#e9e3d6', roughness: 0.95 }))
-    rag.scale.set(1.15, 0.45, 1.25); rag.position.set(0, 0.07, 0.02); rag.visible = false; rag.castShadow = true
-    const blot = new Mesh(new SphereGeometry(0.03, 10, 6), new MeshStandardMaterial({ color: '#5a1410', roughness: 0.6 }))
-    blot.scale.set(1, 0.6, 1); blot.position.set(0.004, 0.018, 0.012); rag.add(blot)
-    arm.hand_r?.add(rag)
+    // a wad of cloth on the wound itself, at the left shoulder, blood soaked through on its front (Story/'down' places the stain
+    // each frame); his right hand presses on it. In his palm it read as a hurt hand (Jenny: "chenliang是手上受伤了吗")
+    rag.scale.set(1.45, 1.15, 1.45); rag.position.set(0, 0.035, 0); rag.visible = false; rag.castShadow = true
+    const blot = new Mesh(new SphereGeometry(0.05, 12, 8), new MeshStandardMaterial({ color: '#6a1712', roughness: 0.55 }))
+    blot.scale.set(0.42, 0.38, 0.42); rag.add(blot)
+    arm.upperarm_l?.add(rag)
     // Zhou's morning: "He hurries to your rickshaw with a cloth bundle": in his left hand at his side until he sits on it
     const bundle = new Mesh(new BoxGeometry(0.2, 0.07, 0.27), new MeshStandardMaterial({ color: '#33405a', roughness: 0.95 }))
     bundle.position.set(0.0, 0.1, 0.06); bundle.rotation.set(0, 0, Math.PI / 2); bundle.castShadow = true; bundle.visible = false
@@ -273,7 +275,7 @@ export default function ChenActor() {
         const S = up.getWorldPosition(new Vector3()), E0 = lo.getWorldPosition(new Vector3()), H0 = hand.getWorldPosition(new Vector3())
         const hip = th.getWorldPosition(new Vector3()), knee = kn.getWorldPosition(new Vector3())
         const lu = S.distanceTo(E0), lf = E0.distanceTo(H0)
-        const T = hip.clone().lerp(knee, 0.5).add(new Vector3(0, 0.1, 0)) // on top of the thigh (about 8 cm of thigh, 2 cm of palm)
+        const T = hip.clone().lerp(knee, 0.55).add(new Vector3(0, 0.15, 0)) // on top of the thigh, the wrist clear of the cloth (at +0.10 the hand sank into the thigh and only fingertips showed: Jenny)
         const st = T.clone().sub(S), dd = Math.min(st.length(), lu + lf - 1e-3), u = st.clone().normalize()
         const a2 = (lu * lu - lf * lf + dd * dd) / (2 * dd), hh = Math.sqrt(Math.max(0, lu * lu - a2 * a2))
         const side = new Vector3(Math.cos(chen.yaw), 0, -Math.sin(chen.yaw)).multiplyScalar(sd === 'l' ? 1 : -1) // his own left is +x at yaw 0
@@ -283,7 +285,7 @@ export default function ChenActor() {
         const E = S.clone().addScaledVector(u, a2).addScaledVector(pole, hh)
         aimWorld(up, E.clone().sub(S).normalize())
         aimWorld(lo, T.clone().sub(E).normalize())
-        aimWorld(hand, knee.clone().sub(hip).normalize().add(new Vector3(0, -0.25, 0)).normalize()) // fingers along the thigh, over its top
+        aimWorld(hand, knee.clone().sub(hip).normalize().add(new Vector3(0, -0.06, 0)).normalize()) // fingers along the thigh, over its top
       }
     }
     rig.sheets.visible = chen.state === 'hand'
@@ -330,7 +332,15 @@ export default function ChenActor() {
       const E = S.clone().addScaledVector(u, a).addScaledVector(pole, hgt)
       aim(rig.arm.upperarm_r, E.clone().sub(S).normalize())
       aim(rig.arm.lowerarm_r, T.clone().sub(E).normalize())
-      rig.arm.spine_03.getWorldPosition(chen.back).addScaledVector(F, -0.12).add(tmp.p.set(0, 0.15, 0)) // between his shoulder blades
+      // the stain on the front of the cloth, toward his chest and a little up (world-placed: the bone's own axes are not ours)
+      const sh = rig.arm.upperarm_l.getWorldPosition(new Vector3())
+      const blot = rig.rag.children[0]
+      if (blot) { rig.rag.updateMatrixWorld(true); blot.position.copy(rig.rag.worldToLocal(sh.clone().addScaledVector(F, 0.06).add(new Vector3(0, 0.02, 0)))) }
+      { // where his brother's hand goes: the outside of his left upper arm, below the wound (Jenny: from behind him it read wrong)
+        const ua = rig.limbs.upperarm_l, la = rig.limbs.lowerarm_l
+        if (ua && la) ua.getWorldPosition(chen.back).lerp(la.getWorldPosition(tmp.p), 0.45).add(tmp.p.set(Math.cos(chen.yaw), 0, -Math.sin(chen.yaw)).multiplyScalar(0.05))
+        else rig.arm.spine_03.getWorldPosition(chen.back)
+      }
     } else chen.back.set(999, 0, 999)
     if ((chen.state === 'down' || chen.state === 'carried' || hurtRide) && rig.head) { // head bowed, eyes on the ground in front
       rig.head.getWorldQuaternion(tmp.qw)

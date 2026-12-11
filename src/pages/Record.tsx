@@ -39,7 +39,6 @@ const CHOICES: Record<'zhou' | 'bhag' | 'lyle', Choice> = {
   },
   bhag: {
     verb: 'That evening, you',
-    note: 'Whether you fired or lowered your rifle, the statement says the same.',
     options: [
       { id: 'sign', label: 'signed the statement', result: 'So the police file attaches a statement in your name, typed in English by Sergeant Rowe, saying that you fired when the order was given.' },
       { id: 'refuse', label: 'refused to sign', result: 'So the police file notes that P.C. 263 declined to sign his statement and is to be charged with disobedience. The statement goes into the file all the same.' },
@@ -54,14 +53,6 @@ const CHOICES: Record<'zhou' | 'bhag' | 'lyle', Choice> = {
     ],
   },
 }
-/** "So the police file…" reads as a consequence of what you did; after "If you had …:" it is just "The police file…". */
-const unSo = (t: string) => t.replace(/^So (\w)/, (_, c: string) => c.toUpperCase())
-/** What the statement in the file says, for Bhag's rifle at the order (null: the day ended before it) and his signature. */
-const BHAG_RECORD = (fire: 'fire' | 'lower' | null, sign: 'sign' | 'refuse') => sign === 'refuse'
-  ? 'The statement goes into the file all the same, saying you fired when the order was given, with a note that P.C. 263 declined to sign it and is to be charged with disobedience.'
-  : fire === 'lower' ? 'The statement in the file still says you fired when the order was given.'
-    : fire === 'fire' ? 'The statement in the file says you fired when the order was given. That is so; the words are still not yours.'
-      : 'The statement in the file says you fired when the order was given.'
 /** "Who is missing from the records": whether the police file names Chen Liang depends on Bhag Singh's notebook at noon. */
 const CHEN_NOT_IN_FILE = 'Chen Liang is named in the Chinese paper but not in the police file.'
 const CHEN_NAMED = 'Chen Liang is named in the Chinese paper, and in the police file too, because you wrote his name down at noon: there he is a passenger stopped at a checkpoint. A name in the file does not change whose file it is.'
@@ -79,13 +70,6 @@ const NEXT = Object.fromEntries((['zhou', 'bhag', 'lyle'] as const).map((w) => {
   const c = playable.find((p) => p.id === SEAT[w])
   return [w, { name: c?.name ?? LIVES[w].label, role: c?.role ?? '', portrait: c?.portrait, hook: HOOK[w] }]
 })) as Record<'zhou' | 'bhag' | 'lyle', { name: string; role: string; portrait?: string; hook: string }>
-import { INVENTED } from '../walk/Aftermath'
-/** Who the other two lives were, seen from this one (the records use names the player was never given otherwise). */
-const OTHERS = {
-  zhou: 'The constable who searched rickshaws at the Chekiang Road corner was Bhag Singh, P.C. 263. That afternoon he stood in the line at the gate.',
-  bhag: 'The puller was Zhou Desheng, licence No. 4127. The student in his rickshaw was Chen Liang.',
-  lyle: 'Mr. Chen’s brother was Chen Liang. That morning a puller, Zhou Desheng, took him down Nanking Road past the constable at the corner, Bhag Singh, P.C. 263.',
-} as const
 
 const MARK = /\[\[(\w+)\|(.+?)\]\]/g
 
@@ -278,10 +262,6 @@ export default function Record() {
             <p className="rec__did">You left the day before your last choice.</p>
             <p className="rec__result">The records below are an example. They do not mean you did any of these things.</p>
           </div>
-          <aside className="rec__else">
-            <p className="rec__kick">What each choice would have left</p>
-            {choice.options.map((o) => <p key={o.id}><b>If you had {o.had ?? o.label}:</b> {unSo(o.result)}</p>)}
-          </aside>
         </section>
       ) : (
         <section className="rec__choice">
@@ -289,8 +269,6 @@ export default function Record() {
             <p className="rec__kick">What you did</p>
             {isBhag ? <>
               <p className="rec__did">{bhagFire === 'fire' ? <>At the order, you <b>fired</b>. </> : bhagFire === 'lower' ? <>At the order, you <b>lowered your rifle</b>. </> : null}That evening, you <b>{sign === 'refuse' ? 'refused to sign' : 'signed'}</b> the statement Sergeant Rowe had prepared.</p>
-              <p className="rec__kick">The record</p>
-              <p className="rec__result">{BHAG_RECORD(bhagFire, sign)}</p>
             </> : <>
               <p className="rec__did">{choice.verb} <b>{chosen.label}</b>.</p>
               <p className="rec__result">{chosen.result}</p>
@@ -301,20 +279,9 @@ export default function Record() {
                     : isBhag ? <>Bhag Singh’s own account: <b>a statement in English that someone else wrote</b>. In Punjabi, he told it only in letters home.</>
                       : <>Zhou Desheng’s own account: <b>none</b>. He could not write, and no one came to ask him.</>}</p>
           </div>
-          <aside className="rec__else">
-            <p className="rec__kick">Had you chosen otherwise</p>
-            {choice.options.filter((o) => o.id !== chosen.id).map((o) => (
-              <p key={o.id}><b>If you had {o.had ?? o.label}:</b> {isBhag ? BHAG_RECORD(bhagFire, o.id as 'sign' | 'refuse') : unSo(o.result)}</p>
-            ))}
-          </aside>
         </section>
       )}
 
-      {/* the three days are one story from three sides: who the others were, and who is invented */}
-      <section className="rec__whowho">
-        <p className="rec__kick">Who was who</p>
-        <p>{OTHERS[mine.as]} {INVENTED[mine.as]} The people killed that day were not.</p>
-      </section>
 
       <PaperFilters />
       <p className="rec__chnote">Read what each record calls the people at the gate, and who in it does the shooting. <span className="rec__chkey">Highlighted</span>: what your choices put into it.</p>

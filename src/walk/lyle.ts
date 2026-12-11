@@ -52,14 +52,15 @@ export const STROLL_CUES: Cue[] = [
   { at: 19, who: 'Mr. Chen', text: 'The comprador wonders if you would call on Mr. Wu yourself, sir. His shop is down by Louza. A visit from a partner would mean a great deal to him.' },
 ]
 /** Lines that come as you walk west (when you pass x; spaced out so they don't tread on each other). */
-export const STROLL_PLACES: (Cue & { x: number })[] = [
-  { x: 24.5, at: 0, who: '', text: 'At the Chekiang Road corner a Sikh constable is stopping rickshaws and lifting their seat cushions. He glances at your hat and turns back to the next one.' },
-  // the puller he waves on comes after you (Story); he speaks for himself, then the narrator lets him go
-  // (x 99: these two come once he is beside you, not at a place: Story holds the first until then)
-  { x: 99, at: 0, who: 'A puller', text: '(trotting alongside with his empty rickshaw) Ricsha, master? Ricsha?' },
-  { x: 99, at: 0, who: '', text: 'You shake your head without looking, and he drops back.' },
-  { x: 0, at: 0, who: '', text: 'Across the road a student is handing printed sheets to anyone who will take one: a shop boy, a carter, a woman with a basket. He does not offer you one.' },
-  { x: -12, at: 0, who: '', text: 'Across the road is Louza Police Station, with two constables at the gate. Mr. Wu’s shop is just ahead.' },
+/** Lines that come when you walk up to them (Jenny: when Edward comes near, not on a clock): each once, never on top of another
+ * line, in whatever order you meet them. Story says what "near" is for each (id). */
+export const STROLL_PLACES: (Cue & { id: 'corner' | 'tout' | 'shake' | 'student' | 'louza' })[] = [
+  { id: 'corner', at: 0, who: '', text: 'At the Chekiang Road corner a Sikh constable is stopping rickshaws and lifting their seat cushions. He glances at your hat and turns back to the next one.' },
+  // the puller the constable waves on comes after you once you have passed him, speaks for himself, then the narrator lets him go
+  { id: 'tout', at: 0, who: 'A puller', text: '(trotting alongside with his empty rickshaw) Ricsha, master? Ricsha?' },
+  { id: 'shake', at: 0, who: '', text: 'You shake your head without looking, and he drops back.' },
+  { id: 'student', at: 0, who: '', text: 'Across the road a student is handing printed sheets to anyone who will take one: a shop boy, a carter, a woman with a basket. He does not offer you one.' },
+  { id: 'louza', at: 0, who: '', text: 'Across the road is Louza Police Station, with two constables at the gate. Mr. Wu’s shop is just ahead.' },
 ]
 
 export const LYLE_BEATS: Record<string, Beat> = {
@@ -115,7 +116,7 @@ export const LYLE_BEATS: Record<string, Beat> = {
   },
   gate: {
     lines: [
-      { who: 'Sergeant Rowe', text: 'Mr. Lyle! (to Mr. Chen, sharply) Not you. Back.', tag: 'fiction' },
+      { who: 'Sergeant Rowe', text: 'Mr. Lyle!', tag: 'fiction' }, // (his hand still stops Mr. Chen; "Not you. Back." cut: Jenny)
       { who: '', text: 'Mr. Chen stops where the sergeant’s hand tells him to. You walk on, and the hand comes down to let you by.', tag: 'fiction' },
     ],
     choices: [

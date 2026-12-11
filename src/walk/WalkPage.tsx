@@ -554,7 +554,6 @@ export default function WalkPage() {
       )}
       {cur && (
         <div className="walk__sub" onClick={advance}>
-          {cur.tag === 'fact' && <p className="walk__objk">Historical record</p>}
           {cur.who && <p className="walk__who">{shownWho(cur.who)}</p>}
           <p className={`walk__line${cur.who ? '' : ' is-narr'}`}>{cur.text}</p>
           <div className="walk__meta">{!showChoices && <span>E / click to continue</span>}{beatId === 'gate' && gateLeft > 0 && <span>The crowd is still pushing.</span>}</div>

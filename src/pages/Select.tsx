@@ -32,9 +32,12 @@ export default function Select() {
             <div className="pcard__body">
               {/* one line on the work, then three rows to compare across the three lives (Jenny: less text, clearer);
                   the legal and civic detail is on each life's own "You are…" page */}
-              <p className="pcard__meta">Age {c.age} · From {c.home} · In Shanghai since {c.since}</p>
               <p className="pcard__brief">{c.brief}</p>
               <dl className="pcard__facts">
+                {/* age, home and years in Shanghai as rows of their own, like the rest (Jenny: not one line of dots) */}
+                <div><dt>Age</dt><dd>{c.age}</dd></div>
+                <div><dt>From</dt><dd>{c.home}</dd></div>
+                <div><dt>In Shanghai</dt><dd>since {c.since}</dd></div>
                 <div><dt>Tried by</dt><dd>{c.court}</dd></div>
                 <div><dt>Votes</dt><dd className={c.vote === 'None' ? 'is-none' : 'is-yes'}>{c.vote === 'None' ? 'No' : c.vote}</dd></div>
                 <div><dt>Today</dt><dd>{c.goal}</dd></div>
